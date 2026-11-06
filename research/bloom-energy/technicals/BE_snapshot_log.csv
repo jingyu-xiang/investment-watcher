@@ -1,0 +1,4 @@
+generated_at,last_bar_date,partial,price,chg_pct,sma5,sma10,sma20,vs5_pct,vs10_pct,vs20_pct,rsi14,position,alignment
+2026-11-05T23:23-05:00,2026-11-05,False,167.52,-16.41,196.27,204.745,222.79,-14.6482,-18.1811,-24.8081,33.7,below5/below10/below20,bear stack (close<5<10<20)
+2026-11-06T09:36-05:00,2026-11-06,True,179.19,6.97,191.474,203.334,217.7245,-6.4155,-11.8741,-17.6987,37.7,below5/below10/below20,bear stack (close<5<10<20)
+2026-11-06T12:36-05:00,2026-11-06,True,173.82,3.76,190.4,202.797,217.456,-8.708,-14.2887,-20.0666,35.9,below5/below10/below20,bear stack (close<5<10<20)
