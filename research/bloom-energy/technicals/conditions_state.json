@@ -1,0 +1,9 @@
+{
+ "checked": "2026-11-06 12:37 Eastern Standard Time",
+ "met": {
+  "be_rsi_below_30": false,
+  "be_drop_10pct": true,
+  "be_close_above_5d": false,
+  "cdr_at_or_below_12_20": false
+ }
+}
