@@ -2,31 +2,31 @@
  "ticker": "BE.TO",
  "currency": "CAD",
  "exchange": "Toronto",
- "generated_at": "2026-11-06T13:53-05:00",
+ "generated_at": "2026-11-06T15:34-05:00",
  "last_bar_date": "2026-11-06",
  "market_open_now": true,
  "last_bar_is_partial": true,
- "live_price": 13.45,
+ "live_price": 13.64,
  "first_bar_date": "2026-10-20",
  "bars": 14,
  "last": {
   "open": 14.329999923706055,
   "high": 14.920000076293945,
   "low": 13.199999809265137,
-  "close": 13.449999809265137,
-  "volume": 73730,
-  "chg_pct": 2.750188330640113,
+  "close": 13.640000343322754,
+  "volume": 90030,
+  "chg_pct": 4.201682080394242,
   "vol_x_avg20": null
  },
  "moving_averages": {
   "SMA5": {
-   "value": 14.83799991607666,
-   "price_vs_ma_pct": -9.35436119869265,
-   "slope_5d_pct": -11.636492100910612
+   "value": 14.876000022888183,
+   "price_vs_ma_pct": -8.308682963590497,
+   "slope_5d_pct": -11.410193222530907
   },
   "SMA10": {
-   "value": 15.814999771118163,
-   "price_vs_ma_pct": -14.95415742067896,
+   "value": 15.833999824523925,
+   "price_vs_ma_pct": -13.85625556091692,
    "slope_5d_pct": null
   }
  },
@@ -91,7 +91,7 @@
   "macd": null,
   "macd_signal": null,
   "macd_hist": null,
-  "stoch_k": 17.889909527804345,
+  "stoch_k": 20.795116487527064,
   "stoch_d": null,
   "bollinger_upper": null,
   "bollinger_lower": null,
@@ -106,7 +106,7 @@
   "low_20d": 12.279999732971191
  },
  "performance_pct": {
-  "5d": -15.03474495206265
+  "5d": -13.834488887796448
  },
  "risk": {
   "history_sessions": 14,
@@ -115,12 +115,12 @@
   "realized_vol_1y_pct": null,
   "atr14": null,
   "atr14_pct_of_price": null,
-  "one_sigma_move_1d_pct": 8.329365355296183,
-  "one_sigma_move_5d_pct": 18.625027143873954,
+  "one_sigma_move_1d_pct": 8.40238777628148,
+  "one_sigma_move_5d_pct": 18.788310241078683,
   "share_of_days_abs_move_gt_5pct_1y": 69.23076923076923,
   "worst_day_1y_pct": -16.250799381033033,
   "best_day_1y_pct": 9.554974238622416,
-  "drawdown_from_52w_high_pct": -28.53347488117076,
+  "drawdown_from_52w_high_pct": -27.52390773378196,
   "drawdown_episodes_gt25pct_since_2023": [
    {
     "peak": "2026-10-21",
@@ -252,8 +252,8 @@
    "open": 14.329999923706055,
    "high": 14.920000076293945,
    "low": 13.199999809265137,
-   "close": 13.449999809265137,
-   "chg_pct": 2.750188330640113,
+   "close": 13.640000343322754,
+   "chg_pct": 4.201682080394242,
    "vol_x_avg20": null,
    "flags": [
     "opening gap +9.5%"
@@ -450,11 +450,11 @@
    "o": 14.33,
    "h": 14.92,
    "l": 13.2,
-   "c": 13.45,
-   "v": 73730,
+   "c": 13.64,
+   "v": 90030,
    "r": null,
-   "s5": 14.838,
-   "s10": 15.815,
+   "s5": 14.876,
+   "s10": 15.834,
    "s20": null,
    "s50": null,
    "s200": null
