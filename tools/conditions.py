@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+"""Check the user's own watch conditions against the latest technical snapshots.
+
+Reads the "conditions" list in watch_config.json and the *_technicals_latest.json
+files written by tools/technicals.py (run that first for every ticker used).
+Prints each condition as MET / NOT MET with the numbers behind it, notes what
+changed since the previous run, and saves the new state.
+
+Conditions are the user's own rules. This script reports whether they are true;
+it does not judge whether acting on them is a good idea.
+
+Run from the project root:
+  python -I tools/conditions.py --config research/bloom-energy/watch_config.json --tech-dir research/bloom-energy/technicals
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+from pathlib import Path
+
+
+def tech_file(tech_dir: Path, ticker: str) -> Path:
+    safe = ticker.replace("^", "_").replace("/", "_").replace(".", "_")
+    return tech_dir / f"{safe}_technicals_latest.json"
+
+
+def money(v: float, cur: str) -> str:
+    return f"{'C$' if cur == 'CAD' else 'US$'}{v:,.2f}"
+
+
+def evaluate(cond: dict, t: dict) -> dict:
+    rows = t["chart"]
+    partial = bool(t.get("last_bar_is_partial"))
+    live = rows[-1]
+    done = rows[-2] if partial else rows[-1]          # last completed session
+    before = rows[-3] if partial else rows[-2]        # the session before it
+    cur = t.get("currency") or "USD"
+    kind = cond["type"]
+    out = {"id": cond["id"], "label": cond["label"]}
+
+    if kind == "rsi_below":
+        v = done.get("r")
+        out["met"] = v is not None and v < cond["value"]
+        out["detail"] = f"last close RSI {v:.1f}" if v is not None else "RSI not available yet"
+        if partial and live.get("r") is not None:
+            out["detail"] += f" | live {live['r']:.1f} ({'below' if live['r'] < cond['value'] else 'not below'} {cond['value']} if it closed now)"
+
+    elif kind == "day_change_at_or_below":
+        chg = (done["c"] / before["c"] - 1) * 100
+        out["met"] = chg <= cond["value"]
+        out["detail"] = f"last completed session ({done['d']}) {chg:+.1f}%"
+        if partial:
+            out["detail"] += f" | today so far {(live['c'] / done['c'] - 1) * 100:+.1f}%"
+
+    elif kind == "close_above_sma":
+        k = f"s{cond['sma']}"
+        if done.get(k) is None:
+            out["met"] = False
+            out["detail"] = f"{cond['sma']}-day average not available yet"
+        else:
+            out["met"] = done["c"] > done[k]
+            out["detail"] = (f"last close {money(done['c'], cur)} vs {cond['sma']}-day avg {money(done[k], cur)} "
+                             f"({(done['c'] / done[k] - 1) * 100:+.1f}%)")
+            need = (t.get("close_needed_to_finish_above") or {}).get("levels", {}).get(f"SMA{cond['sma']}")
+            if need:
+                when = "today" if partial else "next session"
+                out["detail"] += f" | needs a close above {money(need, cur)} {when}"
+                if partial:
+                    out["detail"] += f"; live {money(live['c'], cur)}"
+
+    elif kind == "price_at_or_below":
+        latest = live if partial else done
+        out["met"] = latest["l"] <= cond["value"]
+        span = "today's low so far" if partial else f"low on {latest['d']}"
+        out["detail"] = (f"{span} {money(latest['l'], cur)}, last price {money(latest['c'], cur)} "
+                         f"(level {money(cond['value'], cur)}, {(latest['c'] / cond['value'] - 1) * 100:+.1f}% away)")
+    else:
+        out["met"] = False
+        out["detail"] = f"unknown condition type '{kind}'"
+    return out
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--config", required=True)
+    ap.add_argument("--tech-dir", required=True)
+    args = ap.parse_args()
+    cfg = json.loads(Path(args.config).read_text(encoding="utf-8"))
+    tech_dir = Path(args.tech_dir)
+    state_path = tech_dir / "conditions_state.json"
+    prev = json.loads(state_path.read_text(encoding="utf-8")) if state_path.exists() else {}
+
+    cache, results = {}, []
+    for cond in cfg.get("conditions", []):
+        tk = cond["ticker"]
+        if tk not in cache:
+            f = tech_file(tech_dir, tk)
+            cache[tk] = json.loads(f.read_text(encoding="utf-8")) if f.exists() else None
+        if cache[tk] is None:
+            results.append({"id": cond["id"], "label": cond["label"], "met": False,
+                            "detail": f"no snapshot for {tk}; run tools/technicals.py --ticker {tk} first"})
+        else:
+            results.append(evaluate(cond, cache[tk]))
+
+    any_t = next((t for t in cache.values() if t), None)
+    status = "market open, today's bar is partial" if any_t and any_t.get("last_bar_is_partial") else "market closed, using the last completed session"
+    now = dt.datetime.now().astimezone().strftime("%Y-%m-%d %H:%M %Z")
+    met = [r for r in results if r["met"]]
+    print(f"Your conditions - checked {now} ({status}): {len(met)} of {len(results)} met")
+    for r in results:
+        flag = "MET    " if r["met"] else "NOT MET"
+        changed = ""
+        if r["id"] in prev.get("met", {}) and prev["met"][r["id"]] != r["met"]:
+            changed = "  <- CHANGED since last check"
+        print(f"  [{flag}] {r['label']}: {r['detail']}{changed}")
+    flips = [r["label"] for r in results if r["id"] in prev.get("met", {}) and prev["met"][r["id"]] != r["met"]]
+    print("Changed since last check: " + (", ".join(flips) if flips else ("none" if prev else "first run, nothing to compare")))
+    print(f"Short line: conditions {len(met)}/{len(results)} met" + (f" ({'; '.join(r['label'] for r in met)})" if met else ""))
+    state_path.write_text(json.dumps({"checked": now, "met": {r["id"]: r["met"] for r in results}}, indent=1), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()
