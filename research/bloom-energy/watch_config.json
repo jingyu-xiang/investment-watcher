@@ -1,0 +1,17 @@
+{
+  "underlying": "BE",
+  "benchmarks": "SPY,QQQ",
+  "cdr_ticker": "BE",
+  "cdr_yahoo_symbol": "BE.TO",
+  "cdr_exchange": "TSX",
+  "cdr_name": "Bloom Energy CDR (CAD Hedged), issued by CIBC",
+  "cdr_listed": "2026-10-20",
+  "note": "The CDR tracks BE closely after a daily CAD hedge, so its moving-average picture mirrors BE's. It needs 20 sessions of its own history for a 20-day average (available from about 2026-11-17); until then, use BE's 20-day figures for the 20-day position. To express a BE level in CDR terms, multiply it by (CDR price / BE price) taken at the same time. The CDR trades only during TSX hours (9:30-16:00 ET); on US holidays when the TSX is open (e.g. 2026-11-26) it trades without a live BE price.",
+  "conditions_note": "The user's own conditions, chosen 2026-11-05 from options with historical stats. Report whether each is met; never turn them into a buy/sell recommendation. Evaluated by tools/conditions.py.",
+  "conditions": [
+    {"id": "be_rsi_below_30", "label": "BE RSI(14) below 30", "type": "rsi_below", "ticker": "BE", "value": 30},
+    {"id": "be_drop_10pct", "label": "BE one-day drop of 10% or more", "type": "day_change_at_or_below", "ticker": "BE", "value": -10},
+    {"id": "be_close_above_5d", "label": "BE closes back above its 5-day average", "type": "close_above_sma", "ticker": "BE", "sma": 5},
+    {"id": "cdr_at_or_below_12_20", "label": "CDR (TSX: BE) trades at or below C$12.20", "type": "price_at_or_below", "ticker": "BE.TO", "value": 12.20}
+  ]
+}
