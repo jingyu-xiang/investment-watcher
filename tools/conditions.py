@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import statistics
 from pathlib import Path
 
 
@@ -29,7 +30,25 @@ def money(v: float, cur: str) -> str:
     return f"{'C$' if cur == 'CAD' else 'US$'}{v:,.2f}"
 
 
-def evaluate(cond: dict, t: dict) -> dict:
+def sigma_1y(closes: list) -> float | None:
+    """Sample st.dev. of the last 252 simple daily returns (as tools/technicals.py
+    and tools/entry_levels.py compute the 1-sigma daily move)."""
+    if len(closes) < 253:
+        return None
+    window = closes[-253:]
+    rets = [window[i] / window[i - 1] - 1 for i in range(1, len(window))]
+    return statistics.stdev(rets)
+
+
+def label(cond: dict) -> str:
+    """A label may contain {k}; it is filled from the condition's k so the text follows the config."""
+    text = cond["label"]
+    if "k" in cond:
+        text = text.replace("{k}", f"{float(cond['k']):g}")
+    return text
+
+
+def evaluate(cond: dict, t: dict, others: dict | None = None) -> dict:
     rows = t["chart"]
     partial = bool(t.get("last_bar_is_partial"))
     live = rows[-1]
@@ -37,7 +56,7 @@ def evaluate(cond: dict, t: dict) -> dict:
     before = rows[-3] if partial else rows[-2]        # the session before it
     cur = t.get("currency") or "USD"
     kind = cond["type"]
-    out = {"id": cond["id"], "label": cond["label"]}
+    out = {"id": cond["id"], "label": label(cond)}
 
     if kind == "rsi_below":
         v = done.get("r")
@@ -75,6 +94,32 @@ def evaluate(cond: dict, t: dict) -> dict:
         span = "today's low so far" if partial else f"low on {latest['d']}"
         out["detail"] = (f"{span} {money(latest['l'], cur)}, last price {money(latest['c'], cur)} "
                          f"(level {money(cond['value'], cur)}, {(latest['c'] / cond['value'] - 1) * 100:+.1f}% away)")
+
+    elif kind == "dip_below_prev_close":
+        # Met when the session trades at or below: previous close x (1 - k x 1-sigma daily move).
+        # The session judged is today's (partial) bar while the market is open, else the last completed one.
+        k = float(cond["k"])
+        closes = [r["c"] for r in rows]
+        sess = rows[-1]
+        sig = sigma_1y(closes[:-1])                  # volatility known at the previous close
+        if sig is None:
+            out["met"] = False
+            out["detail"] = "needs 253 sessions in the snapshot chart (run technicals.py with --chart-bars 260 or more)"
+            return out
+        prev = rows[-2]["c"]
+        level = prev * (1 - k * sig)
+        out["met"] = sess["l"] <= level
+        span = "today's low so far" if partial else f"low on {sess['d']}"
+        cdr_t = (others or {}).get(cond.get("cdr_ticker")) if cond.get("cdr_ticker") else None
+        ratio = cdr_t["chart"][-1]["c"] / sess["c"] if cdr_t and cdr_t.get("chart") else None
+        cdr_txt = lambda v: f" (CDR about C${v * ratio:,.2f})" if ratio else ""
+        out["detail"] = (f"{span} {money(sess['l'], cur)} vs dip level {money(level, cur)}{cdr_txt(level)} = previous close "
+                         f"{money(prev, cur)} - {k:g} x {sig * 100:.1f}% ({(sess['l'] / level - 1) * 100:+.1f}% away)")
+        if not partial:
+            nxt_sig = sigma_1y(closes)
+            if nxt_sig is not None:
+                nxt = sess["c"] * (1 - k * nxt_sig)
+                out["detail"] += f" | next session's level {money(nxt, cur)}{cdr_txt(nxt)}"
     else:
         out["met"] = False
         out["detail"] = f"unknown condition type '{kind}'"
@@ -92,16 +137,22 @@ def main() -> None:
     prev = json.loads(state_path.read_text(encoding="utf-8")) if state_path.exists() else {}
 
     cache, results = {}, []
-    for cond in cfg.get("conditions", []):
-        tk = cond["ticker"]
+
+    def load(tk):
         if tk not in cache:
             f = tech_file(tech_dir, tk)
             cache[tk] = json.loads(f.read_text(encoding="utf-8")) if f.exists() else None
-        if cache[tk] is None:
-            results.append({"id": cond["id"], "label": cond["label"], "met": False,
+        return cache[tk]
+
+    for cond in cfg.get("conditions", []):
+        tk = cond["ticker"]
+        if cond.get("cdr_ticker"):
+            load(cond["cdr_ticker"])
+        if load(tk) is None:
+            results.append({"id": cond["id"], "label": label(cond), "met": False,
                             "detail": f"no snapshot for {tk}; run tools/technicals.py --ticker {tk} first"})
         else:
-            results.append(evaluate(cond, cache[tk]))
+            results.append(evaluate(cond, cache[tk], cache))
 
     any_t = next((t for t in cache.values() if t), None)
     status = "market open, today's bar is partial" if any_t and any_t.get("last_bar_is_partial") else "market closed, using the last completed session"

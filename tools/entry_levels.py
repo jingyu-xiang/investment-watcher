@@ -174,6 +174,23 @@ def history_stats(bars: list[dict], depth_fn, windows=WINDOWS, start: int = SIGM
     return out
 
 
+def reset_stats(bars: list[dict], sig: list, k: float, windows=WINDOWS, start: int = SIGMA_LOOKBACK) -> dict:
+    """The user's dip rule re-sets every session: level_s = close_(s-1) x (1 - k sigma_(s-1)).
+    Returns how often a session met it, and how often it was met within N sessions."""
+    closes = [b["close"] for b in bars]
+    hit = [False] * len(bars)
+    for s in range(start + 1, len(bars)):
+        if sig[s - 1]:
+            hit[s] = bars[s]["low"] <= closes[s - 1] * (1.0 - k * sig[s - 1])
+    sessions = len(bars) - start - 1
+    out = {"per_session_pct": 100.0 * sum(hit) / sessions if sessions > 0 else None, "within": {}}
+    for w in windows:
+        starts = range(start, len(bars) - w)
+        got = [any(hit[t + 1:t + w + 1]) for t in starts]
+        out["within"][str(w)] = 100.0 * sum(got) / len(got) if got else None
+    return out
+
+
 # ------------------------------------------------------------- report
 
 def build(be_meta: dict, be_bars: list[dict], cdr_meta: dict | None, config: dict | None,
@@ -196,16 +213,21 @@ def build(be_meta: dict, be_bars: list[dict], cdr_meta: dict | None, config: dic
     if cdr_meta and cdr_meta.get("regularMarketPrice") and be_meta.get("regularMarketPrice"):
         ratio = cdr_meta["regularMarketPrice"] / be_meta["regularMarketPrice"]
 
+    # k values used by the user's own dip conditions are always shown (and marked)
+    user_ks = {float(c["k"]) for c in (config or {}).get("conditions", [])
+               if c.get("type") == "dip_below_prev_close" and c.get("ticker") == be_meta.get("symbol", "BE")}
+    ks = sorted(set(ks) | user_ks)
     levels = []
     for k in ks:
         depth = k * sigma
         lv = ref * (1.0 - depth)
         hist = history_stats(done, lambda t, k=k: k * sig[t] if sig[t] else None, windows)
         levels.append({
-            "k_sigma": k, "depth_pct": 100.0 * depth, "be_level": lv,
+            "k_sigma": k, "is_user_condition": k in user_ks, "depth_pct": 100.0 * depth, "be_level": lv,
             "cdr_level": lv * ratio if ratio else None,
             "model_touch_pct": {str(w): 100.0 * model_touch_prob(depth, sigma, w) for w in windows},
             "history": hist,
+            "reset_rule": reset_stats(done, sig, k, windows) if k in user_ks else None,
         })
 
     user_levels = []
@@ -276,9 +298,17 @@ def print_report(r: dict) -> None:
         reach = " / ".join(_f(h[x]["fill_pct"]) for x in w)
         cdr_txt = "n/a" if lv["cdr_level"] is None else f"{lv['cdr_level']:,.2f}"
         name = f"{lv['k_sigma']:g} sigma"
+        mark = "  <- your condition" if lv.get("is_user_condition") else ""
         print(f"  {name:<12} {lv['be_level']:9,.2f} {cdr_txt:>8} {lv['depth_pct']:5.1f}% | "
               f"{reach:>25} | {_f(lv['model_touch_pct'][w[1]]):>8} | {_f(h[w[1]]['next_session_touch_pct']):>12} | "
-              f"{_f(h[w[1]]['median_move_if_missed_pct'], 1, sign=True):>8}")
+              f"{_f(h[w[1]]['median_move_if_missed_pct'], 1, sign=True):>8}{mark}")
+    for lv in r["levels"]:
+        rr = lv.get("reset_rule")
+        if rr:
+            within = " / ".join(_f(rr["within"][x]) for x in w)
+            print(f"\n  Your dip rule (k={lv['k_sigma']:g}) re-sets every session from the previous close, so it is met more "
+                  f"often than a fixed level: on {_f(rr['per_session_pct'])} of past sessions (about "
+                  f"{rr['per_session_pct'] * 21 / 100:.0f} a month), and at least once within {head} sessions in {within} of cases.")
     for u in r["user_levels"]:
         h = u["history"]
         if not h:

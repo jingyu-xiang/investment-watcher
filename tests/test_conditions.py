@@ -1,0 +1,83 @@
+"""Tests for the dip_below_prev_close condition in tools/conditions.py.
+Run from the project root:  python3 -m unittest discover -s tests -v
+"""
+import os
+import statistics
+import sys
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
+import conditions as cn  # noqa: E402
+
+COND = {"id": "dip", "label": "dip", "type": "dip_below_prev_close", "ticker": "BE", "k": 1, "cdr_ticker": "BE.TO"}
+
+
+def tech(n=260, partial=False, last_low=None):
+    rows, c = [], 100.0
+    for i in range(n):
+        c = c * (1.02 if i % 2 else 0.98)
+        rows.append({"d": f"2026-01-{i:03d}", "o": c, "h": c * 1.01, "l": c * 0.99, "c": c})
+    if last_low is not None:
+        rows[-1]["l"] = last_low
+    return {"currency": "USD", "last_bar_is_partial": partial, "chart": rows}
+
+
+def level_for(t):
+    closes = [r["c"] for r in t["chart"]][:-1]
+    rets = [closes[i] / closes[i - 1] - 1 for i in range(len(closes) - 252, len(closes))]
+    return closes[-1] * (1 - statistics.stdev(rets))
+
+
+class DipCondition(unittest.TestCase):
+    def test_sigma_matches_definition(self):
+        closes = [r["c"] for r in tech()["chart"]]
+        rets = [closes[i] / closes[i - 1] - 1 for i in range(len(closes) - 252, len(closes))]
+        self.assertAlmostEqual(cn.sigma_1y(closes), statistics.stdev(rets), places=12)
+        self.assertIsNone(cn.sigma_1y(closes[:252]))
+
+    def test_met_when_low_reaches_level(self):
+        t = tech()
+        t["chart"][-1]["l"] = level_for(t) * 0.999
+        r = cn.evaluate(COND, t)
+        self.assertTrue(r["met"])
+        self.assertIn("next session's level", r["detail"])
+
+    def test_not_met_above_level(self):
+        t = tech()
+        t["chart"][-1]["l"] = level_for(t) * 1.01
+        self.assertFalse(cn.evaluate(COND, t)["met"])
+
+    def test_partial_bar_uses_previous_close_and_live_low(self):
+        t = tech(partial=True)
+        t["chart"][-1]["l"] = level_for(t) * 0.99
+        r = cn.evaluate(COND, t)
+        self.assertTrue(r["met"])
+        self.assertIn("today's low so far", r["detail"])
+        self.assertNotIn("next session", r["detail"])
+
+    def test_cdr_equivalent_shown(self):
+        t = tech()
+        cdr = {"chart": [{"c": t["chart"][-1]["c"] * 0.08}]}
+        r = cn.evaluate(COND, t, {"BE.TO": cdr})
+        self.assertIn("CDR about C$", r["detail"])
+
+    def test_k_is_read_from_config_and_fills_label(self):
+        t = tech()
+        base_level = level_for(t)
+        sig = 1 - base_level / t["chart"][-2]["c"]
+        t["chart"][-1]["l"] = t["chart"][-2]["c"] * (1 - 1.7 * sig)    # a 1.7-sigma dip
+        for k, met in ((1.5, True), (2, False)):
+            cond = dict(COND, k=k, label="BE trades {k} typical daily moves below the previous close")
+            r = cn.evaluate(cond, t)
+            self.assertEqual(r["met"], met, k)
+            self.assertIn(f"BE trades {k:g} typical", r["label"])
+            self.assertIn(f"- {k:g} x", r["detail"])
+
+    def test_short_history_is_not_met(self):
+        r = cn.evaluate(COND, tech(n=100))
+        self.assertFalse(r["met"])
+        self.assertIn("needs 253 sessions", r["detail"])
+
+
+if __name__ == "__main__":
+    unittest.main()
