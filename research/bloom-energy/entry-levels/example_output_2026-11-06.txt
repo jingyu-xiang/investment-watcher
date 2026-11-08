@@ -1,0 +1,14 @@
+BE dip levels - anchored on last completed session: 2026-11-06 close US$173.24
+Typical daily move (1 sigma, last 252 sessions): 7.0% | CDR BE.TO C$13.54, ratio 0.07816 C$ per US$ of BE
+Chance figures = share of past sessions (2019-07-26 to 2026-11-06) when a level that deep was reached within N sessions; model = random-walk cross-check.
+
+  level           BE US$   CDR C$  below | reached within 10 / 20 / 60 sessions | model 20d | next session | if missed: price 20 sessions later (median)
+  0.5 sigma       167.16    13.06   3.5% |           82% / 86% / 91% |      91% |          50% |   +34.9%
+  1 sigma         161.08    12.59   7.0% |           69% / 76% / 86% |      82% |          24% |   +27.7%
+  1.5 sigma       155.00    12.11  10.5% |           56% / 67% / 80% |      72% |           9% |   +25.3%
+  2 sigma         148.91    11.64  14.0% |           44% / 57% / 74% |      63% |           4% |   +20.3%
+  3 sigma         136.75    10.69  21.1% |           26% / 41% / 62% |      45% |           1% |   +13.6%
+
+  Your level 'CDR (TSX: BE) trades at or below C$12.20': BE.TO 12.20 = BE US$156.10, 9.9% below (1.41 sigma). Reached within 10 / 20 / 60 sessions: 58% / 68% / 81% (model 74% for 20).
+
+Base rate (20-session window, unfilled orders bought at the market at the end): versus buying at the reference close, waiting for these levels was cheaper in 54-86% of cases, but cost +2.9% to +6.7% on average, because the missed rallies were bigger than the dips. This is information, not a recommendation.
