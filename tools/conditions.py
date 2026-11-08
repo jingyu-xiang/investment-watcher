@@ -40,12 +40,18 @@ def sigma_1y(closes: list) -> float | None:
     return statistics.stdev(rets)
 
 
+def fill_k(text: str, cond: dict) -> str:
+    """Labels may contain {k}; it is filled from the condition's k so the text follows the config."""
+    return text.replace("{k}", f"{float(cond['k']):g}") if "k" in cond else text
+
+
 def label(cond: dict) -> str:
-    """A label may contain {k}; it is filled from the condition's k so the text follows the config."""
-    text = cond["label"]
-    if "k" in cond:
-        text = text.replace("{k}", f"{float(cond['k']):g}")
-    return text
+    return fill_k(cond["label"], cond)
+
+
+def short_label(cond: dict) -> str:
+    """Short name for the push notification ("short" in the config, else the label)."""
+    return fill_k(cond.get("short") or cond["label"], cond)
 
 
 def evaluate(cond: dict, t: dict, others: dict | None = None) -> dict:
@@ -56,7 +62,7 @@ def evaluate(cond: dict, t: dict, others: dict | None = None) -> dict:
     before = rows[-3] if partial else rows[-2]        # the session before it
     cur = t.get("currency") or "USD"
     kind = cond["type"]
-    out = {"id": cond["id"], "label": label(cond)}
+    out = {"id": cond["id"], "label": label(cond), "short": short_label(cond)}
 
     if kind == "rsi_below":
         v = done.get("r")
@@ -149,7 +155,7 @@ def main() -> None:
         if cond.get("cdr_ticker"):
             load(cond["cdr_ticker"])
         if load(tk) is None:
-            results.append({"id": cond["id"], "label": label(cond), "met": False,
+            results.append({"id": cond["id"], "label": label(cond), "short": short_label(cond), "met": False,
                             "detail": f"no snapshot for {tk}; run tools/technicals.py --ticker {tk} first"})
         else:
             results.append(evaluate(cond, cache[tk], cache))
@@ -165,10 +171,14 @@ def main() -> None:
         if r["id"] in prev.get("met", {}) and prev["met"][r["id"]] != r["met"]:
             changed = "  <- CHANGED since last check"
         print(f"  [{flag}] {r['label']}: {r['detail']}{changed}")
-    flips = [r["label"] for r in results if r["id"] in prev.get("met", {}) and prev["met"][r["id"]] != r["met"]]
+    flipped = [r for r in results if r["id"] in prev.get("met", {}) and prev["met"][r["id"]] != r["met"]]
+    flips = [r["label"] for r in flipped]
     print("Changed since last check: " + (", ".join(flips) if flips else ("none" if prev else "first run, nothing to compare")))
     print(f"Short line: conditions {len(met)}/{len(results)} met" + (f" ({'; '.join(r['label'] for r in met)})" if met else ""))
-    state_path.write_text(json.dumps({"checked": now, "met": {r["id"]: r["met"] for r in results}}, indent=1), encoding="utf-8")
+    state = {"checked": now, "met": {r["id"]: r["met"] for r in results},
+             "met_count": len(met), "total": len(results),
+             "changed": [{"id": r["id"], "label": r["label"], "short": r["short"], "met": r["met"]} for r in flipped]}
+    state_path.write_text(json.dumps(state, indent=1), encoding="utf-8")
 
 
 if __name__ == "__main__":
