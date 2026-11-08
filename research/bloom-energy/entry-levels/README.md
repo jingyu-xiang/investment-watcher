@@ -81,7 +81,7 @@ A limit placed `k` typical daily moves below the close: share of cases it traded
 - The model is the reflection-principle formula P = 2·Φ(ln(1−depth) / (σ·√N)), which assumes a driftless random walk. It runs about 5 points high. Simulated random walks show the same gap, because a daily low only samples the intraday path.
 - Levels based on 20-day volatility filled only 71% (k=1) right after volatile spells, against 86% in calm spells, so the tool uses 1-year volatility.
 
-**Your current level, C$12.20**, is about US$156.10 for BE, 9.9% below Friday's close, or 1.41 typical moves.
+**Your earlier level, C$12.20** (replaced on 2026-11-08, see below), was about US$156.10 for BE, 9.9% below Friday's close, or 1.41 typical moves.
 At that depth BE traded within 10 / 20 / 60 sessions in **58% / 68% / 81%** of past cases.
 It also sits right at the 20-day low (US$156.00 on Nov 5).
 
@@ -96,23 +96,35 @@ It also sits right at the 20-day low (US$156.00 on Nov 5).
 It also gives the same figures for any `price_at_or_below` condition in `watch_config.json`, and a base-rate line.
 Example from 2026-11-06: [`example_output_2026-11-06.txt`](example_output_2026-11-06.txt).
 
-## Proposed routine changes (not applied, waiting for your decision)
+## Routine changes (decided 2026-11-08)
 
-1. **Add a "Dip levels" section to each snapshot.** Run
-   `python3 -I tools/entry_levels.py --ticker BE --cdr BE.TO --data-dir data/yahoo --config research/bloom-energy/watch_config.json --out research/bloom-energy/technicals/BE_entry_levels_latest.json`
-   after step 4 of `ROUTINE_PROMPT.md`, and paste its table and lines into the snapshot.
-2. **Choose what to do with the C$12.20 condition:**
-   - **A. Keep it.** The snapshot adds its chance figures, so you can see whether it is a near or a far level today.
-   - **B. Replace it with a rule that recalculates itself**, for example "BE trades at least k typical moves below the previous close". This needs a small new condition type in `tools/conditions.py`. How often it would be met, by k:
+1. **Each snapshot gets a "Dip levels" section.** Step 4b of `ROUTINE_PROMPT.md` runs `tools/entry_levels.py`, and the snapshot shows its table, with your row marked.
+2. **The C$12.20 condition is replaced by a dip rule that redraws itself every session:**
+   "BE trades k typical daily moves below the previous close", with **k = 1.5**.
+   - Each session the level is the previous close × (1 − 1.5 × the 1-sigma daily move).
+     From Friday 2026-11-06 (close US$173.24, 1-sigma 7.0%), Monday's level is US$155.00, about C$12.11.
+   - The condition is MET if BE trades at or below that level at any time during the session.
+   - History (2019-2026): met on 9% of sessions, about twice a month. It was met at least once within 10 / 20 / 60 sessions in 51% / 74% / 95% of cases.
+     As a buy rule over 20 sessions it cost +1.7% on average versus buying at once (interval -1.1% to +5.1%, so not clearly different from zero), with a median of -5.1%.
+3. The catalyst list is not added to snapshots. `catalysts.md` is kept for reference.
 
-     | k | Share of sessions | About |
-     |---|---|---|
-     | 1 | 24% | 5 times a month |
-     | 1.5 | 9% | twice a month |
-     | 2 | 4% | once a month |
+How often the dip rule is met, by k:
 
-     The re-set-daily rows in the table above show how such a rule behaved.
-3. **Optional:** list events from [`../catalysts.md`](../catalysts.md) that fall within the next 14 days.
+| k | Share of sessions | About |
+|---|---|---|
+| 1 | 24% | 5 times a month |
+| **1.5 (current)** | 9% | twice a month |
+| 2 | 4% | once a month |
+
+### Changing k
+
+k lives in one place: the `"k"` field of the `be_dip_k_sigma` condition in `research/bloom-energy/watch_config.json`.
+Change that number (for example to 2) and everything follows on the next run:
+- the condition's label and its level (`tools/conditions.py`)
+- the marked row and the "Your dip rule" figures in the dip-levels table (`tools/entry_levels.py`)
+
+Any k works, not only the rows shown above. A k the table doesn't list is added to it automatically.
+The routine itself never changes k.
 
 ## Limits of this analysis
 

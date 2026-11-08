@@ -85,6 +85,19 @@ class Build(unittest.TestCase):
         self.assertAlmostEqual(u["be_equivalent"], 5.0 / 0.08, places=6)
         self.assertAlmostEqual(r["levels"][0]["cdr_level"], r["levels"][0]["be_level"] * 0.08, places=6)
 
+    def test_user_dip_k_is_marked_and_reset_rule_reported(self):
+        bars = random_walk(600)
+        cfg = {"conditions": [{"id": "d", "label": "dip", "type": "dip_below_prev_close", "ticker": "BE", "k": 1.25}]}
+        r = el.build({"symbol": "BE"}, bars, None, cfg, ks=(1.0, 2.0), windows=(10, 20), now=0)
+        ks = [lv["k_sigma"] for lv in r["levels"]]
+        self.assertEqual(ks, [1.0, 1.25, 2.0])
+        mine = [lv for lv in r["levels"] if lv["is_user_condition"]]
+        self.assertEqual(len(mine), 1)
+        rr = mine[0]["reset_rule"]
+        self.assertGreater(rr["within"]["20"], rr["within"]["10"] - 1e-9)
+        # a level that re-sets daily is met at least as often as one fixed at the start of the window
+        self.assertGreaterEqual(rr["within"]["20"] + 1e-9, mine[0]["history"]["20"]["fill_pct"] - 5)
+
     def test_levels_anchor_on_completed_session_while_market_open(self):
         bars = random_walk(400)
         now = time.time()
