@@ -16,7 +16,7 @@ The stocks are listed in [`watchlist.json`](watchlist.json): now Bloom Energy (B
 
 ## How it works
 
-1. The routine runs on weekdays at 9:45, 11:45, 13:45 and 15:45 Toronto time and follows [`ROUTINE_PROMPT.md`](ROUTINE_PROMPT.md).
+1. The routine runs on weekdays at 10:30, 12:30, 14:30 and 15:30 Toronto time and follows [`ROUTINE_PROMPT.md`](ROUTINE_PROMPT.md). The 15:30 run adds the next-session odds, leaving time to react before the 16:00 close.
 2. It runs [`tools/run_watch.py`](tools/run_watch.py) once. That script runs the Python tools for every stock in the watchlist, in order, and they download daily prices from Yahoo Finance and calculate every number.
 3. The AI model running the routine searches the news, writes each snapshot from the tools' output, and commits them.
 

@@ -8,8 +8,9 @@ For each enabled stock (config in research/<slug>/watch_config.json):
      otherwise add this check's row to the stock's snapshot log
   3. technicals.py for its CDR, if the config names one
   4. entry_levels.py   5. conditions.py   6. snapshot_facts.py
-  7. in runs at or after --odds-at (default 15:30 New York time): next_session.py,
-     the next-session odds against the CDR's price at that time
+  7. in the run at --odds-at (default 15:30 New York time; any run from 5 minutes
+     before it): next_session.py, the next-session odds against the CDR's price
+     at that time
 Each tool's output is saved to <out>/<slug>/<step>.txt. A summary with each
 stock's status, the snapshot file to write and the commit message for the run
 is printed at the end and saved to <out>/summary.txt.
@@ -62,12 +63,15 @@ def write_note(snap_dir: Path, text: str, when: dt.datetime) -> str:
     return path.as_posix()
 
 
+ODDS_EARLY_MINUTES = 5  # a run scheduled at the odds time may start a little early
+
+
 def odds_due(now: dt.datetime, odds_at: str | None) -> bool:
-    """True when the run is at or after the time the next-session odds use (e.g. 15:30)."""
+    """True for the run at the next-session odds time (e.g. 15:30) or any later run that day."""
     if not odds_at:
         return False
     h, m = (int(v) for v in odds_at.split(":"))
-    return (now.hour, now.minute) >= (h, m)
+    return now.hour * 60 + now.minute >= h * 60 + m - ODDS_EARLY_MINUTES
 
 
 def watch_stock(slug: str, research: Path, data_dir: str, out_root: Path, env: dict, retry_wait: float = 30,

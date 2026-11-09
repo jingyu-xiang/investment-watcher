@@ -74,6 +74,9 @@ class RunWatch(unittest.TestCase):
 
     def test_next_session_odds_only_from_3_30_pm(self):
         self.assertFalse(rw.odds_due(MONDAY, "15:30"))                        # 11:45
+        self.assertFalse(rw.odds_due(MONDAY.replace(hour=15, minute=24), "15:30"))
+        self.assertTrue(rw.odds_due(MONDAY.replace(hour=15, minute=26), "15:30"))   # a 15:30 run that starts early
+        self.assertTrue(rw.odds_due(MONDAY.replace(hour=15, minute=30), "15:30"))
         late = MONDAY.replace(hour=15, minute=45)
         self.assertTrue(rw.odds_due(late, "15:30"))
         self.assertFalse(rw.odds_due(late, None))
