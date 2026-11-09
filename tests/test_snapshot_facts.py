@@ -128,11 +128,25 @@ class Facts(unittest.TestCase):
 
     def test_snapshot_name_and_cdr_20_day_fallback(self):
         text, _ = self.facts()
-        self.assertIn("snaps/2026-11-09_1145.md | commit message: BE check 2026-11-09 11:45 ET", text)
+        self.assertIn("Snapshot file: ", text)
+        self.assertIn("snaps/2026-11-09_1145.md\n", text)
         self.assertIn("20-day n/a (only 15 sessions of history); BE's 20-day position applies: BE price -23.1%", text)
         (self.snaps / "2026-11-09_1145.md").write_text("x")
         text, _ = self.facts()
         self.assertIn("snaps/2026-11-09_1145_2.md", text)
+
+    def test_base_rate_line(self):
+        t = tech("BE", "USD", 180.0, 173.24)
+        t["first_bar_date"] = "2018-07-25"
+        row = lambda p, n: {"p_up": p, "n": n}  # noqa: E731
+        t["base_rates_since_ipo"] = {"position vs 5/10/20-day SMAs": {"current": "below5/below10/below20", "horizons": {
+            "1": {"when_like_today": row(48.6, 700), "all_days": row(49.4, 2000)},
+            "5": {"when_like_today": row(51.2, 700), "all_days": row(50.3, 2000)}}}}
+        self.assertEqual(sf.base_rate_line(t),
+                         "Since 2018, after days in this position against the 5/10/20-day averages (below5/below10/below20), "
+                         "BE closed higher 1 session later 49% of the time and 5 sessions later 51% of the time "
+                         "(all days: 49% and 50%; 700 similar days).")
+        self.assertIn("not available", sf.base_rate_line(tech("BE", "USD", 1, 1)))
 
     def test_position_text(self):
         self.assertEqual(sf.position_text("below5/below10/below20"), "below 5/10/20d avgs")

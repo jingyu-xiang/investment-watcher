@@ -1,24 +1,24 @@
-# bloom-watch
+# investment-watcher
 
-This repo keeps an automated watch on Bloom Energy (NYSE: BE) and its Canadian version, the CAD-hedged CDR on the TSX.
-Four times each weekday, a scheduled Claude Code routine gets the latest prices, runs the checks in this repo, looks for news, and saves a plain-language snapshot here.
+This repo keeps an automated watch on a short list of US stocks and their Canadian versions, the CAD-hedged CDRs on the TSX.
+Four times each weekday, a scheduled Claude Code routine gets the latest prices, runs the checks in this repo, looks for news, and saves a plain-language snapshot for each stock.
 The snapshots report facts and never say whether to buy or sell.
+
+The stocks are listed in [`watchlist.json`](watchlist.json). Each one has its own folder under [`research/`](research/).
 
 ## What a snapshot contains
 
-- Whether each of the owner's four watch conditions is met, for example "RSI below 30" or "a dip of 1.5 typical daily moves"
-- Price, day change, and where BE sits against its 5, 10 and 20-day averages
-- Dip levels: prices below the last close, and how often BE has fallen that far before
+- Whether each of the owner's watch conditions for that stock is met, for example "RSI below 30" or "a dip of 1.5 typical daily moves"
+- Price, day change, and where the stock sits against its 5, 10 and 20-day averages, with the CDR alongside
+- Dip levels: prices below the last close, and how often the stock has fallen that far before
 - SPY and QQQ for market context, and material news with links
 - What changed since the previous check
-
-Each snapshot is a file in [`research/bloom-energy/snapshots/`](research/bloom-energy/snapshots/).
 
 ## How it works
 
 1. The routine runs on weekdays at 9:45, 11:45, 13:45 and 15:45 Toronto time and follows [`ROUTINE_PROMPT.md`](ROUTINE_PROMPT.md).
-2. The Python tools in [`tools/`](tools/) download daily prices from Yahoo Finance and calculate every number.
-3. The AI model running the routine searches the news, writes the snapshot from the tools' output, and commits it.
+2. It runs [`tools/run_watch.py`](tools/run_watch.py) once. That script runs the Python tools for every stock in the watchlist, in order, and they download daily prices from Yahoo Finance and calculate every number.
+3. The AI model running the routine searches the news, writes each snapshot from the tools' output, and commits them.
 
 Because all the numbers come from code, they are repeatable and covered by tests.
 The model handles what needs reading and judgment: finding the news and writing it up.
@@ -28,43 +28,56 @@ The model handles what needs reading and judgment: finding the news and writing 
 - Moving averages: the average closing price over the last 5, 10 and 20 days. A crossover is a day the price moved from one side of an average to the other.
 - Standard chart indicators that show how fast and how far the price has moved: RSI, MACD and Bollinger bands.
 - Typical daily move: how much the price usually changes in a day, measured as the standard deviation of daily changes over the past year.
-- Base rates: how often BE was higher a few days after past days that looked like today. So far it's about half the time, so the chart position alone doesn't predict direction.
+- Base rates: how often the stock was higher a few days after past days that looked like today. For BE it has been about half the time, so the chart position alone doesn't predict direction.
 - Dip levels: prices a set number of typical daily moves (k) below the last close. They adjust as the stock calms down or gets wilder.
-- Chances from history: for each dip level, the share of past cases where BE traded that low within 10, 20 or 60 sessions, cross-checked with a random-walk formula.
-- Backtesting: 25 rules for choosing a buy price, tested on BE since 2019 with confidence intervals and a separate check on 2019-22 and 2023-26. None reliably lowered the average cost compared with buying at once. Details are in [`research/bloom-energy/entry-levels/`](research/bloom-energy/entry-levels/).
-- Valuation context: BE's value-to-sales ratio next to similar companies, and a reverse discounted-cash-flow (DCF) calculation of how much growth today's price assumes.
+- Chances from history: for each dip level, the share of past cases where the stock traded that low within 10, 20 or 60 sessions, cross-checked with a random-walk formula.
+- Backtesting: 25 rules for choosing a buy price, tested on each stock's history with confidence intervals and a separate check on an earlier and a later period. For BE, none reliably lowered the average cost compared with buying at once.
+- Valuation context: the stock's value-to-sales ratio next to similar companies, and a reverse discounted-cash-flow (DCF) calculation of how much growth today's price assumes.
 
 ## Files
 
 | Path | Contents |
 |---|---|
+| `watchlist.json` | The stocks the routine covers |
+| `ROUTINE_PROMPT.md` | The routine's step-by-step instructions |
 | `tools/` | Python tools, standard library only |
 | `tests/` | Unit tests |
-| `ROUTINE_PROMPT.md` | The routine's step-by-step instructions |
-| `research/bloom-energy/watch_config.json` | Tickers and the owner's conditions |
-| `research/bloom-energy/snapshots/` | One file per check |
-| `research/bloom-energy/entry-levels/` | Dip-level research and backtest results |
-| `research/bloom-energy/catalysts.md`, `valuation.md` | Upcoming events and valuation context |
+| `research/<stock>/watch_config.json` | Tickers, notes, the owner's conditions and news topics for one stock |
+| `research/<stock>/snapshots/` | One file per check |
+| `research/<stock>/technicals/` | Latest data and the state that the next check compares against |
+| `research/<stock>/entry-levels/` | Dip-level research and backtest results |
+| `research/<stock>/catalysts.md`, `valuation.md` | Upcoming events and valuation context |
+
+## Adding a stock
+
+1. Create `research/<stock>/watch_config.json`, using an existing one as the pattern: the US ticker, the CDR's Yahoo symbol, the conditions and the news topics.
+2. Run the research tools and save their output in the new folder:
+   `tools/entry_backtest.py --ticker <TICKER> --calibration --config <its config>` for the backtest and the condition history, and `tools/valuation.py --ticker <TICKER> --peers <similar companies>` for the valuation tables.
+3. Add the stock to `watchlist.json`. The next routine run covers it.
 
 ## Changing settings
 
-To change the dip size, edit `"k"` in `research/bloom-energy/watch_config.json` (now 1.5); the condition and the dip table follow it.
+Each stock's dip size is the `"k"` value in its `watch_config.json`; the condition and the dip table follow it.
 The other conditions are in the `conditions` list of the same file.
+To pause a stock, set `"enabled": false` for it in `watchlist.json`.
 The schedule and the model are set on the routine's settings page at claude.ai/code/routines.
 
 ## Running the tools yourself
 
-You need Python 3.10 or newer and nothing else.
+You need Python 3.10 or newer and nothing else. These commands print to the screen and change nothing in the repo:
 
 ```bash
 python3 -I tools/technicals.py --ticker BE
 python3 -I tools/entry_levels.py --ticker BE --cdr BE.TO --config research/bloom-energy/watch_config.json
-python3 -I tools/entry_backtest.py --ticker BE
+python3 -I tools/entry_backtest.py --ticker BE --calibration --config research/bloom-energy/watch_config.json
+python3 -I tools/valuation.py --ticker BE --peers VRT,ETN,GEV
 python3 -m unittest discover -s tests
 ```
 
+`tools/run_watch.py` is what the routine runs. It updates the files under `research/`, so run it only in a copy of the repo.
+
 ## Limits
 
-- Prices come from Yahoo Finance's public chart data, which isn't an official API and can change without notice.
+- Prices and company figures come from Yahoo Finance's public data, which isn't an official API and can change without notice.
 - The chances are measured on past prices and may not hold in the future.
 - Nothing here is financial advice. The conditions are the owner's own rules.

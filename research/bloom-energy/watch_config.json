@@ -1,4 +1,5 @@
 {
+  "name": "Bloom Energy",
   "underlying": "BE",
   "benchmarks": "SPY,QQQ",
   "cdr_ticker": "BE",
@@ -7,6 +8,11 @@
   "cdr_name": "Bloom Energy CDR (CAD Hedged), issued by CIBC",
   "cdr_listed": "2026-10-20",
   "note": "The CDR tracks BE closely after a daily CAD hedge, so its moving-average picture mirrors BE's. It needs 20 sessions of its own history for a 20-day average (available from about 2026-11-17); until then, use BE's 20-day figures for the 20-day position. To express a BE level in CDR terms, multiply it by (CDR price / BE price) taken at the same time. The CDR trades only during TSX hours (9:30-16:00 ET); on US holidays when the TSX is open (e.g. 2026-11-26) it trades without a live BE price.",
+  "news": {
+    "company": "Bloom Energy",
+    "example_searches": ["Bloom Energy news <today's date>", "Bloom Energy agreement OR contract OR deal <month year>", "why Bloom Energy stock moved <yesterday's and today's dates>"],
+    "material": ["earnings or guidance", "new contracts or partnerships", "financing (convertible notes, share sales)", "analyst rating or target changes", "executive changes", "permit decisions (for example Oracle's Project Jupiter in New Mexico)", "big moves in AI-infrastructure or power stocks that clearly moved BE"]
+  },
   "conditions_note": "The user's own conditions, chosen 2026-11-05 from options with historical stats. On 2026-11-08 the user replaced the fixed CDR level (C$12.20) with a dip rule that resets every session: previous close minus k x the 1-sigma daily move, with k = 1.5 (see research/bloom-energy/entry-levels/README.md). To change the dip size, change only the number in \"k\" below; the label, the condition and the dip-levels table follow it. Report whether each is met; never turn them into a buy/sell recommendation. Evaluated by tools/conditions.py.",
   "conditions": [
     {"id": "be_rsi_below_30", "label": "BE RSI(14) below 30", "short": "RSI<30", "type": "rsi_below", "ticker": "BE", "value": 30},

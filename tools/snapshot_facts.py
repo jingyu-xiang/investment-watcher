@@ -3,20 +3,21 @@
 print in final form, computed here so nothing in the report is worked out by hand.
 
 It reads what the other tools wrote during this run and prints, ready to copy:
-- check time, market status, the snapshot file name and the commit message
-- BE and CDR price, day change, range and volume, and the CDR/BE price ratio
-- position versus the 5, 10 and 20-day averages for BE and the CDR
+- check time, market status and the snapshot file name
+- the stock's and its CDR's price, day change, range and volume, and the CDR/stock price ratio
+- position versus the 5, 10 and 20-day averages for the stock and the CDR
 - the close needed to finish above each average, in US$ and as a CDR price
 - RSI, MACD histogram, Bollinger %B, 20-day high and low, typical daily move
 - SPY and QQQ day change
 - crossovers and other changes since the previous check
+- the base rate for the closing line
 - the push-notification line, without a headline
 
-Run from the project root after tools/technicals.py (BE with --log, then the
-CDR), tools/entry_levels.py and tools/conditions.py:
+Usually run by tools/run_watch.py. By hand, from the project root, after
+tools/technicals.py (the stock with --log, then the CDR), tools/entry_levels.py
+and tools/conditions.py:
   python3 -I tools/snapshot_facts.py --config research/bloom-energy/watch_config.json \
-      --tech-dir research/bloom-energy/technicals --data-dir data/yahoo \
-      --snapshot-dir research/bloom-energy/snapshots
+      --tech-dir research/bloom-energy/technicals --data-dir data/yahoo
 
 It also saves the crossovers it saw to <tech-dir>/facts_state.json, so the next
 run can tell which ones are new.
@@ -118,16 +119,42 @@ def position_text(position: str) -> str:
 
 # ---------------------------------------------------------------- blocks
 
-def market_status(t: dict, et: dt.datetime) -> str:
+def session_kind(t: dict, et: dt.datetime) -> str:
+    """open | closed_today | pre_open | weekend | no_session (a weekday holiday)."""
     if t.get("last_bar_is_partial"):
-        return "US market open: today's bar is partial, so the averages use the live price as today's close"
+        return "open"
     if t["last_bar_date"] == et.date().isoformat():
-        return "US market closed: today's session is complete"
+        return "closed_today"
     if et.weekday() >= 5:
-        return f"US market closed (weekend): figures are from the last session, {t['last_bar_date']}"
+        return "weekend"
     if et.time() < dt.time(9, 30):
-        return f"before the US open: figures are from the last session, {t['last_bar_date']}"
-    return f"US market closed all day (holiday): figures are from the last session, {t['last_bar_date']}"
+        return "pre_open"
+    return "no_session"
+
+
+def market_status(t: dict, et: dt.datetime) -> str:
+    last = t["last_bar_date"]
+    return {
+        "open": "US market open: today's bar is partial, so the averages use the live price as today's close",
+        "closed_today": "US market closed: today's session is complete",
+        "weekend": f"US market closed (weekend): figures are from the last session, {last}",
+        "pre_open": f"before the US open: figures are from the last session, {last}",
+        "no_session": f"US market closed all day (holiday): figures are from the last session, {last}",
+    }[session_kind(t, et)]
+
+
+def base_rate_line(t: dict) -> str:
+    """How often the stock closed higher after past days in today's position vs its 5/10/20-day averages."""
+    block = (t.get("base_rates_since_ipo") or {}).get("position vs 5/10/20-day SMAs") or {}
+    hz = block.get("horizons") or {}
+    rows = [((hz.get(h) or {}).get("when_like_today"), (hz.get(h) or {}).get("all_days")) for h in ("1", "5")]
+    if not block or not all(w and a for w, a in rows):
+        return "Base rate: not available (needs a longer history or more similar days)."
+    (w1, a1), (w5, a5) = rows
+    return (f"Since {t.get('first_bar_date', '')[:4]}, after days in this position against the 5/10/20-day averages "
+            f"({block.get('current')}), {t['ticker']} closed higher 1 session later {w1['p_up']:.0f}% of the time and "
+            f"5 sessions later {w5['p_up']:.0f}% of the time (all days: {a1['p_up']:.0f}% and {a5['p_up']:.0f}%; "
+            f"{w1['n']} similar days).")
 
 
 def price_line(name: str, t: dict, today: str) -> str:
@@ -154,7 +181,8 @@ def ma_line(t: dict, ref: dict | None = None) -> str:
             txt = f"{k}-day n/a (only {t['bars']} sessions of history)"
             r = (ref or {}).get("moving_averages", {}).get(f"SMA{k}") if ref else None
             if r:
-                txt += f"; BE's {k}-day position applies: BE price {r['price_vs_ma_pct']:+.1f}% vs its {k}-day average"
+                tk = ref.get("ticker", "the stock")
+                txt += f"; {tk}'s {k}-day position applies: {tk} price {r['price_vs_ma_pct']:+.1f}% vs its {k}-day average"
             out.append(txt)
             continue
         slope = m.get("slope_5d_pct")
@@ -252,7 +280,7 @@ def since_block(prev: dict | None, cur: dict | None, be: dict) -> list[str]:
     lines.insert(0, f"Since the last check ({stamp(prev['generated_at'])}, {bar} of {prev['last_bar_date']}):")
     p0, p1 = num(prev.get("price")), num(cur.get("price"))
     if p0 and p1:
-        lines.append(f"  BE price {money(p0)} -> {money(p1)} ({signed_money(p1 - p0)}, {pct(p1, p0):+.2f}%)")
+        lines.append(f"  {be.get('ticker', 'Price')} price {money(p0)} -> {money(p1)} ({signed_money(p1 - p0)}, {pct(p1, p0):+.2f}%)")
     parts = []
     for k in AVERAGES:
         a, b = num(prev.get(f"vs{k}_pct")), num(cur.get(f"vs{k}_pct"))
@@ -321,14 +349,14 @@ def make_facts(cfg: dict, tech_dir, data_dir: str, snapshot_dir: str,
 
     out = [f"SNAPSHOT FACTS (tools/snapshot_facts.py): copy these numbers as printed; do not recompute or convert them",
            f"Check time: {et:%Y-%m-%d %H:%M} ET ({et:%a}) | {market_status(be, et)}",
-           f"Snapshot file: {snap.as_posix()} | commit message: {tk} check {et:%Y-%m-%d %H:%M} ET",
+           f"Snapshot file: {snap.as_posix()}",
            "", "Prices",
            "  " + price_line(tk, be, today)]
     if cdr:
         out.append("  " + price_line(f"CDR ({cdr_tk})", cdr, today))
         same = cdr["last_bar_date"] == be["last_bar_date"]
-        out.append(f"  CDR/BE price ratio {ratio:.5f} (C${cdr['last']['close']:,.2f} / US${be['last']['close']:,.2f}"
-                   + (", same session)" if same else f"; CDR bar {cdr['last_bar_date']} vs BE bar {be['last_bar_date']}, so CDR equivalents are approximate)"))
+        out.append(f"  CDR/{tk} price ratio {ratio:.5f} (C${cdr['last']['close']:,.2f} / US${be['last']['close']:,.2f}"
+                   + (", same session)" if same else f"; CDR bar {cdr['last_bar_date']} vs {tk} bar {be['last_bar_date']}, so CDR equivalents are approximate)"))
     elif cdr_note:
         out.append(f"  CDR: {cdr_note}")
 
@@ -373,6 +401,8 @@ def make_facts(cfg: dict, tech_dir, data_dir: str, snapshot_dir: str,
     cross = crossovers_block(be, prev_state, prev_row, today)
     out += ["  " + cross[0]] + ["    " + x for x in cross[1:]]
 
+    out += ["", "Base rate (for the closing line)", "  " + base_rate_line(be)]
+
     cond_state = read_json(tech_dir / "conditions_state.json")
     line, room = notification(be, cdr, cond_state)
     out += ["", f"Notification line ({len(line)} characters; if there is a material headline, append ' | <source>: <headline>' "
@@ -390,8 +420,9 @@ def main() -> None:
     ap.add_argument("--config", required=True)
     ap.add_argument("--tech-dir", required=True)
     ap.add_argument("--data-dir", default="data/yahoo")
-    ap.add_argument("--snapshot-dir", default="research/bloom-energy/snapshots")
+    ap.add_argument("--snapshot-dir", default=None, help="default: the snapshots/ folder next to the config")
     a = ap.parse_args()
+    a.snapshot_dir = a.snapshot_dir or str(Path(a.config).parent / "snapshots")
     cfg = json.loads(Path(a.config).read_text(encoding="utf-8"))
     text, state = make_facts(cfg, a.tech_dir, a.data_dir, a.snapshot_dir)
     print(text)
