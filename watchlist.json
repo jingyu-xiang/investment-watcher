@@ -1,6 +1,7 @@
 {
   "note": "Stocks the scheduled routine covers. Each slug has a folder research/<slug>/ with its watch_config.json. Set enabled to false to pause a stock; tools/run_watch.py runs the enabled ones in this order.",
   "stocks": [
-    {"slug": "bloom-energy", "enabled": true}
+    {"slug": "bloom-energy", "enabled": true},
+    {"slug": "palo-alto-networks", "enabled": true}
   ]
 }

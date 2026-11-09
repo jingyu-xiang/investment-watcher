@@ -1,0 +1,23 @@
+{
+  "name": "Palo Alto Networks",
+  "underlying": "PANW",
+  "benchmarks": "SPY,QQQ",
+  "cdr_ticker": "PANW",
+  "cdr_yahoo_symbol": "PANW.TO",
+  "cdr_exchange": "TSX",
+  "cdr_name": "Palo Alto Networks CDR (CAD Hedged), issued by CIBC",
+  "cdr_listed": "2024-02-15 on Cboe Canada; moved to the TSX in December 2025 (Yahoo's PANW.TO history starts 2025-12-22)",
+  "note": "The CDR tracks PANW closely after a daily CAD hedge, so its moving-average picture mirrors PANW's. It has enough TSX history for its own 5, 10 and 20-day averages. To express a PANW level in CDR terms, multiply it by (CDR price / PANW price) taken at the same time. The CDR trades only during TSX hours (9:30-16:00 ET); on US holidays when the TSX is open (e.g. 2026-11-26) it trades without a live PANW price. PANW's fiscal year ends July 31, so its fiscal Q1 ends October 31.",
+  "news": {
+    "company": "Palo Alto Networks",
+    "example_searches": ["Palo Alto Networks news <today's date>", "Palo Alto Networks acquisition OR deal OR guidance <month year>", "why Palo Alto Networks stock moved <yesterday's and today's dates>"],
+    "material": ["earnings or guidance (fiscal year ends July 31)", "acquisitions, their closing and integration (for example CyberArk)", "analyst rating or target changes", "executive changes", "major cyberattacks or product vulnerabilities involving Palo Alto Networks", "big moves in cybersecurity or AI-software stocks (CrowdStrike, Zscaler, Fortinet) that clearly moved PANW"]
+  },
+  "conditions_note": "Starting set copied on 2026-11-09 from the owner's BE conditions, because the owner asked for the same metrics on PANW. The thresholds were chosen for BE, whose typical daily move is about twice PANW's, so some fire much less often on PANW (see research/palo-alto-networks/entry-levels/README.md); the owner may change them. To change the dip size, change only the number in \"k\" below. Report whether each is met; never turn them into a buy/sell recommendation. Evaluated by tools/conditions.py.",
+  "conditions": [
+    {"id": "panw_rsi_below_30", "label": "PANW RSI(14) below 30", "short": "RSI<30", "type": "rsi_below", "ticker": "PANW", "value": 30},
+    {"id": "panw_drop_10pct", "label": "PANW one-day drop of 10% or more", "short": "10% drop day", "type": "day_change_at_or_below", "ticker": "PANW", "value": -10},
+    {"id": "panw_close_above_5d", "label": "PANW closes back above its 5-day average", "short": "close above 5d avg", "type": "close_above_sma", "ticker": "PANW", "sma": 5},
+    {"id": "panw_dip_k_sigma", "label": "PANW trades {k} typical daily moves (1-sigma) below the previous close", "short": "{k}-sigma dip", "type": "dip_below_prev_close", "ticker": "PANW", "k": 1.5, "cdr_ticker": "PANW.TO"}
+  ]
+}
