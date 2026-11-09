@@ -16,7 +16,7 @@ The stocks are listed in [`watchlist.json`](watchlist.json): now Bloom Energy (B
 
 ## How it works
 
-1. The routine runs on weekdays at 9:45, 11:45, 13:45 and 15:45 Toronto time and follows [`ROUTINE_PROMPT.md`](ROUTINE_PROMPT.md).
+1. The routine runs on weekdays at 10:30, 12:30, 14:30 and 15:30 Toronto time and follows [`ROUTINE_PROMPT.md`](ROUTINE_PROMPT.md). The 15:30 run adds the next-session odds, leaving time to react before the 16:00 close.
 2. It runs [`tools/run_watch.py`](tools/run_watch.py) once. That script runs the Python tools for every stock in the watchlist, in order, and they download daily prices from Yahoo Finance and calculate every number.
 3. The AI model running the routine searches the news, writes each snapshot from the tools' output, and commits them.
 
@@ -33,6 +33,7 @@ The model handles what needs reading and judgment: finding the news and writing 
 - Chances from history: for each dip level, the share of past cases where the stock traded that low within 10, 20 or 60 sessions, cross-checked with a random-walk formula.
 - Backtesting: 25 rules for choosing a buy price, tested on each stock's history with confidence intervals and a separate check on an earlier and a later period. For BE and PANW, none reliably lowered the average cost compared with buying at once.
 - Valuation context: the stock's value-to-sales ratio next to similar companies, and a reverse discounted-cash-flow (DCF) calculation of how much growth today's price assumes.
+- Next-session odds: for a price you choose in CAD (in the routine, the CDR's price at 3:30 PM), how often the next session stayed above it, stayed below it or crossed it, with 95% intervals; a walk-forward test of whether today's setup predicts anything; and, from hourly and 5-minute bars, when it usually crosses. The `next-session-odds` skill in `.claude/skills/` tells Claude how to answer "what about tomorrow?" with it.
 
 ## Files
 
@@ -71,6 +72,7 @@ python3 -I tools/technicals.py --ticker BE
 python3 -I tools/entry_levels.py --ticker BE --cdr BE.TO --config research/bloom-energy/watch_config.json
 python3 -I tools/entry_backtest.py --ticker BE --calibration --config research/bloom-energy/watch_config.json
 python3 -I tools/valuation.py --ticker BE --peers VRT,ETN,GEV
+python3 -I tools/next_session.py --ticker BE --price-cad 15.20 --intraday --config research/bloom-energy/watch_config.json
 python3 -m unittest discover -s tests
 ```
 
