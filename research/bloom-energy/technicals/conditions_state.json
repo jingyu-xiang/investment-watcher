@@ -1,5 +1,5 @@
 {
- "checked": "2026-11-09 09:46 EST",
+ "checked": "2026-11-09 11:46 EST",
  "met": {
   "be_rsi_below_30": false,
   "be_drop_10pct": false,
@@ -8,12 +8,5 @@
  },
  "met_count": 0,
  "total": 4,
- "changed": [
-  {
-   "id": "be_drop_10pct",
-   "label": "BE one-day drop of 10% or more",
-   "short": "10% drop day",
-   "met": false
-  }
- ]
+ "changed": []
 }
