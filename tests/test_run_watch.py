@@ -57,12 +57,14 @@ class RunWatch(unittest.TestCase):
         self.tmp.cleanup()
 
     def run_one(self, slug, runner, **kw):
+        self.logged = []
         return rw.watch_stock(slug, self.research, "data/yahoo", self.root / "out", {}, retry_wait=0,
-                              runner=runner, now=MONDAY, **kw)
+                              runner=runner, now=MONDAY, logger=lambda path, t: self.logged.append(path), **kw)
 
     def test_runs_each_tool_once_in_order(self):
         runner = FakeRunner(self.research)
         res = self.run_one("alpha", runner)
+        self.assertEqual([Path(p).name for p in self.logged], ["AAA_snapshot_log.csv"])
         self.assertEqual(runner.calls, [("technicals.py", "AAA"), ("technicals.py", "AAA.TO"), ("entry_levels.py", "AAA"),
                                         ("conditions.py", None), ("snapshot_facts.py", None)])
         self.assertEqual(res["status"], "ok")
@@ -81,6 +83,7 @@ class RunWatch(unittest.TestCase):
         res = self.run_one("alpha", runner)
         self.assertEqual(res["status"], "market closed today")
         self.assertEqual(runner.calls, [("technicals.py", "AAA")])
+        self.assertEqual(self.logged, [])   # a closed day adds no row to the snapshot log
         self.assertEqual(Path(res["snapshot"]).read_text(), "Market closed today, no snapshot.\n")
         res = self.run_one("alpha", FakeRunner(self.research, last_bar="2026-11-06", partial=False), allow_closed=True)
         self.assertEqual(res["status"], "ok")

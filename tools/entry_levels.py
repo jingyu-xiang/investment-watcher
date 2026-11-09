@@ -45,14 +45,15 @@ SIGMA_LOOKBACK = 252
 
 # ----------------------------------------------------------------- data
 
-def _cache_path(data_dir: str, ticker: str) -> str:
+def cache_path(data_dir: str, ticker: str) -> str:
+    """File name tools/technicals.py uses for its raw Yahoo cache (dots kept)."""
     return os.path.join(data_dir, ticker.replace("^", "_").replace("/", "_") + "_1d_max.json")
 
 
 def load_chart(ticker: str, data_dir: str | None, max_age_s: int = 6 * 3600) -> dict:
     """Use the JSON cached by tools/technicals.py when it is fresh, else download."""
     if data_dir:
-        p = _cache_path(data_dir, ticker)
+        p = cache_path(data_dir, ticker)
         if os.path.exists(p) and time.time() - os.path.getmtime(p) < max_age_s:
             with open(p, encoding="utf-8") as fh:
                 return json.load(fh)
@@ -64,7 +65,7 @@ def load_chart(ticker: str, data_dir: str | None, max_age_s: int = 6 * 3600) -> 
         payload = json.load(resp)
     if data_dir:
         os.makedirs(data_dir, exist_ok=True)
-        with open(_cache_path(data_dir, ticker), "w", encoding="utf-8") as fh:
+        with open(cache_path(data_dir, ticker), "w", encoding="utf-8") as fh:
             json.dump(payload, fh)
     return payload
 
@@ -285,14 +286,14 @@ def print_report(r: dict) -> None:
           + (f" | live US${r['live_price']:,.2f}" if r["live_price"] else ""))
     cdr = r["cdr"]
     print(f"Typical daily move (1 sigma, last {r['sigma_lookback_sessions']} sessions): {r['sigma_1d_pct']:.1f}%"
-          + (f" | CDR {cdr['symbol']} C${cdr['price']:,.2f}, ratio {cdr['ratio_cdr_per_be']:.5f} C$ per US$ of BE"
+          + (f" | CDR {cdr['symbol']} C${cdr['price']:,.2f}, ratio {cdr['ratio_cdr_per_be']:.5f} C$ per US$ of {r['ticker']}"
              if cdr["ratio_cdr_per_be"] else " | CDR price not available"))
     hs = r["history_span"]
     print(f"Chance figures = share of past sessions ({hs['from']} to {hs['to']}) when a level that deep "
           f"was reached within N sessions; model = random-walk cross-check.")
     print()
     head = " / ".join(w)
-    print(f"  {'level':<12} {'BE US$':>9} {'CDR C$':>8} {'below':>6} | reached within {head} sessions | model {w[1]}d"
+    print(f"  {'level':<12} {r['ticker'] + ' US$':>9} {'CDR C$':>8} {'below':>6} | reached within {head} sessions | model {w[1]}d"
           f" | next session | if missed: price {w[1]} sessions later (median)")
     for lv in r["levels"]:
         h = lv["history"]
@@ -316,7 +317,7 @@ def print_report(r: dict) -> None:
             print(f"\n  Your level {u['label']}: already at or above the reference price.")
             continue
         reach = " / ".join(_f(h[x]["fill_pct"]) for x in w)
-        print(f"\n  Your level '{u['label']}': {u['ticker']} {u['value']:,.2f} = BE US${u['be_equivalent']:,.2f}, "
+        print(f"\n  Your level '{u['label']}': {u['ticker']} {u['value']:,.2f} = {r['ticker']} US${u['be_equivalent']:,.2f}, "
               f"{u['depth_pct']:.1f}% below ({u['depth_in_sigma']:.2f} sigma). Reached within {head} sessions: {reach} "
               f"(model {_f(u['model_touch_pct'][w[1]])} for {w[1]}).")
     costs = [lv["history"][w[1]] for lv in r["levels"]]

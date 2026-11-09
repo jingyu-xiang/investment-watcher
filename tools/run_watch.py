@@ -2,9 +2,10 @@
 """Run the watch for every stock in watchlist.json: each tool once, in order.
 
 For each enabled stock (config in research/<slug>/watch_config.json):
-  1. technicals.py for the stock, with --log (retried once if it fails)
+  1. technicals.py for the stock (retried once if it fails)
   2. if the US market had no session today (weekend or holiday), write a
-     one-line note as the stock's snapshot and skip the rest for that stock
+     one-line note as the stock's snapshot and skip the rest for that stock;
+     otherwise add this check's row to the stock's snapshot log
   3. technicals.py for its CDR, if the config names one
   4. entry_levels.py   5. conditions.py   6. snapshot_facts.py
 Each tool's output is saved to <out>/<slug>/<step>.txt. A summary with each
@@ -30,6 +31,7 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from snapshot_facts import safe, session_kind, to_et  # noqa: E402
+from technicals import append_log  # noqa: E402
 
 TOOLS = Path(__file__).resolve().parent
 
@@ -58,7 +60,7 @@ def write_note(snap_dir: Path, text: str, when: dt.datetime) -> str:
 
 
 def watch_stock(slug: str, research: Path, data_dir: str, out_root: Path, env: dict, retry_wait: float = 30,
-                allow_closed: bool = False, runner=run_tool, now: dt.datetime | None = None) -> dict:
+                allow_closed: bool = False, runner=run_tool, now: dt.datetime | None = None, logger=append_log) -> dict:
     cfg_path = research / slug / "watch_config.json"
     cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
     tk, cdr = cfg["underlying"], cfg.get("cdr_yahoo_symbol")
@@ -74,7 +76,7 @@ def watch_stock(slug: str, research: Path, data_dir: str, out_root: Path, env: d
         return rc
 
     underlying = ("--ticker", tk, "--bench", cfg.get("benchmarks", "SPY,QQQ"), "--data-dir", data_dir,
-                  "--out-dir", tech.as_posix(), "--log")
+                  "--out-dir", tech.as_posix())
     if tool("technicals.py", *underlying, out_name="underlying") != 0:
         time.sleep(retry_wait)
         if tool("technicals.py", *underlying, out_name="underlying") != 0:
@@ -89,6 +91,8 @@ def watch_stock(slug: str, research: Path, data_dir: str, out_root: Path, env: d
         res["status"] = "market closed today"
         res["snapshot"] = write_note(snaps, "Market closed today, no snapshot.", now)
         return res
+    # Only a check with a session goes into the log, so "since the last check" compares real checks.
+    logger((tech / f"{safe(tk)}_snapshot_log.csv").as_posix(), t)
 
     if cdr:
         tool("technicals.py", "--ticker", cdr, "--bench", "SPY", "--data-dir", data_dir, "--out-dir", tech.as_posix(),
@@ -145,7 +149,8 @@ def main() -> None:
 
     env = dict(os.environ, TZ="America/Toronto")
     os.environ["TZ"] = "America/Toronto"
-    time.tzset()
+    if hasattr(time, "tzset"):  # not available on Windows; times are converted with zoneinfo anyway
+        time.tzset()
     started = to_et(dt.datetime.now().astimezone())
     watchlist = json.loads(Path(a.watchlist).read_text(encoding="utf-8"))
     out_root = Path(a.out)

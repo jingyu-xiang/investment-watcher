@@ -4,7 +4,7 @@ This repo keeps an automated watch on a short list of US stocks and their Canadi
 Four times each weekday, a scheduled Claude Code routine gets the latest prices, runs the checks in this repo, looks for news, and saves a plain-language snapshot for each stock.
 The snapshots report facts and never say whether to buy or sell.
 
-The stocks are listed in [`watchlist.json`](watchlist.json). Each one has its own folder under [`research/`](research/).
+The stocks are listed in [`watchlist.json`](watchlist.json): now Bloom Energy (BE) and Palo Alto Networks (PANW). Each one has its own folder under [`research/`](research/).
 
 ## What a snapshot contains
 
@@ -28,10 +28,10 @@ The model handles what needs reading and judgment: finding the news and writing 
 - Moving averages: the average closing price over the last 5, 10 and 20 days. A crossover is a day the price moved from one side of an average to the other.
 - Standard chart indicators that show how fast and how far the price has moved: RSI, MACD and Bollinger bands.
 - Typical daily move: how much the price usually changes in a day, measured as the standard deviation of daily changes over the past year.
-- Base rates: how often the stock was higher a few days after past days that looked like today. For BE it has been about half the time, so the chart position alone doesn't predict direction.
+- Base rates: how often the stock was higher a few days after past days that looked like today. For BE and PANW it has been about the same as on any other day, so the chart position alone doesn't predict direction.
 - Dip levels: prices a set number of typical daily moves (k) below the last close. They adjust as the stock calms down or gets wilder.
 - Chances from history: for each dip level, the share of past cases where the stock traded that low within 10, 20 or 60 sessions, cross-checked with a random-walk formula.
-- Backtesting: 25 rules for choosing a buy price, tested on each stock's history with confidence intervals and a separate check on an earlier and a later period. For BE, none reliably lowered the average cost compared with buying at once.
+- Backtesting: 25 rules for choosing a buy price, tested on each stock's history with confidence intervals and a separate check on an earlier and a later period. For BE and PANW, none reliably lowered the average cost compared with buying at once.
 - Valuation context: the stock's value-to-sales ratio next to similar companies, and a reverse discounted-cash-flow (DCF) calculation of how much growth today's price assumes.
 
 ## Files

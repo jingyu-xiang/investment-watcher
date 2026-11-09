@@ -25,7 +25,8 @@ Optional sections for researching a stock:
   --calibration   how often limits k typical daily moves below the close were
                   reached (vs the random-walk formula, before/after --split), and
                   how often the daily re-set dip rule was met
-  --config FILE   how often each condition in a watch_config.json was met
+  --config FILE   how often each condition in a watch_config.json was met; the
+                  signal rules also use that config's RSI, drop and average settings
 
 Standard library only. Run from the project root:
   python3 -I tools/entry_backtest.py --ticker BE --data-dir data/yahoo --windows 10,20,60 \
@@ -89,7 +90,39 @@ def indicators(bars):
     return ind
 
 
-def strategies(bars, ind):
+def rolling_mean(values: list[float], k: int) -> list[float | None]:
+    """k-session simple moving average; None until k values exist."""
+    out: list[float | None] = [None] * len(values)
+    total = 0.0
+    for i, v in enumerate(values):
+        total += v
+        if i >= k:
+            total -= values[i - k]
+        if i >= k - 1:
+            out[i] = total / k
+    return out
+
+
+def crossed_above(C: list[float], sma: list, s: int) -> bool:
+    """Close moved from at-or-below its average to above it on session s (False while the average is unknown)."""
+    return s >= 1 and None not in (sma[s], sma[s - 1]) and C[s] > sma[s] and C[s - 1] <= sma[s - 1]
+
+
+def signal_thresholds(cfg: dict | None) -> tuple[float, float, int]:
+    """RSI level, one-day drop (%) and average length for the signal rules: from the config's
+    conditions when one is given, else 30, -10 and 5 (the BE conditions the rules were first built for)."""
+    rsi, drop, sma = 30.0, -10.0, 5
+    for c in (cfg or {}).get("conditions", []):
+        if c["type"] == "rsi_below":
+            rsi = float(c["value"])
+        elif c["type"] == "day_change_at_or_below":
+            drop = float(c["value"])
+        elif c["type"] == "close_above_sma":
+            sma = int(c["sma"])
+    return rsi, drop, sma
+
+
+def strategies(bars, ind, cfg: dict | None = None):
     C = [b["close"] for b in bars]
     S = {}
     S["buy at today's close (reference)"] = lambda t, W: (C[t], 1.0)
@@ -148,10 +181,11 @@ def strategies(bars, ind):
                     return C[s], 1.0
             return C[t + W], 0.0
         return run
-    S["signal: RSI(14) closes below 30"] = signal(lambda s: ind[s].get("rsi", 50) < 30)
-    S["signal: one-day drop of 10%+"] = signal(lambda s: (ind[s]["chg"] or 0) <= -0.10)
-    S["signal: close crosses above 5-day avg"] = signal(
-        lambda s: C[s] > ind[s]["sma5"] and C[s - 1] <= ind[s - 1]["sma5"])
+    rsi, drop, k = signal_thresholds(cfg)
+    sma = rolling_mean(C, k)
+    S[f"signal: RSI(14) closes below {rsi:g}"] = signal(lambda s: ind[s].get("rsi", 50) < rsi)
+    S[f"signal: one-day drop of {-drop:g}%+"] = signal(lambda s: (ind[s]["chg"] or 0) <= drop / 100)
+    S[f"signal: close crosses above {k}-day avg"] = signal(lambda s: crossed_above(C, sma, s))
     S["hindsight: lowest close in window"] = lambda t, W: (min(C[t + 1:t + W + 1]), 1.0)
     return S
 
@@ -171,12 +205,12 @@ def block_ci(x, block, reps, rng):
     return means[int(0.025 * reps)], means[int(0.975 * reps) - 1]
 
 
-def evaluate(bars, W, split, reps, seed=7):
+def evaluate(bars, W, split, reps, seed=7, cfg: dict | None = None):
     ind = indicators(bars)
     C = [b["close"] for b in bars]
     rng = random.Random(seed)
     rows = []
-    for name, fn in strategies(bars, ind).items():
+    for name, fn in strategies(bars, ind, cfg).items():
         parts = {"all": ([], []), "in": ([], []), "out": ([], [])}
         for t in range(START, len(bars) - W):
             r = fn(t, W)
@@ -226,15 +260,13 @@ def calibration_report(bars, split, ks=(0.5, 1, 1.5, 2, 3), windows=(10, 20, 60)
            f"before/from = start days before/from {split}, 20-session window. "
            f"Windows: reached within {' / '.join(map(str, windows))} sessions.", ""]
     for k in ks:
-        reached = []
-        for w in windows:
-            reached.append(pct_of([fill_limit(bars, t, w, C[t] * (1 - k * sig[t]))[1] is not None
-                                   for t in range(START, len(bars) - w)]))
-        model, before, after = [], [], []
-        for t in range(START, len(bars) - 20):
-            hit = fill_limit(bars, t, 20, C[t] * (1 - k * sig[t]))[1] is not None
-            (before if bars[t]["date"] < split else after).append(hit)
-            model.append(model_touch_prob(k * sig[t], sig[t], 20))
+        hits = {w: [fill_limit(bars, t, w, C[t] * (1 - k * sig[t]))[1] is not None for t in range(START, len(bars) - w)]
+                for w in sorted(set(windows) | {20})}
+        reached = [pct_of(hits[w]) for w in windows]
+        starts = range(START, len(bars) - 20)
+        before = [h for t, h in zip(starts, hits[20]) if bars[t]["date"] < split]
+        after = [h for t, h in zip(starts, hits[20]) if bars[t]["date"] >= split]
+        model = [model_touch_prob(k * sig[t], sig[t], 20) for t in starts]
         out.append(f"k={k:g} (now {100 * k * sig[-1]:.1f}% below): reached within {' / '.join(reached)} | "
                    f"model {100 * st.fmean(model):.0f}% | before {pct_of(before)}, from {pct_of(after)}")
     out += ["", "Daily re-set dip rule (level = previous close x (1 - k sigma)): how often it was met",
@@ -265,12 +297,9 @@ def condition_report(bars, cfg: dict) -> str:
             out.append(f"- {name}: {len(days)} sessions ({100 * len(days) / len(span):.1f}%, about {len(days) / years:.1f} a year); "
                        f"most recent: {recent}")
         elif kind == "close_above_sma":
-            k = int(c["sma"])
-            sma = [None] * len(C)
-            for i in range(k - 1, len(C)):
-                sma[i] = sum(C[i - k + 1:i + 1]) / k
-            above = [C[s] > sma[s] for s in span]
-            ups = sum(1 for s in span if C[s] > sma[s] and C[s - 1] <= sma[s - 1])
+            sma = rolling_mean(C, int(c["sma"]))
+            above = [sma[s] is not None and C[s] > sma[s] for s in span]
+            ups = sum(1 for s in span if crossed_above(C, sma, s))
             out.append(f"- {name}: closed above it on {pct_of(above)} of sessions; closed back above it about "
                        f"{ups / (len(span) / 21):.1f} times a month")
         elif kind == "dip_below_prev_close":
@@ -301,16 +330,18 @@ def main():
     print(f"{a.ticker}: {len(bars)} sessions {bars[0]['date']} to {bars[-1]['date']}. "
           f"20-session return: mean {100 * st.fmean(fwd):+.1f}%, median {100 * st.median(fwd):+.1f}%, "
           f"up in {100 * sum(x > 0 for x in fwd) / len(fwd):.0f}% of windows.")
-    windows = [int(w) for w in a.windows.split(",")]
-    for W in windows:
-        print()
-        print(report(evaluate(bars, W, a.split, a.reps), W, a.split, bars))
-    if a.calibration:
-        print()
-        print(calibration_report(bars, a.split, windows=tuple(windows)))
+    cfg = None
     if a.config:
         with open(a.config, encoding="utf-8") as fh:
             cfg = json.load(fh)
+    windows = [int(w) for w in a.windows.split(",")]
+    for W in windows:
+        print()
+        print(report(evaluate(bars, W, a.split, a.reps, cfg=cfg), W, a.split, bars))
+    if a.calibration:
+        print()
+        print(calibration_report(bars, a.split, windows=tuple(windows)))
+    if cfg:
         print()
         print(condition_report(bars, cfg))
 

@@ -1,0 +1,14 @@
+PANW dip levels - anchored on last completed session: 2026-11-06 close US$313.84
+Typical daily move (1 sigma, last 252 sessions): 3.2% | CDR PANW.TO C$36.71, ratio 0.11697 C$ per US$ of PANW
+Chance figures = share of past sessions (2013-07-24 to 2026-11-06) when a level that deep was reached within N sessions; model = random-walk cross-check.
+
+  level         PANW US$   CDR C$  below | reached within 10 / 20 / 60 sessions | model 20d | next session | if missed: price 20 sessions later (median)
+  0.5 sigma       308.80    36.12   1.6% |           79% / 84% / 91% |      91% |          47% |   +10.8%
+  1 sigma         303.75    35.53   3.2% |           65% / 73% / 83% |      82% |          22% |    +9.6%
+  1.5 sigma       298.71    34.94   4.8% |           51% / 62% / 76% |      73% |          10% |    +8.5%  <- your condition
+  2 sigma         293.66    34.35   6.4% |           41% / 52% / 69% |      64% |           5% |    +7.7%
+  3 sigma         283.58    33.17   9.6% |           25% / 38% / 58% |      48% |           2% |    +6.6%
+
+  Your dip rule (k=1.5) re-sets every session from the previous close, so it is met more often than a fixed level: on 11% of past sessions (about 2 a month), and at least once within 10 / 20 / 60 sessions in 54% / 75% / 98% of cases.
+
+Base rate (20-session window, unfilled orders bought at the market at the end): versus buying at the reference close, waiting for these levels was cheaper in 48-84% of cases, but cost +0.7% to +2.1% on average, because the missed rallies were bigger than the dips. This is information, not a recommendation.
