@@ -3,17 +3,18 @@
 the last completed close, with the chance that each one trades within the next
 10, 20 and 60 sessions, measured on the stock's own history.
 
-Why this design (see research/bloom-energy/entry-levels/README.md):
-- No level rule tested on BE since 2018 lowered the AVERAGE purchase cost versus
-  buying at the close: BE's rallies have been larger than its dips. What the
-  history does pin down well is HOW OFTEN a level below the price gets reached.
-  So this tool reports levels together with their historical fill rates and
-  what the price did when a level was missed, and leaves the choice to the user.
+Why this design (see research/<slug>/entry-levels/README.md for each stock):
+- In the backtests (tools/entry_backtest.py) no level rule reliably lowered the
+  AVERAGE purchase cost versus buying at the close: the rallies missed were
+  larger than the dips caught. What the history does pin down well is HOW OFTEN
+  a level below the price gets reached. So this tool reports levels together
+  with their historical fill rates and what the price did when a level was
+  missed, and leaves the choice to the user.
 - "Typical daily move" (sigma) is the standard deviation of daily returns over
   the last 252 sessions, the same number tools/technicals.py prints as the
-  1-sigma move. Levels built on it filled at similar rates in calm and stormy
-  periods and in 2019-2022 vs 2023-2026. Levels built on 20-day volatility
-  filled much less often than expected right after volatile spells.
+  1-sigma move. On BE, levels built on it filled at similar rates in calm and
+  stormy periods and in 2019-2022 vs 2023-2026; levels built on 20-day
+  volatility filled much less often than expected right after volatile spells.
 
 This tool reports facts and historical frequencies. It does not say whether to
 buy, and it gives no price targets.

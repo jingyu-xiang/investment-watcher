@@ -21,12 +21,20 @@ and a 95% block-bootstrap interval for the mean (blocks of W sessions, because
 overlapping windows are not independent). In-sample = windows starting before
 --split, out-of-sample = from --split; nothing was tuned on either period.
 
+Optional sections for researching a stock:
+  --calibration   how often limits k typical daily moves below the close were
+                  reached (vs the random-walk formula, before/after --split), and
+                  how often the daily re-set dip rule was met
+  --config FILE   how often each condition in a watch_config.json was met
+
 Standard library only. Run from the project root:
-  python3 -I tools/entry_backtest.py --ticker BE --data-dir data/yahoo --windows 10,20,60
+  python3 -I tools/entry_backtest.py --ticker BE --data-dir data/yahoo --windows 10,20,60 \
+      --calibration --config research/bloom-energy/watch_config.json
 """
 from __future__ import annotations
 
 import argparse
+import json
 import math
 import os
 import random
@@ -34,7 +42,9 @@ import statistics as st
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from entry_levels import fill_limit, load_chart, market_open, parse_chart, rolling_sigma  # noqa: E402
+from conditions import label as condition_label  # noqa: E402
+from entry_levels import (fill_limit, load_chart, market_open, model_touch_prob, parse_chart,  # noqa: E402
+                          reset_stats, rolling_sigma)
 
 START = 252  # first window needs a year of history for the 1-year volatility
 
@@ -203,6 +213,76 @@ def report(rows, W, split, bars):
     return "\n".join(out)
 
 
+def pct_of(flags) -> str:
+    return f"{100 * sum(flags) / len(flags):.0f}%" if flags else "n/a"
+
+
+def calibration_report(bars, split, ks=(0.5, 1, 1.5, 2, 3), windows=(10, 20, 60)) -> str:
+    """Fixed limits k sigma below the close: how often reached, vs the random-walk model; and the daily re-set rule."""
+    C = [b["close"] for b in bars]
+    sig = rolling_sigma(C)
+    out = [f"Fill-rate check: a buy limit k typical daily moves (1-year sigma) below the close, kept for the window.",
+           f"Share of start days from {bars[START]['date']} when it was reached; model = random-walk formula; "
+           f"before/from = start days before/from {split}, 20-session window. "
+           f"Windows: reached within {' / '.join(map(str, windows))} sessions.", ""]
+    for k in ks:
+        reached = []
+        for w in windows:
+            reached.append(pct_of([fill_limit(bars, t, w, C[t] * (1 - k * sig[t]))[1] is not None
+                                   for t in range(START, len(bars) - w)]))
+        model, before, after = [], [], []
+        for t in range(START, len(bars) - 20):
+            hit = fill_limit(bars, t, 20, C[t] * (1 - k * sig[t]))[1] is not None
+            (before if bars[t]["date"] < split else after).append(hit)
+            model.append(model_touch_prob(k * sig[t], sig[t], 20))
+        out.append(f"k={k:g} (now {100 * k * sig[-1]:.1f}% below): reached within {' / '.join(reached)} | "
+                   f"model {100 * st.fmean(model):.0f}% | before {pct_of(before)}, from {pct_of(after)}")
+    out += ["", "Daily re-set dip rule (level = previous close x (1 - k sigma)): how often it was met",
+            f"{'k':>4s} | {'sessions':>8s} | {'a month':>7s} | met at least once within " + " / ".join(map(str, windows)) + " sessions"]
+    for k in ks:
+        rr = reset_stats(bars, sig, k, windows)
+        within = " / ".join(f"{rr['within'][str(w)]:.0f}%" for w in windows)
+        out.append(f"{k:4g} | {rr['per_session_pct']:7.1f}% | {rr['per_session_pct'] * 21 / 100:7.1f} | {within}")
+    return "\n".join(out)
+
+
+def condition_report(bars, cfg: dict) -> str:
+    """How often each condition in a watch_config.json was met over the stock's history."""
+    C = [b["close"] for b in bars]
+    ind, sig = indicators(bars), rolling_sigma(C)
+    span = range(START, len(bars))
+    years = len(span) / 252
+    out = [f"How often each condition was met, sessions {bars[START]['date']} to {bars[-1]['date']} ({years:.1f} years)"]
+    for c in cfg.get("conditions", []):
+        kind, name = c["type"], condition_label(c)
+        if kind == "rsi_below":
+            met = [ind[s].get("rsi", 50) < c["value"] for s in span]
+            spells = sum(1 for i, m in enumerate(met) if m and (i == 0 or not met[i - 1]))
+            out.append(f"- {name}: on {pct_of(met)} of sessions, in {spells} separate spells (about {spells / years:.1f} a year)")
+        elif kind == "day_change_at_or_below":
+            days = [s for s in span if ind[s]["chg"] is not None and 100 * ind[s]["chg"] <= c["value"]]
+            recent = ", ".join(bars[s]["date"] for s in days[-3:]) or "none"
+            out.append(f"- {name}: {len(days)} sessions ({100 * len(days) / len(span):.1f}%, about {len(days) / years:.1f} a year); "
+                       f"most recent: {recent}")
+        elif kind == "close_above_sma":
+            k = int(c["sma"])
+            sma = [None] * len(C)
+            for i in range(k - 1, len(C)):
+                sma[i] = sum(C[i - k + 1:i + 1]) / k
+            above = [C[s] > sma[s] for s in span]
+            ups = sum(1 for s in span if C[s] > sma[s] and C[s - 1] <= sma[s - 1])
+            out.append(f"- {name}: closed above it on {pct_of(above)} of sessions; closed back above it about "
+                       f"{ups / (len(span) / 21):.1f} times a month")
+        elif kind == "dip_below_prev_close":
+            rr = reset_stats(bars, sig, float(c["k"]), (10, 20, 60))
+            within = " / ".join(f"{rr['within'][w]:.0f}%" for w in ("10", "20", "60"))
+            out.append(f"- {name}: met on {rr['per_session_pct']:.1f}% of sessions (about {rr['per_session_pct'] * 21 / 100:.1f} "
+                       f"a month); at least once within 10 / 20 / 60 sessions in {within} of cases")
+        else:
+            out.append(f"- {name}: no history check for condition type '{kind}'")
+    return "\n".join(out)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--ticker", default="BE")
@@ -210,6 +290,8 @@ def main():
     ap.add_argument("--windows", default="10,20,60")
     ap.add_argument("--split", default="2023-01-01")
     ap.add_argument("--reps", type=int, default=500)
+    ap.add_argument("--calibration", action="store_true", help="add the fill-rate and dip-rule frequency tables")
+    ap.add_argument("--config", default=None, help="watch_config.json: add how often each condition was met")
     a = ap.parse_args()
     meta, bars = parse_chart(load_chart(a.ticker, a.data_dir, max_age_s=10 ** 9))
     if market_open(meta):
@@ -219,9 +301,18 @@ def main():
     print(f"{a.ticker}: {len(bars)} sessions {bars[0]['date']} to {bars[-1]['date']}. "
           f"20-session return: mean {100 * st.fmean(fwd):+.1f}%, median {100 * st.median(fwd):+.1f}%, "
           f"up in {100 * sum(x > 0 for x in fwd) / len(fwd):.0f}% of windows.")
-    for W in [int(w) for w in a.windows.split(",")]:
+    windows = [int(w) for w in a.windows.split(",")]
+    for W in windows:
         print()
         print(report(evaluate(bars, W, a.split, a.reps), W, a.split, bars))
+    if a.calibration:
+        print()
+        print(calibration_report(bars, a.split, windows=tuple(windows)))
+    if a.config:
+        with open(a.config, encoding="utf-8") as fh:
+            cfg = json.load(fh)
+        print()
+        print(condition_report(bars, cfg))
 
 
 if __name__ == "__main__":
