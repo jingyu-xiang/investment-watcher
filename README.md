@@ -33,7 +33,7 @@ The model handles what needs reading and judgment: finding the news and writing 
 - Chances from history: for each dip level, the share of past cases where the stock traded that low within 10, 20 or 60 sessions, cross-checked with a random-walk formula.
 - Backtesting: 25 rules for choosing a buy price, tested on each stock's history with confidence intervals and a separate check on an earlier and a later period. For BE and PANW, none reliably lowered the average cost compared with buying at once.
 - Valuation context: the stock's value-to-sales ratio next to similar companies, and a reverse discounted-cash-flow (DCF) calculation of how much growth today's price assumes.
-- Next-session odds: how often the next day went up all day, down all day, or both ways, with 95% intervals; a walk-forward test of whether today's setup predicts anything; and, from hourly and 5-minute bars, when the day's high and low usually happen. The `next-session-odds` skill in `.claude/skills/` tells Claude how to answer "what about tomorrow?" with it.
+- Next-session odds: for a price you choose in CAD (in the routine, the CDR's price at 3:30 PM), how often the next session stayed above it, stayed below it or crossed it, with 95% intervals; a walk-forward test of whether today's setup predicts anything; and, from hourly and 5-minute bars, when it usually crosses. The `next-session-odds` skill in `.claude/skills/` tells Claude how to answer "what about tomorrow?" with it.
 
 ## Files
 
@@ -72,7 +72,7 @@ python3 -I tools/technicals.py --ticker BE
 python3 -I tools/entry_levels.py --ticker BE --cdr BE.TO --config research/bloom-energy/watch_config.json
 python3 -I tools/entry_backtest.py --ticker BE --calibration --config research/bloom-energy/watch_config.json
 python3 -I tools/valuation.py --ticker BE --peers VRT,ETN,GEV
-python3 -I tools/next_session.py --ticker BE --intraday --config research/bloom-energy/watch_config.json
+python3 -I tools/next_session.py --ticker BE --price-cad 15.20 --intraday --config research/bloom-energy/watch_config.json
 python3 -m unittest discover -s tests
 ```
 

@@ -8,6 +8,8 @@ For each enabled stock (config in research/<slug>/watch_config.json):
      otherwise add this check's row to the stock's snapshot log
   3. technicals.py for its CDR, if the config names one
   4. entry_levels.py   5. conditions.py   6. snapshot_facts.py
+  7. in runs at or after --odds-at (default 15:30 New York time): next_session.py,
+     the next-session odds against the CDR's price at that time
 Each tool's output is saved to <out>/<slug>/<step>.txt. A summary with each
 stock's status, the snapshot file to write and the commit message for the run
 is printed at the end and saved to <out>/summary.txt.
@@ -16,7 +18,8 @@ Run it once per routine run (it appends to each stock's snapshot log), from the
 project root:
   python3 -I tools/run_watch.py --out /tmp/watch
 Options: --only <slug> runs one stock; --allow-closed runs every step even when
-the market is closed (for trying it out on a weekend).
+the market is closed (for trying it out on a weekend); --odds-at HH:MM changes
+the time for the next-session odds (an empty value turns them off).
 """
 from __future__ import annotations
 
@@ -59,8 +62,17 @@ def write_note(snap_dir: Path, text: str, when: dt.datetime) -> str:
     return path.as_posix()
 
 
+def odds_due(now: dt.datetime, odds_at: str | None) -> bool:
+    """True when the run is at or after the time the next-session odds use (e.g. 15:30)."""
+    if not odds_at:
+        return False
+    h, m = (int(v) for v in odds_at.split(":"))
+    return (now.hour, now.minute) >= (h, m)
+
+
 def watch_stock(slug: str, research: Path, data_dir: str, out_root: Path, env: dict, retry_wait: float = 30,
-                allow_closed: bool = False, runner=run_tool, now: dt.datetime | None = None, logger=append_log) -> dict:
+                allow_closed: bool = False, runner=run_tool, now: dt.datetime | None = None, logger=append_log,
+                odds_at: str | None = "15:30") -> dict:
     cfg_path = research / slug / "watch_config.json"
     cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
     tk, cdr = cfg["underlying"], cfg.get("cdr_yahoo_symbol")
@@ -108,6 +120,13 @@ def watch_stock(slug: str, research: Path, data_dir: str, out_root: Path, env: d
         for line in (out / "facts.txt").read_text(encoding="utf-8").splitlines():
             if line.startswith("Snapshot file: "):
                 res["snapshot"] = line[len("Snapshot file: "):].strip()
+    if odds_due(now, odds_at):
+        odds = ["--ticker", tk, "--at", odds_at, "--data-dir", data_dir, "--config", cfg_path.as_posix(), "--intraday",
+                "--out", (tech / f"{safe(tk)}_next_session_latest.json").as_posix()]
+        if cdr:
+            odds += ["--cdr", cdr]
+        tool("next_session.py", *odds, out_name="next_session")
+        res["odds"] = True
     failed = [k for k, rc in res["steps"].items() if rc != 0]
     res["status"] = "ok" if not failed else "ok, but these steps failed: " + ", ".join(failed)
     return res
@@ -127,8 +146,9 @@ def summary(results: list[dict], started: dt.datetime) -> str:
     for r in results:
         name = f"{r['slug']} ({r['ticker']}" + (f", CDR {r['cdr']})" if r.get("cdr") else ")")
         if r["status"].startswith("ok"):
+            odds = " | next-session odds included (next_session.txt)" if r.get("odds") else ""
             lines.append(f"- {name}: {r['status']} | write the snapshot to {r['snapshot'] or 'n/a (facts step failed)'} "
-                         f"| tool outputs in {r['out']}/")
+                         f"| tool outputs in {r['out']}/{odds}")
         else:
             lines.append(f"- {name}: {r['status']} | note already written to {r['snapshot']}")
     tickers = ", ".join(r["ticker"] for r in results)
@@ -145,6 +165,7 @@ def main() -> None:
     ap.add_argument("--only", default=None, help="run a single stock (its slug)")
     ap.add_argument("--allow-closed", action="store_true", help="run every step even when the market is closed")
     ap.add_argument("--retry-wait", type=float, default=30)
+    ap.add_argument("--odds-at", default="15:30", help="add next-session odds in runs from this New York time (empty: never)")
     a = ap.parse_args()
 
     env = dict(os.environ, TZ="America/Toronto")
@@ -155,7 +176,8 @@ def main() -> None:
     watchlist = json.loads(Path(a.watchlist).read_text(encoding="utf-8"))
     out_root = Path(a.out)
     out_root.mkdir(parents=True, exist_ok=True)
-    results = [watch_stock(slug, Path(a.research_dir), a.data_dir, out_root, env, a.retry_wait, a.allow_closed, now=started)
+    results = [watch_stock(slug, Path(a.research_dir), a.data_dir, out_root, env, a.retry_wait, a.allow_closed, now=started,
+                           odds_at=a.odds_at or None)
                for slug in enabled_stocks(watchlist, a.only)]
     text = summary(results, started)
     print(text)

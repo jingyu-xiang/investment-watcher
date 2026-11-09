@@ -72,6 +72,19 @@ class RunWatch(unittest.TestCase):
         for name in ("underlying", "cdr", "levels", "conditions", "facts"):
             self.assertTrue((self.root / "out" / "alpha" / f"{name}.txt").exists(), name)
 
+    def test_next_session_odds_only_from_3_30_pm(self):
+        self.assertFalse(rw.odds_due(MONDAY, "15:30"))                        # 11:45
+        late = MONDAY.replace(hour=15, minute=45)
+        self.assertTrue(rw.odds_due(late, "15:30"))
+        self.assertFalse(rw.odds_due(late, None))
+        runner = FakeRunner(self.research)
+        self.logged = []
+        res = rw.watch_stock("alpha", self.research, "data/yahoo", self.root / "out", {}, retry_wait=0, runner=runner,
+                             now=late, logger=lambda p, t: None)
+        self.assertEqual(runner.calls[-1], ("next_session.py", "AAA"))
+        self.assertTrue(res.get("odds"))
+        self.assertIn("next-session odds included", rw.summary([res], late))
+
     def test_stock_without_cdr_skips_that_step(self):
         runner = FakeRunner(self.research)
         self.run_one("beta", runner)
