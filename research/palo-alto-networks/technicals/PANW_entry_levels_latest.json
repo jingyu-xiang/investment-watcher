@@ -1,0 +1,242 @@
+{
+ "ticker": "PANW",
+ "generated_at": "2026-11-09T09:46-05:00",
+ "market_open_now": true,
+ "reference": {
+  "date": "2026-11-06",
+  "close": 313.8399963378906,
+  "why": "last completed session (today's bar is still partial)"
+ },
+ "live_price": 318.25,
+ "sigma_1d_pct": 3.2144086198413664,
+ "sigma_lookback_sessions": 252,
+ "cdr": {
+  "symbol": "PANW.TO",
+  "price": 36.71,
+  "ratio_cdr_per_be": 0.11534956794972506
+ },
+ "history_span": {
+  "from": "2013-07-24",
+  "to": "2026-11-06"
+ },
+ "levels": [
+  {
+   "k_sigma": 0.5,
+   "is_user_condition": false,
+   "depth_pct": 1.6072043099206832,
+   "be_level": 308.79594639049316,
+   "cdr_level": 35.61947900076985,
+   "model_touch_pct": {
+    "10": 87.33551018364052,
+    "20": 91.02592062771504,
+    "60": 94.81150248292276
+   },
+   "history": {
+    "10": {
+     "cases": 3334,
+     "fill_pct": 79.21415716856629,
+     "next_session_touch_pct": 46.520695860827836,
+     "median_move_if_missed_pct": 6.502165172088126,
+     "avg_cost_vs_close_pct": 0.46523678163782084,
+     "median_cost_vs_close_pct": -1.2019428678394117,
+     "cheaper_than_close_pct": 79.60407918416317
+    },
+    "20": {
+     "cases": 3324,
+     "fill_pct": 84.41636582430806,
+     "next_session_touch_pct": 46.51022864019254,
+     "median_move_if_missed_pct": 10.80509329021747,
+     "avg_cost_vs_close_pct": 0.7336777945299371,
+     "median_cost_vs_close_pct": -1.2368284716445466,
+     "cheaper_than_close_pct": 84.47653429602889
+    },
+    "60": {
+     "cases": 3284,
+     "fill_pct": 90.62119366626065,
+     "next_session_touch_pct": 46.22411693057247,
+     "median_move_if_missed_pct": 23.66418279189696,
+     "avg_cost_vs_close_pct": 1.252803069743113,
+     "median_cost_vs_close_pct": -1.2635173116441967,
+     "cheaper_than_close_pct": 90.71254567600488
+    }
+   },
+   "reset_rule": null
+  },
+  {
+   "k_sigma": 1.0,
+   "is_user_condition": false,
+   "depth_pct": 3.2144086198413664,
+   "be_level": 303.75189644309563,
+   "cdr_level": 35.03765001862071,
+   "model_touch_pct": {
+    "10": 74.78907643568024,
+    "20": 82.02063855371068,
+    "60": 89.56013536393034
+   },
+   "history": {
+    "10": {
+     "cases": 3334,
+     "fill_pct": 64.57708458308338,
+     "next_session_touch_pct": 21.595680863827234,
+     "median_move_if_missed_pct": 5.832642091906193,
+     "avg_cost_vs_close_pct": 0.7030775880733192,
+     "median_cost_vs_close_pct": -2.1458525754572078,
+     "cheaper_than_close_pct": 66.28674265146971
+    },
+    "20": {
+     "cases": 3324,
+     "fill_pct": 72.77376654632972,
+     "next_session_touch_pct": 21.540312876052948,
+     "median_move_if_missed_pct": 9.550923068137118,
+     "avg_cost_vs_close_pct": 1.1243136082159646,
+     "median_cost_vs_close_pct": -2.2742937668140115,
+     "cheaper_than_close_pct": 73.52587244283995
+    },
+    "60": {
+     "cases": 3284,
+     "fill_pct": 83.16077953714982,
+     "next_session_touch_pct": 21.315468940316688,
+     "median_move_if_missed_pct": 22.354742724999465,
+     "avg_cost_vs_close_pct": 2.0703834769315588,
+     "median_cost_vs_close_pct": -2.416861011057808,
+     "cheaper_than_close_pct": 83.3130328867235
+    }
+   },
+   "reset_rule": null
+  },
+  {
+   "k_sigma": 1.5,
+   "is_user_condition": true,
+   "depth_pct": 4.82161292976205,
+   "be_level": 298.70784649569816,
+   "cdr_level": 34.455821036471576,
+   "model_touch_pct": {
+    "10": 62.68547803208862,
+    "20": 73.10222834467397,
+    "60": 84.26747073321734
+   },
+   "history": {
+    "10": {
+     "cases": 3334,
+     "fill_pct": 50.77984403119376,
+     "next_session_touch_pct": 10.467906418716257,
+     "median_move_if_missed_pct": 4.998007660654258,
+     "avg_cost_vs_close_pct": 0.9772869582430687,
+     "median_cost_vs_close_pct": -2.4459004492872194,
+     "cheaper_than_close_pct": 56.20875824835033
+    },
+    "20": {
+     "cases": 3324,
+     "fill_pct": 61.73285198555957,
+     "next_session_touch_pct": 10.439229843561973,
+     "median_move_if_missed_pct": 8.489839826631574,
+     "avg_cost_vs_close_pct": 1.5345629114975377,
+     "median_cost_vs_close_pct": -3.1218850723671254,
+     "cheaper_than_close_pct": 63.77858002406739
+    },
+    "60": {
+     "cases": 3284,
+     "fill_pct": 75.66991473812423,
+     "next_session_touch_pct": 10.353227771010962,
+     "median_move_if_missed_pct": 20.949428376914515,
+     "avg_cost_vs_close_pct": 2.9252565092233116,
+     "median_cost_vs_close_pct": -3.426362494929802,
+     "cheaper_than_close_pct": 75.8830694275274
+    }
+   },
+   "reset_rule": {
+    "per_session_pct": 10.529464552796888,
+    "within": {
+     "10": 53.899220155968806,
+     "20": 75.15042117930204,
+     "60": 98.0816077953715
+    }
+   }
+  },
+  {
+   "k_sigma": 2.0,
+   "is_user_condition": false,
+   "depth_pct": 6.428817239682733,
+   "be_level": 293.66379654830064,
+   "cdr_level": 33.87399205432244,
+   "model_touch_pct": {
+    "10": 51.33045634251796,
+    "20": 64.39118778716342,
+    "60": 78.95675236712019
+   },
+   "history": {
+    "10": {
+     "cases": 3334,
+     "fill_pct": 40.73185362927415,
+     "next_session_touch_pct": 5.398920215956808,
+     "median_move_if_missed_pct": 4.36139293266371,
+     "avg_cost_vs_close_pct": 1.0646223752068498,
+     "median_cost_vs_close_pct": -0.21154333433746064,
+     "cheaper_than_close_pct": 50.68986202759448
+    },
+    "20": {
+     "cases": 3324,
+     "fill_pct": 52.2864019253911,
+     "next_session_touch_pct": 5.354993983152828,
+     "median_move_if_missed_pct": 7.709041718332854,
+     "avg_cost_vs_close_pct": 1.7788916135019952,
+     "median_cost_vs_close_pct": -3.5222493332438933,
+     "cheaper_than_close_pct": 56.498194945848375
+    },
+    "60": {
+     "cases": 3284,
+     "fill_pct": 68.97076735688185,
+     "next_session_touch_pct": 5.298416565164434,
+     "median_move_if_missed_pct": 19.896576768472674,
+     "avg_cost_vs_close_pct": 3.600969388077005,
+     "median_cost_vs_close_pct": -4.418068531332908,
+     "cheaper_than_close_pct": 69.3361753958587
+    }
+   },
+   "reset_rule": null
+  },
+  {
+   "k_sigma": 3.0,
+   "is_user_condition": false,
+   "depth_pct": 9.6432258595241,
+   "be_level": 283.5756966535057,
+   "cdr_level": 32.710334090024176,
+   "model_touch_pct": {
+    "10": 31.847514653373533,
+    "20": 48.05569128890805,
+    "60": 68.38119031485854
+   },
+   "history": {
+    "10": {
+     "cases": 3334,
+     "fill_pct": 25.49490101979604,
+     "next_session_touch_pct": 1.5896820635872826,
+     "median_move_if_missed_pct": 3.3966234622166525,
+     "avg_cost_vs_close_pct": 1.2082912149368006,
+     "median_cost_vs_close_pct": 1.1028997183707978,
+     "cheaper_than_close_pct": 45.08098380323935
+    },
+    "20": {
+     "cases": 3324,
+     "fill_pct": 37.966305655836344,
+     "next_session_touch_pct": 1.5944645006016847,
+     "median_move_if_missed_pct": 6.606078253376102,
+     "avg_cost_vs_close_pct": 2.129684888039968,
+     "median_cost_vs_close_pct": 0.9760997667319415,
+     "cheaper_than_close_pct": 47.89410348977136
+    },
+    "60": {
+     "cases": 3284,
+     "fill_pct": 57.58221680876979,
+     "next_session_touch_pct": 1.5834348355663825,
+     "median_move_if_missed_pct": 18.08243429438474,
+     "avg_cost_vs_close_pct": 4.645392608498562,
+     "median_cost_vs_close_pct": -5.987422902825706,
+     "cheaper_than_close_pct": 58.80024360535932
+    }
+   },
+   "reset_rule": null
+  }
+ ],
+ "user_levels": []
+}

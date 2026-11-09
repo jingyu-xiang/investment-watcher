@@ -1,9 +1,19 @@
 {
- "checked": "2026-11-06 15:34 EST",
+ "checked": "2026-11-09 09:46 EST",
  "met": {
   "be_rsi_below_30": false,
-  "be_drop_10pct": true,
+  "be_drop_10pct": false,
   "be_close_above_5d": false,
-  "cdr_at_or_below_12_20": false
- }
+  "be_dip_k_sigma": false
+ },
+ "met_count": 0,
+ "total": 4,
+ "changed": [
+  {
+   "id": "be_drop_10pct",
+   "label": "BE one-day drop of 10% or more",
+   "short": "10% drop day",
+   "met": false
+  }
+ ]
 }

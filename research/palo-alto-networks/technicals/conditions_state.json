@@ -1,0 +1,12 @@
+{
+ "checked": "2026-11-09 09:46 EST",
+ "met": {
+  "panw_rsi_below_30": false,
+  "panw_drop_5pct": false,
+  "panw_close_above_5d": false,
+  "panw_dip_k_sigma": false
+ },
+ "met_count": 0,
+ "total": 4,
+ "changed": []
+}

@@ -1,0 +1,118 @@
+{
+ "ticker": "PANW",
+ "generated_at": "2026-11-09T09:46-05:00",
+ "last_bar_date": "2026-11-09",
+ "partial": true,
+ "crossovers": [
+  [
+   "SMA10 x SMA20",
+   "2026-10-19",
+   "down"
+  ],
+  [
+   "SMA5 x SMA10",
+   "2026-10-14",
+   "down"
+  ],
+  [
+   "SMA5 x SMA10",
+   "2026-10-27",
+   "up"
+  ],
+  [
+   "SMA5 x SMA10",
+   "2026-11-03",
+   "down"
+  ],
+  [
+   "SMA5 x SMA20",
+   "2026-10-16",
+   "down"
+  ],
+  [
+   "SMA5 x SMA20",
+   "2026-10-29",
+   "up"
+  ],
+  [
+   "SMA5 x SMA20",
+   "2026-11-02",
+   "down"
+  ],
+  [
+   "SMA50 x SMA200",
+   "2026-05-28",
+   "up"
+  ],
+  [
+   "close x SMA10",
+   "2026-10-23",
+   "up"
+  ],
+  [
+   "close x SMA10",
+   "2026-10-30",
+   "down"
+  ],
+  [
+   "close x SMA20",
+   "2026-10-14",
+   "down"
+  ],
+  [
+   "close x SMA20",
+   "2026-10-26",
+   "up"
+  ],
+  [
+   "close x SMA20",
+   "2026-10-29",
+   "down"
+  ],
+  [
+   "close x SMA5",
+   "2026-10-22",
+   "up"
+  ],
+  [
+   "close x SMA5",
+   "2026-10-29",
+   "down"
+  ],
+  [
+   "close x SMA50",
+   "2026-08-26",
+   "down"
+  ],
+  [
+   "close x SMA50",
+   "2026-08-27",
+   "up"
+  ],
+  [
+   "close x SMA50",
+   "2026-09-02",
+   "down"
+  ],
+  [
+   "close x SMA50",
+   "2026-09-14",
+   "up"
+  ],
+  [
+   "close x SMA50",
+   "2026-10-15",
+   "down"
+  ],
+  [
+   "close x SMA50",
+   "2026-10-23",
+   "up"
+  ],
+  [
+   "close x SMA50",
+   "2026-10-30",
+   "down"
+  ]
+ ]
+}
