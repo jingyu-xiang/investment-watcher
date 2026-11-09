@@ -45,14 +45,15 @@ SIGMA_LOOKBACK = 252
 
 # ----------------------------------------------------------------- data
 
-def _cache_path(data_dir: str, ticker: str) -> str:
+def cache_path(data_dir: str, ticker: str) -> str:
+    """File name tools/technicals.py uses for its raw Yahoo cache (dots kept)."""
     return os.path.join(data_dir, ticker.replace("^", "_").replace("/", "_") + "_1d_max.json")
 
 
 def load_chart(ticker: str, data_dir: str | None, max_age_s: int = 6 * 3600) -> dict:
     """Use the JSON cached by tools/technicals.py when it is fresh, else download."""
     if data_dir:
-        p = _cache_path(data_dir, ticker)
+        p = cache_path(data_dir, ticker)
         if os.path.exists(p) and time.time() - os.path.getmtime(p) < max_age_s:
             with open(p, encoding="utf-8") as fh:
                 return json.load(fh)
@@ -64,7 +65,7 @@ def load_chart(ticker: str, data_dir: str | None, max_age_s: int = 6 * 3600) -> 
         payload = json.load(resp)
     if data_dir:
         os.makedirs(data_dir, exist_ok=True)
-        with open(_cache_path(data_dir, ticker), "w", encoding="utf-8") as fh:
+        with open(cache_path(data_dir, ticker), "w", encoding="utf-8") as fh:
             json.dump(payload, fh)
     return payload
 

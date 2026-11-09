@@ -34,7 +34,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from entry_levels import market_open, parse_chart  # noqa: E402
+from entry_levels import cache_path, market_open, parse_chart  # noqa: E402
 
 NOTIFY_MAX = 200
 AVERAGES = (5, 10, 20)
@@ -48,11 +48,6 @@ SAME_RUN_SECONDS = 30 * 60
 def safe(ticker: str) -> str:
     """File-name form used by technicals.py for its JSON outputs."""
     return ticker.replace("^", "_").replace("/", "_").replace(".", "_")
-
-
-def cache_path(data_dir: str, ticker: str) -> str:
-    """File-name form used by technicals.py for the raw Yahoo cache (dots kept)."""
-    return os.path.join(data_dir, ticker.replace("^", "_").replace("/", "_") + "_1d_max.json")
 
 
 def read_json(path) -> dict | None:

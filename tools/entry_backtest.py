@@ -90,6 +90,24 @@ def indicators(bars):
     return ind
 
 
+def rolling_mean(values: list[float], k: int) -> list[float | None]:
+    """k-session simple moving average; None until k values exist."""
+    out: list[float | None] = [None] * len(values)
+    total = 0.0
+    for i, v in enumerate(values):
+        total += v
+        if i >= k:
+            total -= values[i - k]
+        if i >= k - 1:
+            out[i] = total / k
+    return out
+
+
+def crossed_above(C: list[float], sma: list, s: int) -> bool:
+    """Close moved from at-or-below its average to above it on session s (False while the average is unknown)."""
+    return s >= 1 and None not in (sma[s], sma[s - 1]) and C[s] > sma[s] and C[s - 1] <= sma[s - 1]
+
+
 def signal_thresholds(cfg: dict | None) -> tuple[float, float, int]:
     """RSI level, one-day drop (%) and average length for the signal rules: from the config's
     conditions when one is given, else 30, -10 and 5 (the BE conditions the rules were first built for)."""
@@ -164,12 +182,10 @@ def strategies(bars, ind, cfg: dict | None = None):
             return C[t + W], 0.0
         return run
     rsi, drop, k = signal_thresholds(cfg)
-    sma = [None] * len(C)
-    for i in range(k - 1, len(C)):
-        sma[i] = sum(C[i - k + 1:i + 1]) / k
+    sma = rolling_mean(C, k)
     S[f"signal: RSI(14) closes below {rsi:g}"] = signal(lambda s: ind[s].get("rsi", 50) < rsi)
     S[f"signal: one-day drop of {-drop:g}%+"] = signal(lambda s: (ind[s]["chg"] or 0) <= drop / 100)
-    S[f"signal: close crosses above {k}-day avg"] = signal(lambda s: C[s] > sma[s] and C[s - 1] <= sma[s - 1])
+    S[f"signal: close crosses above {k}-day avg"] = signal(lambda s: crossed_above(C, sma, s))
     S["hindsight: lowest close in window"] = lambda t, W: (min(C[t + 1:t + W + 1]), 1.0)
     return S
 
@@ -244,15 +260,13 @@ def calibration_report(bars, split, ks=(0.5, 1, 1.5, 2, 3), windows=(10, 20, 60)
            f"before/from = start days before/from {split}, 20-session window. "
            f"Windows: reached within {' / '.join(map(str, windows))} sessions.", ""]
     for k in ks:
-        reached = []
-        for w in windows:
-            reached.append(pct_of([fill_limit(bars, t, w, C[t] * (1 - k * sig[t]))[1] is not None
-                                   for t in range(START, len(bars) - w)]))
-        model, before, after = [], [], []
-        for t in range(START, len(bars) - 20):
-            hit = fill_limit(bars, t, 20, C[t] * (1 - k * sig[t]))[1] is not None
-            (before if bars[t]["date"] < split else after).append(hit)
-            model.append(model_touch_prob(k * sig[t], sig[t], 20))
+        hits = {w: [fill_limit(bars, t, w, C[t] * (1 - k * sig[t]))[1] is not None for t in range(START, len(bars) - w)]
+                for w in sorted(set(windows) | {20})}
+        reached = [pct_of(hits[w]) for w in windows]
+        starts = range(START, len(bars) - 20)
+        before = [h for t, h in zip(starts, hits[20]) if bars[t]["date"] < split]
+        after = [h for t, h in zip(starts, hits[20]) if bars[t]["date"] >= split]
+        model = [model_touch_prob(k * sig[t], sig[t], 20) for t in starts]
         out.append(f"k={k:g} (now {100 * k * sig[-1]:.1f}% below): reached within {' / '.join(reached)} | "
                    f"model {100 * st.fmean(model):.0f}% | before {pct_of(before)}, from {pct_of(after)}")
     out += ["", "Daily re-set dip rule (level = previous close x (1 - k sigma)): how often it was met",
@@ -283,12 +297,9 @@ def condition_report(bars, cfg: dict) -> str:
             out.append(f"- {name}: {len(days)} sessions ({100 * len(days) / len(span):.1f}%, about {len(days) / years:.1f} a year); "
                        f"most recent: {recent}")
         elif kind == "close_above_sma":
-            k = int(c["sma"])
-            sma = [None] * len(C)
-            for i in range(k - 1, len(C)):
-                sma[i] = sum(C[i - k + 1:i + 1]) / k
-            above = [C[s] > sma[s] for s in span]
-            ups = sum(1 for s in span if C[s] > sma[s] and C[s - 1] <= sma[s - 1])
+            sma = rolling_mean(C, int(c["sma"]))
+            above = [sma[s] is not None and C[s] > sma[s] for s in span]
+            ups = sum(1 for s in span if crossed_above(C, sma, s))
             out.append(f"- {name}: closed above it on {pct_of(above)} of sessions; closed back above it about "
                        f"{ups / (len(span) / 21):.1f} times a month")
         elif kind == "dip_below_prev_close":

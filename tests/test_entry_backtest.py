@@ -37,6 +37,17 @@ class Reports(unittest.TestCase):
         self.assertIn("closed back above it about", text)
         self.assertIn("no history check for condition type 'price_at_or_below'", text)
 
+    def test_long_average_does_not_crash(self):
+        bars = walk(n=320)
+        cfg = {"conditions": [{"id": "s", "label": "close above 300-day", "type": "close_above_sma", "sma": 300}]}
+        self.assertIn("closed above it on", eb.condition_report(bars, cfg))
+        rows = eb.evaluate(bars, 10, "2021-01-01", reps=0, cfg=cfg)
+        self.assertIn("signal: close crosses above 300-day avg", [r["rule"] for r in rows])
+
+    def test_rolling_mean(self):
+        self.assertEqual(eb.rolling_mean([1, 2, 3, 4], 2), [None, 1.5, 2.5, 3.5])
+        self.assertFalse(eb.crossed_above([1, 2], [None, 1.5], 1))
+
     def test_calibration_report_has_a_row_per_k(self):
         text = eb.calibration_report(walk(), "2021-01-01", ks=(1, 2), windows=(10, 20))
         self.assertEqual(text.count("k=1 (now"), 1)
