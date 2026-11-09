@@ -8,7 +8,7 @@ This is information about how prices have behaved, not advice. Nothing here says
 
 ## Short answer
 
-1. **No level rule lowered the average cost.** Over a 20-session window, waiting for a lower price (and buying at the market if it never came) cost 0.4% to 2.9% more on average than buying at once, for all 25 rules. That held before and after 2020. Limit orders were cheaper in 38-84% of cases, but the rallies they missed were bigger than the dips they caught.
+1. **No level rule lowered the average cost.** Over a 20-session window, waiting for a lower price (and buying at the market if it never came) cost 0.4% to 2.8% more on average than buying at once, for all 25 rules. That held before and after 2020. Limit orders were cheaper in 38-84% of cases, but the rallies they missed were bigger than the dips they caught.
 2. **PANW rose more steadily than BE.** Its 20-session return averaged +2.9% with a median of +3.0%, and it was up in 62% of windows (BE: +8.2%, +1.5%, 53%). So waiting cost money more often than with BE, and saved less when it worked.
 3. **How often a level gets reached is still predictable.** For levels set k typical daily moves below the close, the fill rates were almost the same before and after 2020. The random-walk formula runs 7 to 13 points high on PANW, because a rising stock touches levels below it less often.
 
@@ -26,7 +26,7 @@ This is information about how prices have behaved, not advice. Nothing here says
 | Re-set daily: 1 move below the previous close | +0.4% | -1.2% | 60% | 96% |
 | Re-set daily: 1.5 moves below the previous close | +1.3% | -1.0% | 56% | 75% |
 | Signal: RSI(14) closes below 30 | +2.5% | +2.3% | 41% | 16% |
-| Signal: one-day drop of 10% or more | +2.9% | +2.9% | 38% | 5% |
+| Signal: one-day drop of 5% or more | +2.2% | +1.7% | 44% | 29% |
 | Hindsight: the lowest close in the window | -5.6% | -3.8% | 83% | - |
 
 PANW's typical daily move is 3.2% now (median over its history: 2.5%), against about 7% for BE. The closest to free was again the limit that re-sets each day one typical move below the previous close: +0.4% on average, with an interval of 0.0% to +0.8%.
@@ -43,19 +43,18 @@ A limit placed `k` typical daily moves below the close, share of cases it traded
 | 2 | 6.4% | 52% | 65% | 51% | 54% |
 | 3 | 9.6% | 38% | 49% | 36% | 40% |
 
-## The conditions copied from BE, on PANW's history
+## Your PANW conditions, on PANW's history
 
-PANW starts with the same four conditions as BE, because you asked for the same metrics. Here is how often each was met on PANW from 2013-07 to 2026-11 (13.3 years):
+PANW uses your four BE conditions, with one change: the one-day drop is 5% instead of BE's 10% (your choice, 2026-11-09). Here is how often each was met on PANW from 2013-07 to 2026-11 (13.3 years):
 
 | Condition | PANW | BE (2019-2026), for comparison |
 |---|---|---|
 | RSI(14) below 30 | 4% of sessions, about 2.6 spells a year | 5%, about 2.9 a year |
-| One-day drop of 10% or more | 8 sessions in 13 years, about 0.6 a year; the last was 2024-02-21 | about 6.7 a year |
+| One-day drop of 5% or more (BE: 10%) | 74 sessions, about 5.6 a year; the last three were 2026-10-14, 2026-10-16 and 2026-11-05 | about 6.7 a year |
 | Closes back above its 5-day average | about 2.6 times a month | about 2.8 times a month |
 | Trades 1.5 typical moves below the previous close (k = 1.5) | 10.5% of sessions, about 2.2 a month | 9.2%, about 1.9 a month |
 
-The dip rule carries over well because it scales with each stock's own volatility. The 10% drop does not: it is a common day for BE and a rare one for PANW. Nov 5, 2026 (-9.6%) just missed it.
-A one-day drop as common on PANW as 10% is on BE (2.7% of sessions) is about 4.5%. A 5% drop happened on 74 sessions, about 5.6 times a year. Whether to change the threshold is your call; the config keeps 10% for now.
+The dip rule carries over unchanged because it scales with each stock's own volatility. A fixed 10% drop does not: it is a common day for BE (about 6.7 a year) and a rare one for PANW (8 sessions in 13 years, the last on 2024-02-21; Nov 5, 2026 at -9.6% just missed it). A 5% drop is about as common on PANW as 10% is on BE.
 
 ## Today's dip levels (close 2026-11-06, US$313.84)
 
