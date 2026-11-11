@@ -1,7 +1,7 @@
 {
  "ticker": "BE",
- "generated_at": "2026-11-10T15:37-05:00",
- "last_bar_date": "2026-11-10",
+ "generated_at": "2026-11-11T10:34-05:00",
+ "last_bar_date": "2026-11-11",
  "partial": true,
  "crossovers": [
   [
@@ -28,6 +28,16 @@
    "close x SMA10",
    "2026-11-04",
    "down"
+  ],
+  [
+   "close x SMA10",
+   "2026-11-11",
+   "up"
+  ],
+  [
+   "close x SMA20",
+   "2026-11-11",
+   "up"
   ],
   [
    "close x SMA5",
