@@ -1,9 +1,14 @@
 {
  "ticker": "BE",
- "generated_at": "2026-11-12T12:34-05:00",
- "last_bar_date": "2026-11-12",
+ "generated_at": "2026-11-13T10:38-05:00",
+ "last_bar_date": "2026-11-13",
  "partial": true,
  "crossovers": [
+  [
+   "SMA5 x SMA10",
+   "2026-11-13",
+   "up"
+  ],
   [
    "close x SMA10",
    "2026-10-28",
@@ -28,6 +33,11 @@
    "close x SMA10",
    "2026-11-11",
    "up"
+  ],
+  [
+   "close x SMA10",
+   "2026-11-13",
+   "down"
   ],
   [
    "close x SMA20",
@@ -73,6 +83,11 @@
    "close x SMA5",
    "2026-11-09",
    "up"
+  ],
+  [
+   "close x SMA5",
+   "2026-11-13",
+   "down"
   ],
   [
    "close x SMA50",
