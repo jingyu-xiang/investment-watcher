@@ -2,36 +2,36 @@
  "ticker": "BE.TO",
  "currency": "CAD",
  "exchange": "Toronto",
- "generated_at": "2026-11-18T10:34-05:00",
+ "generated_at": "2026-11-18T12:34-05:00",
  "last_bar_date": "2026-11-18",
  "market_open_now": true,
  "last_bar_is_partial": true,
- "live_price": 13.4,
+ "live_price": 13.47,
  "first_bar_date": "2026-10-20",
  "bars": 22,
  "last": {
   "open": 13.949999809265137,
   "high": 14.0,
   "low": 13.109999656677246,
-  "close": 13.399999618530273,
-  "volume": 29520,
-  "chg_pct": -1.0339759506439061,
-  "vol_x_avg20": 0.3980045840636376
+  "close": 13.470000267028809,
+  "volume": 35848,
+  "chg_pct": -0.5169844536294876,
+  "vol_x_avg20": 0.4833220978832412
  },
  "moving_averages": {
   "SMA5": {
-   "value": 14.285999870300293,
-   "price_vs_ma_pct": -6.20187778114123,
-   "slope_5d_pct": -1.6522108784918776
+   "value": 14.3,
+   "price_vs_ma_pct": -5.804193936861479,
+   "slope_5d_pct": -1.5558310789761887
   },
   "SMA10": {
-   "value": 14.405999946594239,
-   "price_vs_ma_pct": -6.983203747004019,
-   "slope_5d_pct": -6.143722342924251
+   "value": 14.413000011444092,
+   "price_vs_ma_pct": -6.5427027243913916,
+   "slope_5d_pct": -6.0981163431601875
   },
   "SMA20": {
-   "value": 15.379499912261963,
-   "price_vs_ma_pct": -12.871031600666338,
+   "value": 15.38299994468689,
+   "price_vs_ma_pct": -12.435803708878057,
    "slope_5d_pct": null
   }
  },
@@ -121,16 +121,16 @@
   "SMA50 x SMA200": []
  },
  "momentum": {
-  "rsi14": 39.8463373698321,
+  "rsi14": 40.040079927250225,
   "rsi14_5d_ago": 47.97667820376863,
   "macd": null,
   "macd_signal": null,
   "macd_hist": null,
-  "stoch_k": 22.58064268034779,
-  "stoch_d": 23.930893630027622,
-  "bollinger_upper": 18.128874073950502,
-  "bollinger_lower": 12.630125750573423,
-  "bollinger_pct_b": 14.000892979295857
+  "stoch_k": 23.991946066641454,
+  "stoch_d": 24.40132809212551,
+  "bollinger_upper": 18.122445650756823,
+  "bollinger_lower": 12.643554238616957,
+  "bollinger_pct_b": 15.084183391199387
  },
  "range": {
   "high_52w": 18.81999969482422,
@@ -141,22 +141,22 @@
   "low_20d": 12.279999732971191
  },
  "performance_pct": {
-  "5d": -17.99265915913707,
-  "1m": -22.988506251116046
+  "5d": -17.564258621530904,
+  "1m": -22.58620366471836
  },
  "risk": {
   "history_sessions": 22,
-  "realized_vol_20d_pct": 128.05868224127883,
+  "realized_vol_20d_pct": 128.1052861376192,
   "realized_vol_60d_pct": null,
   "realized_vol_1y_pct": null,
   "atr14": 1.5883088657047348,
-  "atr14_pct_of_price": 11.853051574033868,
-  "one_sigma_move_1d_pct": 8.000443065659638,
-  "one_sigma_move_5d_pct": 17.889534544931767,
+  "atr14_pct_of_price": 11.791453854626251,
+  "one_sigma_move_1d_pct": 8.000898047981044,
+  "one_sigma_move_5d_pct": 17.890551916330992,
   "share_of_days_abs_move_gt_5pct_1y": 57.14285714285714,
   "worst_day_1y_pct": -16.250799381033033,
   "best_day_1y_pct": 12.689656224744073,
-  "drawdown_from_52w_high_pct": -28.79915071297544,
+  "drawdown_from_52w_high_pct": -28.427202521510875,
   "drawdown_episodes_gt25pct_since_2023": [
    {
     "peak": "2026-10-21",
@@ -287,9 +287,9 @@
    "open": 13.949999809265137,
    "high": 14.0,
    "low": 13.109999656677246,
-   "close": 13.399999618530273,
-   "chg_pct": -1.0339759506439061,
-   "vol_x_avg20": 0.3980045840636376,
+   "close": 13.470000267028809,
+   "chg_pct": -0.5169844536294876,
+   "vol_x_avg20": 0.4833220978832412,
    "flags": [
     "inside bar",
     "opening gap +3.0%"
@@ -598,12 +598,12 @@
    "o": 13.95,
    "h": 14.0,
    "l": 13.11,
-   "c": 13.4,
-   "v": 29520,
-   "r": 39.85,
-   "s5": 14.286,
-   "s10": 14.406,
-   "s20": 15.3795,
+   "c": 13.47,
+   "v": 35848,
+   "r": 40.04,
+   "s5": 14.3,
+   "s10": 14.413,
+   "s20": 15.383,
    "s50": null,
    "s200": null
   }
