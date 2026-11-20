@@ -1,5 +1,5 @@
 {
- "checked": "2026-11-20 12:34 EST",
+ "checked": "2026-11-20 14:33 EST",
  "met": {
   "be_rsi_below_30": false,
   "be_drop_10pct": false,
@@ -8,12 +8,5 @@
  },
  "met_count": 1,
  "total": 4,
- "changed": [
-  {
-   "id": "be_dip_k_sigma",
-   "label": "BE trades 1.5 typical daily moves (1-sigma) below the previous close",
-   "short": "1.5-sigma dip",
-   "met": true
-  }
- ]
+ "changed": []
 }
