@@ -1,12 +1,19 @@
 {
- "checked": "2026-11-20 14:34 EST",
+ "checked": "2026-11-20 15:34 EST",
  "met": {
   "panw_rsi_below_30": false,
   "panw_drop_5pct": false,
   "panw_close_above_5d": true,
-  "panw_dip_k_sigma": false
+  "panw_dip_k_sigma": true
  },
- "met_count": 1,
+ "met_count": 2,
  "total": 4,
- "changed": []
+ "changed": [
+  {
+   "id": "panw_dip_k_sigma",
+   "label": "PANW trades 1.5 typical daily moves (1-sigma) below the previous close",
+   "short": "1.5-sigma dip",
+   "met": true
+  }
+ ]
 }
