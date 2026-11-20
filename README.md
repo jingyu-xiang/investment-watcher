@@ -19,6 +19,7 @@ The stocks are listed in [`watchlist.json`](watchlist.json): now Bloom Energy (B
 1. The routine runs on weekdays at 10:30, 12:30, 14:30 and 15:30 Toronto time and follows [`ROUTINE_PROMPT.md`](ROUTINE_PROMPT.md). The 15:30 run adds the next-session odds, leaving time to react before the 16:00 close.
 2. It runs [`tools/run_watch.py`](tools/run_watch.py) once. That script runs the Python tools for every stock in the watchlist, in order, and they download daily prices from Yahoo Finance and calculate every number.
 3. The AI model running the routine searches the news, writes each snapshot from the tools' output, and commits them.
+4. A GitHub Action, [`prune-snapshots.yml`](.github/workflows/prune-snapshots.yml), runs after each of those commits and deletes the oldest snapshots, so each stock's folder keeps only its newest 30. Deleted snapshots can still be found in the git history.
 
 Because all the numbers come from code, they are repeatable and covered by tests.
 The model handles what needs reading and judgment: finding the news and writing it up.
@@ -43,8 +44,9 @@ The model handles what needs reading and judgment: finding the news and writing 
 | `ROUTINE_PROMPT.md` | The routine's step-by-step instructions |
 | `tools/` | Python tools, standard library only |
 | `tests/` | Unit tests |
+| `.github/workflows/` | The GitHub Action that deletes old snapshots |
 | `research/<stock>/watch_config.json` | Tickers, notes, the owner's conditions and news topics for one stock |
-| `research/<stock>/snapshots/` | One file per check |
+| `research/<stock>/snapshots/` | One file per check, the newest 30 |
 | `research/<stock>/technicals/` | Latest data and the state that the next check compares against |
 | `research/<stock>/entry-levels/` | Dip-level research and backtest results |
 | `research/<stock>/catalysts.md`, `valuation.md` | Upcoming events and valuation context |
@@ -61,6 +63,7 @@ The model handles what needs reading and judgment: finding the news and writing 
 Each stock's dip size is the `"k"` value in its `watch_config.json`; the condition and the dip table follow it.
 The other conditions are in the `conditions` list of the same file.
 To pause a stock, set `"enabled": false` for it in `watchlist.json`.
+How many snapshots each stock keeps is `"snapshots_to_keep"` in `watchlist.json`; the Action applies a new value as soon as the change reaches `main`.
 The schedule and the model are set on the routine's settings page at claude.ai/code/routines.
 
 ## Running the tools yourself
@@ -73,6 +76,7 @@ python3 -I tools/entry_levels.py --ticker BE --cdr BE.TO --config research/bloom
 python3 -I tools/entry_backtest.py --ticker BE --calibration --config research/bloom-energy/watch_config.json
 python3 -I tools/valuation.py --ticker BE --peers VRT,ETN,GEV
 python3 -I tools/next_session.py --ticker BE --price-cad 15.20 --intraday --config research/bloom-energy/watch_config.json
+python3 -I tools/prune_snapshots.py --dry-run
 python3 -m unittest discover -s tests
 ```
 
