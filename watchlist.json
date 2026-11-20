@@ -1,5 +1,6 @@
 {
-  "note": "Stocks the scheduled routine covers. Each slug has a folder research/<slug>/ with its watch_config.json. Set enabled to false to pause a stock; tools/run_watch.py runs the enabled ones in this order.",
+  "note": "Stocks the scheduled routine covers. Each slug has a folder research/<slug>/ with its watch_config.json. Set enabled to false to pause a stock; tools/run_watch.py runs the enabled ones in this order. snapshots_to_keep is how many snapshots each research/<slug>/snapshots folder keeps; the GitHub Action in .github/workflows/prune-snapshots.yml deletes the oldest beyond it.",
+  "snapshots_to_keep": 30,
   "stocks": [
     {"slug": "bloom-energy", "enabled": true},
     {"slug": "palo-alto-networks", "enabled": true}
