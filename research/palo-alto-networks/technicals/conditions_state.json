@@ -1,19 +1,25 @@
 {
- "checked": "2026-11-20 15:34 EST",
+ "checked": "2026-11-23 10:34 EST",
  "met": {
   "panw_rsi_below_30": false,
-  "panw_drop_5pct": false,
+  "panw_drop_5pct": true,
   "panw_close_above_5d": true,
-  "panw_dip_k_sigma": true
+  "panw_dip_k_sigma": false
  },
  "met_count": 2,
  "total": 4,
  "changed": [
   {
+   "id": "panw_drop_5pct",
+   "label": "PANW one-day drop of 5% or more",
+   "short": "5% drop day",
+   "met": true
+  },
+  {
    "id": "panw_dip_k_sigma",
    "label": "PANW trades 1.5 typical daily moves (1-sigma) below the previous close",
    "short": "1.5-sigma dip",
-   "met": true
+   "met": false
   }
  ]
 }
