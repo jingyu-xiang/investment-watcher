@@ -1,5 +1,5 @@
 {
- "checked": "2026-11-24 10:39 EST",
+ "checked": "2026-11-24 12:38 EST",
  "met": {
   "panw_rsi_below_30": false,
   "panw_drop_5pct": false,
@@ -8,12 +8,5 @@
  },
  "met_count": 1,
  "total": 4,
- "changed": [
-  {
-   "id": "panw_drop_5pct",
-   "label": "PANW one-day drop of 5% or more",
-   "short": "5% drop day",
-   "met": false
-  }
- ]
+ "changed": []
 }
