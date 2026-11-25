@@ -1,5 +1,5 @@
 {
- "checked": "2026-11-25 10:39 EST",
+ "checked": "2026-11-25 12:39 EST",
  "met": {
   "be_rsi_below_30": false,
   "be_drop_10pct": false,
@@ -8,18 +8,5 @@
  },
  "met_count": 1,
  "total": 4,
- "changed": [
-  {
-   "id": "be_close_above_5d",
-   "label": "BE closes back above its 5-day average",
-   "short": "close above 5d avg",
-   "met": false
-  },
-  {
-   "id": "be_dip_k_sigma",
-   "label": "BE trades 1.5 typical daily moves (1-sigma) below the previous close",
-   "short": "1.5-sigma dip",
-   "met": true
-  }
- ]
+ "changed": []
 }
