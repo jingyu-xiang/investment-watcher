@@ -2,41 +2,41 @@
  "ticker": "BE.TO",
  "currency": "CAD",
  "exchange": "Toronto",
- "generated_at": "2026-11-30T12:39-05:00",
+ "generated_at": "2026-11-30T14:38-05:00",
  "last_bar_date": "2026-11-30",
  "market_open_now": true,
  "last_bar_is_partial": true,
- "live_price": 13.9,
+ "live_price": 13.75,
  "first_bar_date": "2026-10-20",
  "bars": 30,
  "last": {
   "open": 13.15999984741211,
   "high": 14.0,
   "low": 13.15999984741211,
-  "close": 13.899999618530273,
-  "volume": 60222,
-  "chg_pct": 9.707967914993976,
-  "vol_x_avg20": 0.5569149674018588
+  "close": 13.75,
+  "volume": 63052,
+  "chg_pct": 8.524071958979507,
+  "vol_x_avg20": 0.5830859573681046
  },
  "moving_averages": {
   "SMA5": {
-   "value": 12.627999877929687,
-   "price_vs_ma_pct": 10.072852018502921,
-   "slope_5d_pct": -1.6357705805783218
+   "value": 12.597999954223633,
+   "price_vs_ma_pct": 9.144309017005071,
+   "slope_5d_pct": -1.8694512431149835
   },
   "SMA10": {
-   "value": 12.732999992370605,
-   "price_vs_ma_pct": 9.165158461155375,
-   "slope_5d_pct": -8.737098977969005
+   "value": 12.718000030517578,
+   "price_vs_ma_pct": 8.11448314991412,
+   "slope_5d_pct": -8.844610172090373
   },
   "SMA20": {
-   "value": 13.840999984741211,
-   "price_vs_ma_pct": 0.42626713282354345,
-   "slope_5d_pct": -6.788335574634963
+   "value": 13.833500003814697,
+   "price_vs_ma_pct": -0.6036072128649428,
+   "slope_5d_pct": -6.838843898172975
   }
  },
  "alignment": "mixed",
- "position": "above5/above10/above20",
+ "position": "above5/above10/below20",
  "streaks": {
   "SMA5": {
    "side": "above",
@@ -47,8 +47,8 @@
    "sessions": 1
   },
   "SMA20": {
-   "side": "above",
-   "sessions": 1
+   "side": "below",
+   "sessions": 11
   }
  },
  "close_needed_to_finish_above": {
@@ -112,12 +112,7 @@
     "dir": "up"
    }
   ],
-  "close x SMA20": [
-   {
-    "date": "2026-11-30",
-    "dir": "up"
-   }
-  ],
+  "close x SMA20": [],
   "SMA5 x SMA10": [
    {
     "date": "2026-11-13",
@@ -134,16 +129,16 @@
   "SMA50 x SMA200": []
  },
  "momentum": {
-  "rsi14": 47.39815593574921,
+  "rsi14": 46.808000595518436,
   "rsi14_5d_ago": 42.157902430576165,
-  "macd": -1.2745805692312935,
+  "macd": -1.2865463507664732,
   "macd_signal": null,
   "macd_hist": null,
-  "stoch_k": 51.282042268858184,
-  "stoch_d": 36.698713074735814,
-  "bollinger_upper": 16.812308705435196,
-  "bollinger_lower": 10.869691264047225,
-  "bollinger_pct_b": 50.99282234421072
+  "stoch_k": 48.878202507521266,
+  "stoch_d": 35.89743315429017,
+  "bollinger_upper": 16.804932406361267,
+  "bollinger_lower": 10.862067601268128,
+  "bollinger_pct_b": 48.5949536704396
  },
  "range": {
   "high_52w": 18.81999969482422,
@@ -154,22 +149,22 @@
   "low_20d": 10.699999809265137
  },
  "performance_pct": {
-  "5d": 6.106864227211517,
-  "1m": -12.192042416156479
+  "5d": 4.96182900459845,
+  "1m": -13.139607919967023
  },
  "risk": {
   "history_sessions": 30,
-  "realized_vol_20d_pct": 144.38657841842038,
+  "realized_vol_20d_pct": 143.46440034906857,
   "realized_vol_60d_pct": null,
   "realized_vol_1y_pct": null,
   "atr14": 1.5217718422419122,
-  "atr14_pct_of_price": 10.947999165505141,
-  "one_sigma_move_1d_pct": 8.505382493088904,
-  "one_sigma_move_5d_pct": 19.018613429183425,
+  "atr14_pct_of_price": 11.06743157994118,
+  "one_sigma_move_1d_pct": 8.457733570047687,
+  "one_sigma_move_5d_pct": 18.912067198208607,
   "share_of_days_abs_move_gt_5pct_1y": 55.172413793103445,
   "worst_day_1y_pct": -16.250799381033033,
   "best_day_1y_pct": 18.124438243698272,
-  "drawdown_from_52w_high_pct": -26.142402529618636,
+  "drawdown_from_52w_high_pct": -26.939424957687674,
   "drawdown_episodes_gt25pct_since_2023": [
    {
     "peak": "2026-10-21",
@@ -302,9 +297,9 @@
    "open": 13.15999984741211,
    "high": 14.0,
    "low": 13.15999984741211,
-   "close": 13.899999618530273,
-   "chg_pct": 9.707967914993976,
-   "vol_x_avg20": 0.5569149674018588,
+   "close": 13.75,
+   "chg_pct": 8.524071958979507,
+   "vol_x_avg20": 0.5830859573681046,
    "flags": [
     "gap up (unfilled)"
    ]
@@ -724,12 +719,12 @@
    "o": 13.16,
    "h": 14.0,
    "l": 13.16,
-   "c": 13.9,
-   "v": 60222,
-   "r": 47.4,
-   "s5": 12.628,
-   "s10": 12.733,
-   "s20": 13.841,
+   "c": 13.75,
+   "v": 63052,
+   "r": 46.81,
+   "s5": 12.598,
+   "s10": 12.718,
+   "s20": 13.8335,
    "s50": null,
    "s200": null
   }
