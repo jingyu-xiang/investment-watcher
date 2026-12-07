@@ -1,12 +1,25 @@
 {
- "checked": "2026-12-04 15:38 EST",
+ "checked": "2026-12-07 10:38 EST",
  "met": {
   "be_rsi_below_30": false,
   "be_drop_10pct": false,
-  "be_close_above_5d": true,
-  "be_dip_k_sigma": false
+  "be_close_above_5d": false,
+  "be_dip_k_sigma": true
  },
  "met_count": 1,
  "total": 4,
- "changed": []
+ "changed": [
+  {
+   "id": "be_close_above_5d",
+   "label": "BE closes back above its 5-day average",
+   "short": "close above 5d avg",
+   "met": false
+  },
+  {
+   "id": "be_dip_k_sigma",
+   "label": "BE trades 1.5 typical daily moves (1-sigma) below the previous close",
+   "short": "1.5-sigma dip",
+   "met": true
+  }
+ ]
 }
