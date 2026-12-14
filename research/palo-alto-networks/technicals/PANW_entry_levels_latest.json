@@ -1,19 +1,19 @@
 {
  "ticker": "PANW",
- "generated_at": "2026-12-14T12:33-05:00",
+ "generated_at": "2026-12-14T14:33-05:00",
  "market_open_now": true,
  "reference": {
   "date": "2026-12-11",
   "close": 439.82000732421875,
   "why": "last completed session (today's bar is still partial)"
  },
- "live_price": 434.42,
+ "live_price": 431.92,
  "sigma_1d_pct": 3.4870910326045017,
  "sigma_lookback_sessions": 252,
  "cdr": {
   "symbol": "PANW.TO",
-  "price": 50.59,
-  "ratio_cdr_per_be": 0.1164541227383638
+  "price": 50.36,
+  "ratio_cdr_per_be": 0.11659566586404889
  },
  "history_span": {
   "from": "2013-07-24",
@@ -25,7 +25,7 @@
    "is_user_condition": false,
    "depth_pct": 1.7435455163022509,
    "be_level": 432.15154530671714,
-   "cdr_level": 50.32582909872202,
+   "cdr_level": 50.386997179214376,
    "model_touch_pct": {
     "10": 87.32682532066421,
     "20": 91.01974034276749,
@@ -67,7 +67,7 @@
    "is_user_condition": false,
    "depth_pct": 3.4870910326045017,
    "be_level": 424.4830832892154,
-   "cdr_level": 49.43280508172139,
+   "cdr_level": 49.4928877441306,
    "model_touch_pct": {
     "10": 74.75489348454786,
     "20": 81.99583423727358,
@@ -109,7 +109,7 @@
    "is_user_condition": true,
    "depth_pct": 5.230636548906753,
    "be_level": 416.8146212717138,
-   "cdr_level": 48.53978106472078,
+   "cdr_level": 48.59877830904683,
    "model_touch_pct": {
     "10": 62.611837788391064,
     "20": 73.04698035461374,
@@ -158,7 +158,7 @@
    "is_user_condition": false,
    "depth_pct": 6.974182065209003,
    "be_level": 409.1461592542122,
-   "cdr_level": 47.646757047720165,
+   "cdr_level": 47.70466887396306,
    "model_touch_pct": {
     "10": 51.20866423508895,
     "20": 64.29532839224035,
@@ -200,7 +200,7 @@
    "is_user_condition": false,
    "depth_pct": 10.461273097813505,
    "be_level": 393.80923521920886,
-   "cdr_level": 45.860709013718925,
+   "cdr_level": 45.91645000379551,
    "model_touch_pct": {
     "10": 31.631333877135937,
     "20": 47.85942822252041,
