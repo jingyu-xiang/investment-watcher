@@ -1,7 +1,7 @@
 {
  "ticker": "PANW",
- "generated_at": "2026-12-14T15:33-05:00",
- "last_bar_date": "2026-12-14",
+ "generated_at": "2026-12-15T12:33-05:00",
+ "last_bar_date": "2026-12-15",
  "partial": true,
  "crossovers": [
   [
@@ -13,6 +13,11 @@
    "SMA5 x SMA10",
    "2026-11-19",
    "up"
+  ],
+  [
+   "SMA5 x SMA10",
+   "2026-12-15",
+   "down"
   ],
   [
    "SMA5 x SMA20",
@@ -28,6 +33,11 @@
    "close x SMA10",
    "2026-12-14",
    "down"
+  ],
+  [
+   "close x SMA10",
+   "2026-12-15",
+   "up"
   ],
   [
    "close x SMA20",
@@ -53,6 +63,11 @@
    "close x SMA5",
    "2026-12-09",
    "down"
+  ],
+  [
+   "close x SMA5",
+   "2026-12-15",
+   "up"
   ],
   [
    "close x SMA50",
