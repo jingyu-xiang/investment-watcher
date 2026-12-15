@@ -2,7 +2,7 @@
  "ticker": "BE.TO",
  "currency": "CAD",
  "exchange": "Toronto",
- "generated_at": "2026-12-15T14:33-05:00",
+ "generated_at": "2026-12-15T15:33-05:00",
  "last_bar_date": "2026-12-15",
  "market_open_now": true,
  "last_bar_is_partial": true,
@@ -14,9 +14,9 @@
   "high": 14.40999984741211,
   "low": 13.869999885559082,
   "close": 14.039999961853027,
-  "volume": 31649,
+  "volume": 35879,
   "chg_pct": 1.9607806471577005,
-  "vol_x_avg20": 0.22357304323255156
+  "vol_x_avg20": 0.2534543656400113
  },
  "moving_averages": {
   "SMA5": {
@@ -178,10 +178,10 @@
     "recovered": null
    }
   ],
-  "beta_vs_SPY_1y": 4.152343967068581,
-  "corr_vs_SPY_1y": 0.7658820552521557,
-  "beta_vs_SPY_2y": 4.152343967068581,
-  "corr_vs_SPY_2y": 0.7658820552521557
+  "beta_vs_SPY_1y": 4.139937464262366,
+  "corr_vs_SPY_1y": 0.764242841181804,
+  "beta_vs_SPY_2y": 4.139937464262366,
+  "corr_vs_SPY_2y": 0.764242841181804
  },
  "recent_candles": [
   {
@@ -296,7 +296,7 @@
    "low": 13.869999885559082,
    "close": 14.039999961853027,
    "chg_pct": 1.9607806471577005,
-   "vol_x_avg20": 0.22357304323255156,
+   "vol_x_avg20": 0.2534543656400113,
    "flags": [
     "inverted hammer (after decline)",
     "inside bar"
@@ -872,7 +872,7 @@
    "h": 14.41,
    "l": 13.87,
    "c": 14.04,
-   "v": 31649,
+   "v": 35879,
    "r": 45.84,
    "s5": 14.134,
    "s10": 15.273,
