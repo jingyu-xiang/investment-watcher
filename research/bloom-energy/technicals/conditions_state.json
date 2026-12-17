@@ -1,5 +1,5 @@
 {
- "checked": "2026-12-17 10:33 EST",
+ "checked": "2026-12-17 12:34 EST",
  "met": {
   "be_rsi_below_30": false,
   "be_drop_10pct": false,
@@ -8,12 +8,5 @@
  },
  "met_count": 1,
  "total": 4,
- "changed": [
-  {
-   "id": "be_close_above_5d",
-   "label": "BE closes back above its 5-day average",
-   "short": "close above 5d avg",
-   "met": true
-  }
- ]
+ "changed": []
 }
