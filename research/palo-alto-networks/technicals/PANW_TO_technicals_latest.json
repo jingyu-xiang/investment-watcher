@@ -2,10 +2,10 @@
  "ticker": "PANW.TO",
  "currency": "CAD",
  "exchange": "Toronto",
- "generated_at": "2026-12-24T15:34-05:00",
+ "generated_at": "2026-12-28T10:33-05:00",
  "last_bar_date": "2026-12-24",
- "market_open_now": true,
- "last_bar_is_partial": true,
+ "market_open_now": false,
+ "last_bar_is_partial": false,
  "live_price": 58.3,
  "first_bar_date": "2025-12-22",
  "bars": 254,
@@ -14,9 +14,9 @@
   "high": 58.9900016784668,
   "low": 57.869998931884766,
   "close": 58.29999923706055,
-  "volume": 25863,
+  "volume": 25900,
   "chg_pct": 0.7778751509228687,
-  "vol_x_avg20": 0.21401795688692127
+  "vol_x_avg20": 0.21432413422152344
  },
  "moving_averages": {
   "SMA5": {
@@ -71,12 +71,12 @@
   }
  },
  "close_needed_to_finish_above": {
-  "session": "today",
+  "session": "next session",
   "levels": {
-   "SMA5": 57.36999988555908,
-   "SMA10": 54.38222206963433,
-   "SMA20": 52.324736745733965,
-   "SMA50": 45.19999998442981
+   "SMA5": 57.74499988555908,
+   "SMA10": 55.16333304511176,
+   "SMA20": 53.12999986347399,
+   "SMA50": 45.57326530923649
   }
  },
  "crossovers": {
@@ -312,7 +312,7 @@
    "low": 57.869998931884766,
    "close": 58.29999923706055,
    "chg_pct": 0.7778751509228687,
-   "vol_x_avg20": 0.21401795688692127,
+   "vol_x_avg20": 0.21432413422152344,
    "flags": []
   }
  ],
@@ -3867,7 +3867,7 @@
    "h": 58.99,
    "l": 57.87,
    "c": 58.3,
-   "v": 25863,
+   "v": 25900,
    "r": 71.82,
    "s5": 57.556,
    "s10": 54.774,

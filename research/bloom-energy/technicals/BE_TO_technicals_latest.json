@@ -2,10 +2,10 @@
  "ticker": "BE.TO",
  "currency": "CAD",
  "exchange": "Toronto",
- "generated_at": "2026-12-24T15:34-05:00",
+ "generated_at": "2026-12-28T10:33-05:00",
  "last_bar_date": "2026-12-24",
- "market_open_now": true,
- "last_bar_is_partial": true,
+ "market_open_now": false,
+ "last_bar_is_partial": false,
  "live_price": 16.54,
  "first_bar_date": "2026-10-20",
  "bars": 48,
@@ -14,9 +14,9 @@
   "high": 17.1299991607666,
   "low": 16.540000915527344,
   "close": 16.540000915527344,
-  "volume": 21768,
+  "volume": 21800,
   "chg_pct": -2.0722231306627537,
-  "vol_x_avg20": 0.20163957204390717
+  "vol_x_avg20": 0.20193599184845537
  },
  "moving_averages": {
   "SMA5": {
@@ -52,11 +52,11 @@
   }
  },
  "close_needed_to_finish_above": {
-  "session": "today",
+  "session": "next session",
   "levels": {
-   "SMA5": 16.512499809265137,
-   "SMA10": 15.436666594611275,
-   "SMA20": 15.55842093417519
+   "SMA5": 16.490000247955322,
+   "SMA10": 15.748888969421387,
+   "SMA20": 15.762105188871685
   }
  },
  "crossovers": {
@@ -311,7 +311,7 @@
    "low": 16.540000915527344,
    "close": 16.540000915527344,
    "chg_pct": -2.0722231306627537,
-   "vol_x_avg20": 0.20163957204390717,
+   "vol_x_avg20": 0.20193599184845537,
    "flags": []
   }
  ],
@@ -982,7 +982,7 @@
    "h": 17.13,
    "l": 16.54,
    "c": 16.54,
-   "v": 21768,
+   "v": 21800,
    "r": 55.56,
    "s5": 16.518,
    "s10": 15.547,

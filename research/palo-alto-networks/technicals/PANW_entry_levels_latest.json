@@ -1,19 +1,19 @@
 {
  "ticker": "PANW",
- "generated_at": "2026-12-24T15:34-05:00",
- "market_open_now": false,
+ "generated_at": "2026-12-28T10:33-05:00",
+ "market_open_now": true,
  "reference": {
   "date": "2026-12-24",
   "close": 500.95001220703125,
-  "why": "last completed session"
+  "why": "last completed session (today's bar is still partial)"
  },
- "live_price": null,
+ "live_price": 499.085,
  "sigma_1d_pct": 3.4976471537586122,
  "sigma_lookback_sessions": 252,
  "cdr": {
   "symbol": "PANW.TO",
   "price": 58.3,
-  "ratio_cdr_per_be": 0.11637888012775725
+  "ratio_cdr_per_be": 0.11681376919763166
  },
  "history_span": {
   "from": "2013-07-24",
@@ -25,7 +25,7 @@
    "is_user_condition": false,
    "depth_pct": 1.7488235768793061,
    "be_level": 492.1892802851749,
-   "cdr_level": 57.28043725047549,
+   "cdr_level": 57.49448498878086,
    "model_touch_pct": {
     "10": 87.32648879150038,
     "20": 91.01950086223376,
@@ -67,7 +67,7 @@
    "is_user_condition": false,
    "depth_pct": 3.4976471537586122,
    "be_level": 483.4285483633186,
-   "cdr_level": 56.260873080310354,
+   "cdr_level": 56.471110872058816,
    "model_touch_pct": {
     "10": 74.75356770818368,
     "20": 81.99487217241266,
@@ -109,7 +109,7 @@
    "is_user_condition": true,
    "depth_pct": 5.246470730637919,
    "be_level": 474.66781644146226,
-   "cdr_level": 55.24130891014522,
+   "cdr_level": 55.44773675533676,
    "model_touch_pct": {
     "10": 62.60897928771363,
     "20": 73.0448355061091,
@@ -158,7 +158,7 @@
    "is_user_condition": false,
    "depth_pct": 6.9952943075172245,
    "be_level": 465.907084519606,
-   "cdr_level": 54.22174473998009,
+   "cdr_level": 54.42436263861472,
    "model_touch_pct": {
     "10": 51.20393342725477,
     "20": 64.2916036983581,
@@ -200,7 +200,7 @@
    "is_user_condition": false,
    "depth_pct": 10.492941461275837,
    "be_level": 448.3856206758933,
-   "cdr_level": 52.18261639964982,
+   "cdr_level": 52.37761440517062,
    "model_touch_pct": {
     "10": 31.62293215696842,
     "20": 47.85179172659814,
