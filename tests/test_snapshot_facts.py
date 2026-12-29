@@ -55,8 +55,8 @@ class Facts(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         root = Path(self.tmp.name)
-        self.tech, self.data, self.snaps = root / "tech", root / "yahoo", root / "snaps"
-        for d in (self.tech, self.data, self.snaps):
+        self.tech, self.data = root / "tech", root / "yahoo"
+        for d in (self.tech, self.data):
             d.mkdir()
         self.write("BE_technicals_latest.json", tech("BE", "USD", 180.0, 173.24))
         self.write("BE_TO_technicals_latest.json", tech("BE.TO", "CAD", 14.0, 13.54, bars=15, sma20=False))
@@ -70,9 +70,6 @@ class Facts(unittest.TestCase):
                    "-9.1", "-16.7", "-23.1", "33.3", "above5/below10/below20", "mixed"]
             w.writerow(row)
             w.writerow(row)   # a repeated run in the same minute must be skipped
-        self.write("conditions_state.json", {"checked": "2026-11-09 11:45 EST", "met": {"a": True, "b": False},
-                                             "met_count": 1, "total": 4,
-                                             "changed": [{"id": "a", "label": "long label", "short": "1.5-sigma dip", "met": True}]})
         (self.data / "SPY_1d_max.json").write_text(json.dumps(yahoo("SPY", [700.0, 707.0], False)))
         (self.data / "QQQ_1d_max.json").write_text(json.dumps(yahoo("QQQ", [600.0, 594.0], False)))
 
@@ -83,7 +80,7 @@ class Facts(unittest.TestCase):
         (self.tech / name).write_text(json.dumps(obj), encoding="utf-8")
 
     def facts(self):
-        return sf.make_facts(CFG, self.tech, str(self.data), str(self.snaps))
+        return sf.make_facts(CFG, self.tech, str(self.data))
 
     def test_cdr_equivalents_use_the_price_ratio(self):
         text, _ = self.facts()
@@ -112,13 +109,6 @@ class Facts(unittest.TestCase):
         self.assertIn("No longer showing (the move reversed before the close): price crossed above the 10-day", text)
         self.assertEqual(state["crossovers"], [["close x SMA5", "2026-11-04", "down"]])
 
-    def test_notification_line_is_complete_and_short(self):
-        text, _ = self.facts()
-        line = next(l.strip() for l in text.splitlines() if l.strip().startswith("BE $"))
-        self.assertEqual(line, "BE $180.00 (+3.9%), CDR C$14.00 | conditions 1/4 met, changed: 1.5-sigma dip now met"
-                               " | below 5/10/20d avgs")
-        self.assertLessEqual(len(line), sf.NOTIFY_MAX)
-
     def test_stale_cdr_snapshot_is_left_out(self):
         self.write("BE_TO_technicals_latest.json",
                    tech("BE.TO", "CAD", 14.0, 13.54, generated_at="2026-11-09T08:00-05:00", bars=15, sma20=False))
@@ -126,14 +116,9 @@ class Facts(unittest.TestCase):
         self.assertIn("not this run, so CDR figures are left out", text)
         self.assertNotIn("CDR about C$", text)
 
-    def test_snapshot_name_and_cdr_20_day_fallback(self):
+    def test_cdr_20_day_fallback(self):
         text, _ = self.facts()
-        self.assertIn("Snapshot file: ", text)
-        self.assertIn("snaps/2026-11-09_1145.md\n", text)
         self.assertIn("20-day n/a (only 15 sessions of history); BE's 20-day position applies: BE price -23.1%", text)
-        (self.snaps / "2026-11-09_1145.md").write_text("x")
-        text, _ = self.facts()
-        self.assertIn("snaps/2026-11-09_1145_2.md", text)
 
     def test_base_rate_line(self):
         t = tech("BE", "USD", 180.0, 173.24)
@@ -147,11 +132,6 @@ class Facts(unittest.TestCase):
                          "BE closed higher 1 session later 49% of the time and 5 sessions later 51% of the time "
                          "(all days: 49% and 50%; 700 similar days).")
         self.assertIn("not available", sf.base_rate_line(tech("BE", "USD", 1, 1)))
-
-    def test_position_text(self):
-        self.assertEqual(sf.position_text("below5/below10/below20"), "below 5/10/20d avgs")
-        self.assertEqual(sf.position_text("above5/below10/above20"), "above 5/20d, below 10d avgs")
-        self.assertEqual(sf.position_text("n/a (only 14 sessions)"), "position n/a")
 
 
 if __name__ == "__main__":

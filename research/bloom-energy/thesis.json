@@ -1,0 +1,34 @@
+{
+  "note": "Why the owner is interested in this stock, and what would prove each reason wrong. The snapshots show these points next to the news. Only the owner changes this file. Set status to \"final\" to drop the word \"draft\" from the snapshots.",
+  "status": "draft",
+  "points": [
+    {
+      "id": 1,
+      "en": "Power demand from AI data centers keeps revenue growing fast",
+      "zh": "AI 数据中心的用电需求让营收继续高速增长",
+      "broken_if_en": "revenue grows more slowly than the share price assumes, compared with a year earlier, for two quarters in a row",
+      "broken_if_zh": "营收同比增长连续两个季度低于股价隐含的增长率"
+    },
+    {
+      "id": 2,
+      "en": "The growth ends up as cash",
+      "zh": "增长最终会变成现金",
+      "broken_if_en": "cash from operations over the last four quarters falls below 80% of profit",
+      "broken_if_zh": "最近四季的经营现金流低于利润的 80%"
+    },
+    {
+      "id": 3,
+      "en": "Sales spread from two large customers to many",
+      "zh": "客户会从两个大客户扩展到更多",
+      "broken_if_en": "a customer with 25% or more of revenue cancels or puts off large orders",
+      "broken_if_zh": "占营收 25% 以上的客户取消或大幅推迟订单"
+    },
+    {
+      "id": 4,
+      "en": "The supply of scandium, a key material, stays secure",
+      "zh": "关键材料钪的供应稳定",
+      "broken_if_en": "the company or a government confirms that the supply is interrupted",
+      "broken_if_zh": "公司或政府证实供应中断"
+    }
+  ]
+}

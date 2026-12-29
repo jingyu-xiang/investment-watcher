@@ -1,0 +1,27 @@
+{
+  "note": "Upcoming dates shown in the snapshots, updated by the routine in the first full run of each week. date is YYYY-MM-DD, or YYYY-MM when only the month is known. Every date needs the address of the page it came from.",
+  "checked": "2026-12-29",
+  "dates": [
+    {
+      "date": "2027-01-27",
+      "confirmed": true,
+      "en": "Fed interest-rate decision",
+      "zh": "美联储利率决定",
+      "source": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+    },
+    {
+      "date": "2027-02",
+      "confirmed": false,
+      "en": "fiscal Q2 2027 results (last year: February 17)",
+      "zh": "2027 财年第 2 季财报（去年是 2 月 17 日）",
+      "source": "https://www.paloaltonetworks.com/company/press/2026/palo-alto-networks-to-announce-fiscal-second-quarter-2026-financial-results-on-tuesday--february-17--2026"
+    },
+    {
+      "date": "2027-03-17",
+      "confirmed": true,
+      "en": "Fed interest-rate decision",
+      "zh": "美联储利率决定",
+      "source": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+    }
+  ]
+}

@@ -16,9 +16,9 @@
   "fundamentals": {"peers": ["VRT", "ETN", "GEV"], "fcf_margins": [0.15, 0.20, 0.25], "discount_rates": [0.09, 0.11, 0.13]},
   "conditions_note": "The user's own conditions, chosen 2026-11-05 from options with historical stats. On 2026-11-08 the user replaced the fixed CDR level (C$12.20) with a dip rule that resets every session: previous close minus k x the 1-sigma daily move, with k = 1.5 (see research/bloom-energy/entry-levels/README.md). To change the dip size, change only the number in \"k\" below; the label, the condition and the dip-levels table follow it. Report whether each is met; never turn them into a buy/sell recommendation. Evaluated by tools/conditions.py. On 2026-12-28 the owner changed the 5-day-average condition: it used to be met whenever the last close was above the average, and is now met only for the session that closes above it after one that closed at or below it.",
   "conditions": [
-    {"id": "be_rsi_below_30", "label": "BE RSI(14) below 30", "short": "RSI<30", "type": "rsi_below", "ticker": "BE", "value": 30},
-    {"id": "be_drop_10pct", "label": "BE one-day drop of 10% or more", "short": "10% drop day", "type": "day_change_at_or_below", "ticker": "BE", "value": -10},
-    {"id": "be_cross_above_5d", "label": "BE closes back above its 5-day average", "short": "back above 5d avg", "type": "close_crosses_above_sma", "ticker": "BE", "sma": 5},
-    {"id": "be_dip_k_sigma", "label": "BE trades {k} typical daily moves (1-sigma) below the previous close", "short": "{k}-sigma dip", "type": "dip_below_prev_close", "ticker": "BE", "k": 1.5, "cdr_ticker": "BE.TO"}
+    {"id": "be_rsi_below_30", "label": "BE RSI(14) below 30", "short": "RSI<30", "short_zh": "RSI 低于 30", "type": "rsi_below", "ticker": "BE", "value": 30},
+    {"id": "be_drop_10pct", "label": "BE one-day drop of 10% or more", "short": "10% drop day", "short_zh": "单日跌 10% 以上", "type": "day_change_at_or_below", "ticker": "BE", "value": -10},
+    {"id": "be_cross_above_5d", "label": "BE closes back above its 5-day average", "short": "back above 5d avg", "short_zh": "重新站上 5 日均线", "type": "close_crosses_above_sma", "ticker": "BE", "sma": 5},
+    {"id": "be_dip_k_sigma", "label": "BE trades {k} typical daily moves (1-sigma) below the previous close", "short": "{k}-sigma dip", "short_zh": "比前一天收盘低 {k} 个日常波动", "type": "dip_below_prev_close", "ticker": "BE", "k": 1.5, "cdr_ticker": "BE.TO"}
   ]
 }

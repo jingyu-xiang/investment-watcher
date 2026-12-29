@@ -104,5 +104,18 @@ class CrossAboveAverage(unittest.TestCase):
         self.assertFalse(self.check((99, None), (102, 101))["met"])
 
 
+class NotificationParts(unittest.TestCase):
+    def test_chinese_name_follows_k_and_falls_back(self):
+        self.assertEqual(cn.short_label_zh(dict(COND, short_zh="低 {k} 个日常波动", k=1.5)), "低 1.5 个日常波动")
+        self.assertEqual(cn.short_label_zh(dict(COND, short="{k}-sigma dip")), "1-sigma dip")
+
+    def test_the_deciding_value_is_given(self):
+        t = tech(last_low=90.0)
+        self.assertEqual(cn.evaluate(COND, t)["value"], "US$90.00")
+        t["chart"][-1]["r"] = 28.44
+        self.assertEqual(cn.evaluate({"id": "r", "label": "r", "type": "rsi_below", "value": 30}, t)["value"], "28.4")
+        self.assertEqual(cn.evaluate({"id": "d", "label": "d", "type": "day_change_at_or_below", "value": -10}, t)["value"], "+2.0%")
+
+
 if __name__ == "__main__":
     unittest.main()
