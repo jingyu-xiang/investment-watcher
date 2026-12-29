@@ -79,5 +79,30 @@ class DipCondition(unittest.TestCase):
         self.assertIn("needs 253 sessions", r["detail"])
 
 
+class CrossAboveAverage(unittest.TestCase):
+    COND = {"id": "x", "label": "back above", "type": "close_crosses_above_sma", "ticker": "BE", "sma": 5}
+
+    def check(self, *rows, partial=False):
+        """Rows are (close, 5-day average), oldest first."""
+        chart = [{"d": f"day {i}", "c": c, "l": c, "s5": s} for i, (c, s) in enumerate(rows)]
+        return cn.evaluate(self.COND, {"currency": "USD", "last_bar_is_partial": partial, "chart": chart,
+                                       "close_needed_to_finish_above": {"levels": {"SMA5": 101.5}}})
+
+    def test_met_only_on_the_day_it_crosses(self):
+        self.assertTrue(self.check((99, 100), (102, 101))["met"])
+        self.assertFalse(self.check((102, 101), (103, 102))["met"])     # still above, the day after
+        self.assertFalse(self.check((103, 102), (100, 102))["met"])     # crossed below
+        self.assertTrue(self.check((100, 100), (102, 101))["met"])      # exactly on the average doesn't count as above
+
+    def test_an_open_session_does_not_count_until_it_closes(self):
+        r = self.check((98, 100), (99, 100), (105, 101), partial=True)
+        self.assertFalse(r["met"])
+        self.assertIn("met by a close above US$101.50 today; live US$105.00", r["detail"])
+        self.assertTrue(self.check((99, 100), (102, 101), (90, 100), partial=True)["met"])
+
+    def test_missing_average_is_not_met(self):
+        self.assertFalse(self.check((99, None), (102, 101))["met"])
+
+
 if __name__ == "__main__":
     unittest.main()

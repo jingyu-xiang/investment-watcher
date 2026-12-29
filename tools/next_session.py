@@ -468,7 +468,9 @@ def build(ticker: str, meta: dict, bars: list[dict], cfg: dict | None = None, in
                 cut = float(c["value"]) / 100 / s_now
                 item.update(what=f"closes {abs(c['value']):g}% or more below today's close (at or below US${ref['close'] * (1 + c['value'] / 100):,.2f})",
                             **{p: share(p, "next_z", lambda v: v <= cut) for p in pools})
-            elif kind == "close_above_sma":
+            elif kind == "close_crosses_above_sma" and ref["close"] > sum(closes[-int(c["sma"]):]) / int(c["sma"]):
+                item.update(all=0.0, like=0.0, what=f"cannot happen at the next close unless today closes at or below its {int(c['sma'])}-day average")
+            elif kind in ("close_above_sma", "close_crosses_above_sma"):
                 k = int(c["sma"])
                 need = sum(closes[-(k - 1):]) / (k - 1)
                 cut = (need / ref["close"] - 1) / s_now

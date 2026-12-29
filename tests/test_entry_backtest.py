@@ -29,12 +29,14 @@ class Reports(unittest.TestCase):
             {"id": "k", "label": "dip of {k} sigma", "type": "dip_below_prev_close", "k": 1.5},
             {"id": "r", "label": "RSI below 30", "type": "rsi_below", "value": 30},
             {"id": "s", "label": "close above 5-day", "type": "close_above_sma", "sma": 5},
+            {"id": "x", "label": "back above 5-day", "type": "close_crosses_above_sma", "sma": 5},
             {"id": "p", "label": "fixed price", "type": "price_at_or_below", "value": 1}]}
         text = eb.condition_report(walk(), cfg)
         self.assertIn("- drop of 10% or more: 2 sessions", text)
         self.assertIn("- dip of 1.5 sigma: met on", text)
         self.assertIn("separate spells", text)
         self.assertIn("closed back above it about", text)
+        self.assertRegex(text, r"- back above 5-day: met on \d+% of sessions \(about \d\.\d times a month\)")
         self.assertIn("no history check for condition type 'price_at_or_below'", text)
 
     def test_long_average_does_not_crash(self):

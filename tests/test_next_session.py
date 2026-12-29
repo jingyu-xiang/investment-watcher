@@ -161,6 +161,16 @@ class Build(unittest.TestCase):
         self.assertTrue(all(0 <= c["all"] <= 1 for c in r["conditions"]))
         self.assertEqual(r["conditions"][0]["label"], "dip 1.5")
 
+    def test_crossing_above_an_average_needs_a_close_below_it_first(self):
+        cfg = {"conditions": [{"label": "cross", "type": "close_crosses_above_sma", "sma": 5},
+                              {"label": "above", "type": "close_above_sma", "sma": 5}]}
+        bars = daily()
+        for last, possible in ((bars[-2]["close"] * 1.2, False), (bars[-2]["close"] * 0.8, True)):
+            bars[-1].update(close=last, high=max(last, bars[-1]["open"]), low=min(last, bars[-1]["open"]))
+            cross, above = ns.build("XYZ", {"symbol": "XYZ"}, bars, cfg, now=0)["conditions"]
+            self.assertEqual("cannot happen" in cross["what"], not possible)
+            self.assertEqual(cross["all"], above["all"] if possible else 0.0)
+
 
 if __name__ == "__main__":
     unittest.main()
