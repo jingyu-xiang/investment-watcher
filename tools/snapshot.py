@@ -46,6 +46,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import math
 import os
 import re
 import sys
@@ -98,6 +99,7 @@ TEXT = {
         "q_growth": "How fast must revenue grow to justify the price?", "growth": "about {g}% a year for {n} years",
         "growth_if": "If free cash flow goes from {m0}% to {m1}% of revenue{same}. ", "growth_same": "; about {g}% a year if it stays at {m0}%",
         "growth_means": "Latest quarter: {} on a year earlier",
+        "growth_own": {True: "Latest quarter: {}, under {} without acquisitions", False: "Latest quarter: {}, about {} without acquisitions"},
         "q_range": "Where in its 1-year price range?", "range_means": "Lowest {low}, highest {high}",
         "q_dip": "If you wait for a further fall ({}x a typical daily swing)?", "dip": "{level}, {depth}% below the last close",
         "dip_means": "Reached within {n} trading days in {p}% of past cases. Counting the misses, waiting cost {cost}% {side} on average than buying at once",
@@ -153,6 +155,7 @@ TEXT = {
         "q_growth": "营收要长多快，才配得上这个价格？", "growth": "每年约 {g}%，连续 {n} 年",
         "growth_if": "前提是自由现金流从营收的 {m0}% 升到 {m1}%{same}。", "growth_same": "；如果一直是 {m0}%，要每年约 {g}%",
         "growth_means": "最近一季同比 {}",
+        "growth_own": {True: "最近一季同比 {}，去掉收购不到 {}", False: "最近一季同比 {}，去掉收购约 {}"},
         "q_range": "股价在近 1 年区间的什么位置？", "range_means": "最低 {low}，最高 {high}",
         "q_dip": "如果等它再跌一截（日常波动的 {} 倍）？", "dip": "{level}，比上一个收盘价低 {depth}%",
         "dip_means": "过去有 {p}% 的情况在 {n} 个交易日内跌到过。但算上没等到的，等待比直接买平均{side} {cost}%",
@@ -182,8 +185,8 @@ TEXT = {
         "since": "**和上一份快照（{date}）相比：** {verdict}，价格 {chg}", "same": "结论不变", "moved": "结论从{}变为{}",
         "first": "**和上一份快照相比：** 这是新格式的第一份，没有可以比较的",
         "end": "*这是信息，不是投资建议。*",
-        "checks": {"where the profit comes from": "利润是不是主业赚的", "cash behind the profit": "利润有没有变成现金", "cash left over": "投资和股权激励之后还剩多少现金",
-                   "unpaid sales": "客户还没付的钱", "customer concentration": "客户集中度"},
+        "checks": {"where the profit comes from": "利润是不是主业赚的", "where the growth comes from": "增长是不是自己长出来的", "cash behind the profit": "利润有没有变成现金", "cash left over": "投资和股权激励之后还剩多少现金",
+                   "unpaid sales": "客户还没付的钱", "customer concentration": "客户集中度", "new shares": "股数多了多少", "promised payments": "答应要付的钱多不多"},
     },
 }
 
@@ -555,7 +558,12 @@ def data_rows(d: dict, before: dict | None, lang: str) -> list[tuple[str, str, s
             means = T["growth_if"].format(m0=f"{100 * m0:.0f}", m1=f"{100 * m1:.0f}", same="" if same is None or f"{same:.2f}" == f"{g:.2f}"
                                           else T["growth_same"].format(m0=f"{100 * m0:.0f}", g=f"{100 * same:.0f}"))
         if level.get("latest_growth") is not None:
-            means += T["growth_means"].format(signed(level["latest_growth"]))
+            own = level.get("own_growth")
+            if own:         # growth that was bought doesn't show how fast the company itself can grow
+                rate = math.ceil(100 * own["rate"]) / 100 if own["open"] else own["rate"]
+                means += T["growth_own"][own["open"]].format(signed(level["latest_growth"]), signed(rate))
+            else:
+                means += T["growth_means"].format(signed(level["latest_growth"]))
         rows.append((T["q_growth"], T["na"] if g is None else T["growth"].format(g=f"{100 * g:.0f}", n=YEARS), means))
         r = level["range_52w"]
         rows.append((T["q_range"], T["na"] if r["pos"] is None else f"{100 * r['pos']:.0f}%",

@@ -256,6 +256,17 @@ class Layout(Case):
         self.assertIn("**Still open, until there is an outcome** (last checked on 2026-12-21, more than a week ago)", en)
         self.assertIn("**还没了结的事，有结果才拿掉**（上次核对是 2026-12-21，已经超过一周）", zh)
 
+    def test_growth_that_was_bought_is_named_next_to_the_growth_that_is_needed(self):
+        for own, en_text, zh_text in ((None, "Latest quarter: +39% on a year earlier |", "最近一季同比 +39% |"),
+                                      ({"rate": 0.2498, "open": False}, "Latest quarter: +39%, about +25% without acquisitions |", "最近一季同比 +39%，去掉收购约 +25% |"),
+                                      ({"rate": 0.242, "open": True}, "Latest quarter: +39%, under +25% without acquisitions |", "最近一季同比 +39%，去掉收购不到 +25% |"),
+                                      ({"rate": -0.034, "open": True}, "under -3% without", "去掉收购不到 -3%")):
+            self.s.level.update(latest_growth=0.392, own_growth=own)
+            self.s.run()
+            en, zh = self.halves(self.s.write())
+            self.assertIn(en_text, en)
+            self.assertIn(zh_text, zh)
+
     def test_it_says_when_every_item_was_in_an_earlier_snapshot(self):
         said, said_zh = "Nothing new was found in this run: the items below were in earlier snapshots.\n\n- [", "这次没有找到新的，下面几条之前的快照都写过。\n\n- ["
         evening, morning = dict(NEWS, date="2026-12-29"), "2026-12-30T09:33-05:00"

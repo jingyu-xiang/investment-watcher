@@ -210,6 +210,24 @@ class Growth(unittest.TestCase):
         self.assertGreater(pl.growth_in_price(50.0, g, 0.1), pl.growth_in_price(50.0, g))      # thinner margins need more sales
         self.assertIsNone(pl.growth_in_price(50.0, g, -0.1))
 
+    def test_growth_without_acquisitions_is_passed_on(self):
+        q = {"revenue": {"2025-09-30": 100e6, "2025-12-31": 1.0, "2026-03-31": 1.0, "2026-06-30": 1.0, "2026-09-30": 139e6}}
+        part = lambda acquired: self.company(q, acquired)["own_growth"]  # noqa: E731
+        self.assertEqual({k: round(v, 3) for k, v in part([{"name": "B", "usd": 14e6}]).items()}, {"rate": 0.25, "open": 0})
+        self.assertTrue(part([{"name": "B", "usd": 14e6}, {"name": "C", "usd": None}])["open"])
+        self.assertIsNone(part([]))                                             # nothing was bought: the reported growth says it all
+        self.assertIsNone(part(None))
+        self.assertIn("own_growth", pl.COMPANY_KEYS)                            # kept for a run without the SEC
+
+    def company(self, q, acquired):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(pl.sec_facts, "quarterly", return_value=q), mock.patch.object(pl, "filings_from", return_value=[]), \
+                mock.patch.object(pl.quarterly_report, "run_checks", return_value=[]), mock.patch.object(pl.valuation, "fetch_fundamentals", side_effect=OSError("off")):
+            source = "https://www.sec.gov/x"
+            entry = {} if acquired is None else {"growth": {"parts": [{"name": "All", "now": 139e6, "ago": 100e6}], "acquired": acquired, "what": "x", "source": source}}
+            path = Path(d, "filing_notes.json")
+            path.write_text(json.dumps({"quarters": {"2026-09-30": entry}}))
+            return pl.company_part({"underlying": "X"}, path, 1.0, "2026-12-29", {})
+
     def test_a_split_does_not_change_the_growth_in_the_price(self):
         g = {"shares": 100.0, "net_debt": 0.0, "revenue": 1000.0, "fcf_margin_now": 0.1, "fcf_margin": 0.2, "discount_rate": 0.11}
         company = {"filings": [filing("2019-12-31", "2020-01-05")], "growth_inputs": g}

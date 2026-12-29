@@ -128,5 +128,66 @@ class Checker(unittest.TestCase):
         self.assertIn("message news", [r[1] for r in cr.results if r[0] == "WRONG"])                               # none is from today
 
 
+def tagged(values: dict, unit="USD", kind="us-gaap") -> dict:
+    """Five quarters of each tag, the latest last. A single number is a balance at the end of the last quarter."""
+    ends = [("2025-07-01", "2025-09-30"), ("2025-10-01", "2025-12-31"), ("2026-01-01", "2026-03-31"), ("2026-04-01", "2026-06-30"), ("2026-07-01", "2026-09-30")]
+    row = lambda s, e, v: {"start": s, "end": e, "val": v, "filed": e[:8] + "30" if e[5:7] != "12" else "2026-01-30", "form": "10-Q"}  # noqa: E731
+    out = {}
+    for tag, v in values.items():
+        rows = [{"end": "2026-09-30", "val": v, "filed": "2026-10-22", "form": "10-Q"}] if not isinstance(v, list) else [row(s, e, x) for (s, e), x in zip(ends, v)]
+        out[tag] = {"units": {"shares" if "Shares" in tag else unit: rows}}
+    return out
+
+
+class CompanyChecks(unittest.TestCase):
+    """Growth, shares and promised payments, worked out from tagged data and the copied notes."""
+
+    def wrong(self, listed="where the growth comes from, new shares, promised payments", own="Latest quarter: +39%, under +25% without acquisitions", unchecked="", tags=None, **notes):
+        m = 1e6
+        entry = {"growth": {"parts": [{"now": 139 * m, "ago": 100 * m}], "acquired": [{"name": "B", "usd": 14.5 * m}, {"name": "C", "usd": None}]}, "promises": {"total": 400 * m}, **notes}
+        facts = {"facts": {"us-gaap": tagged({"Revenues": [100 * m, 110 * m, 120 * m, 130 * m, 139 * m], "OperatingIncomeLoss": [25 * m] * 5,
+                                              "NetCashProvidedByUsedInOperatingActivities": [30 * m] * 5, "PaymentsToAcquirePropertyPlantAndEquipment": [5 * m] * 5,
+                                              "WeightedAverageNumberOfSharesOutstandingBasic": [100 * m] * 4 + [106 * m], "CashAndCashEquivalentsAtCarryingValue": 50 * m,
+                                              "LongTermDebtCurrent": 5 * m, **(tags or {})})}}
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, "filing_notes.json").write_text(json.dumps({"quarters": {"2026-09-30": entry}}))
+            cr.results.clear()
+            cr.check_growth_shares_promises(f"| {own} |\n**Latest quarterly report (to 2026-09-30):** 3 of 8 checks need a closer look: {listed}" + (f"; not checked yet: {unchecked}" if unchecked else ""),
+                                            Path(d), facts)
+        return [what for status, what, _ in cr.results if status == "WRONG"]
+
+    def test_a_right_report_passes(self):
+        self.assertEqual(self.wrong(), [])
+
+    def test_each_check_is_missed_when_it_should_be_there(self):
+        for name in ("where the growth comes from", "new shares", "promised payments"):
+            listed = ", ".join(n for n in ("where the growth comes from", "new shares", "promised payments") if n != name)
+            self.assertEqual(self.wrong(listed=listed), [name])
+
+    def test_each_check_is_missed_when_it_should_not_be_there(self):
+        self.assertEqual(self.wrong(growth={"parts": [{"now": 139e6, "ago": 100e6}], "acquired": [{"name": "B", "usd": 9e6}]}, own="Latest quarter: +39%, about +30% without acquisitions"),
+                         ["where the growth comes from"])
+        near = lambda usd: {"parts": [{"now": 139e6, "ago": 100e6}], "acquired": [{"name": "B", "usd": usd}]}  # noqa: E731
+        self.assertEqual(self.wrong(growth=near(9.8e6), own="Latest quarter: +39%, about +29% without acquisitions"), [])               # a quarter of 39 is 9.75
+        only_named = {"parts": [{"now": 139e6, "ago": 100e6}], "acquired": [{"name": "C", "usd": None}]}
+        self.assertEqual(self.wrong(growth=only_named, own="Latest quarter: +39%, under +39% without acquisitions"), [])
+        self.assertEqual(self.wrong(tags={"WeightedAverageNumberOfSharesOutstandingBasic": [100e6] * 4 + [104e6]}), ["new shares"])
+        self.assertEqual(self.wrong(promises={"total": 390e6}), ["promised payments"])                 # costs are 499 - 100 = 399
+        self.assertEqual(self.wrong(promises={"total": 100e6}, tags={"NetCashProvidedByUsedInOperatingActivities": [1e6] * 5}), [])      # burning cash
+        self.assertEqual(self.wrong(promises={"total": 1e6}, tags={"LongTermDebtCurrent": 51e6}), [])                                      # debt due
+
+    def test_wrong_figures_are_noticed(self):
+        for own in ("Latest quarter: +39%, about +25% without acquisitions", "Latest quarter: +39%, under +24% without acquisitions", "Latest quarter: +39% on a year earlier"):
+            self.assertEqual(self.wrong(own=own), ["growth without acquisitions"], own)
+        self.assertEqual(self.wrong(growth={"parts": [{"now": 130e6, "ago": 100e6}], "acquired": [{"name": "B", "usd": 14.5e6}, {"name": "C", "usd": None}]}), ["parts of revenue"])
+        self.assertEqual(self.wrong(tags={"PurchaseObligation": 500e6}), ["promised payments, total"])
+        self.assertEqual(self.wrong(tags={"PurchaseObligation": 401e6}), [])
+
+    def test_what_was_not_copied_has_to_be_named(self):
+        both = "where the growth comes from, promised payments"
+        self.assertEqual(self.wrong(listed="new shares", unchecked=both, growth=None, promises=None, own="Latest quarter: +39% on a year earlier"), [])
+        self.assertEqual(self.wrong(listed="new shares", growth=None, promises=None), ["where the growth comes from", "promised payments"])
+
+
 if __name__ == "__main__":
     unittest.main()

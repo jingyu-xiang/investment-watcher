@@ -57,6 +57,16 @@ class Quarters(unittest.TestCase):
         self.assertIsNone(sf.year_before("2026-06-30", ends))
 
 
+class CoverCounts(unittest.TestCase):
+    def test_each_report_gives_the_count_of_its_quarter(self):
+        row = lambda filed, val, form="10-Q": {"filed": filed, "val": val, "form": form}  # noqa: E731
+        rows = [row("2026-02-09", 280, "10-K"), row("2026-02-20", 999, "10-K"), row("2025-10-28", 236), row("2026-01-20", 5, "8-K"), row("2026-08-20", 300), row("2025-10-20", 0)]
+        facts = {"facts": {"dei": {"EntityCommonStockSharesOutstanding": {"units": {"shares": rows}}}}}
+        ends = ["2025-09-30", "2025-12-31", "2026-03-31"]
+        self.assertEqual(sf.cover_counts(facts, ends), {"2025-09-30": 236, "2025-12-31": 280})       # August is too late for March
+        self.assertEqual(sf.cover_counts({"facts": {}}, ends), {})
+
+
 class LatestReport(unittest.TestCase):
     def test_picks_the_newest_quarter_and_skips_amendments_and_other_forms(self):
         s = {"cik": "0001664703", "filings": {"recent": {

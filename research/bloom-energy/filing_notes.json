@@ -5,7 +5,10 @@
       "customers": {
         "period": "Quarter to 2026-09-30",
         "kind": "customer",
-        "shares_pct": [43, 26],
+        "shares_pct": [
+          43,
+          26
+        ],
         "related_party_pct": 26,
         "year_ago": "one customer at 55%, a related party",
         "source": "https://www.sec.gov/Archives/edgar/data/1664703/000162828026066931/R38.htm"
@@ -28,6 +31,63 @@
       "margin": {
         "what": "Revenue more than doubled on higher demand for its products, including from large data center customers, while operating expenses rose 33%.",
         "source": "https://www.sec.gov/Archives/edgar/data/1664703/000162828026066931/be-20260930.htm"
+      },
+      "growth": {
+        "parts": [
+          {
+            "name": "Products (fuel cell systems)",
+            "now": 1073610000,
+            "ago": 384314000
+          },
+          {
+            "name": "Installation",
+            "now": 84855000,
+            "ago": 65773000
+          },
+          {
+            "name": "Service",
+            "now": 67557000,
+            "ago": 58607000
+          },
+          {
+            "name": "Electricity",
+            "now": 9815000,
+            "ago": 10354000
+          }
+        ],
+        "acquired": [],
+        "what": "Customers took delivery of more systems under contracts signed earlier, because demand for quickly available power stayed high.",
+        "source": "https://www.sec.gov/Archives/edgar/data/1664703/000162828026066931/R43.htm",
+        "also": "https://www.sec.gov/Archives/edgar/data/1664703/000162828026066931/be-20260930.htm"
+      },
+      "shares": {
+        "what": "Mostly older convertible notes that were turned into shares: 42.4 million shares in one exchange in the last quarter of 2025, and 7.8 million more in the first nine months of 2026.",
+        "source": "https://www.sec.gov/Archives/edgar/data/1664703/000162828026006516/be-20251231.htm",
+        "also": "https://www.sec.gov/Archives/edgar/data/1664703/000162828026066931/R7.htm"
+      },
+      "promises": {
+        "total": 5800000000,
+        "due": [
+          {
+            "by": "2026-12-31",
+            "usd": 100000000
+          },
+          {
+            "by": "2027-12-31",
+            "usd": 2600000000
+          },
+          {
+            "by": "2028-12-31",
+            "usd": 1300000000
+          },
+          {
+            "by": "2029-12-31",
+            "usd": 1800000000
+          }
+        ],
+        "what": "Raw materials and parts for its fuel cells, in contracts that run longer than 12 months. It expects to pay them from operating cash flow. At the end of 2025 it reported no material orders running that long.",
+        "source": "https://www.sec.gov/Archives/edgar/data/1664703/000162828026066931/be-20260930.htm",
+        "also": "https://www.sec.gov/Archives/edgar/data/1664703/000162828026006516/be-20251231.htm"
       }
     }
   }

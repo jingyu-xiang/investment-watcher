@@ -201,7 +201,9 @@ def company_part(cfg: dict, notes_path: Path, price: float, day: str, facts: dic
     ago = q["revenue"].get(sec_facts.year_before(last, ends))
     part = {"sec_date": day, "filings": filings_from(facts), "quarter_end": last,
             "latest_growth": q["revenue"][last] / ago - 1 if ago else None}
-    checks = quarterly_report.run_checks(q, ends, quarterly_report.notes_for(notes_path, last))
+    notes = quarterly_report.notes_for(notes_path, last)
+    checks, own = quarterly_report.run_checks(q, ends, notes), quarterly_report.own_growth(q, ends, notes)
+    part["own_growth"] = {"rate": own["own"], "open": own["open"]} if own and (own["bought"] or own["open"]) else None
     part["checks"] = [{"short": quarterly_report.SHORT[c["name"]], "status": c["status"]} for c in checks]
     try:
         figures = valuation.company_figures(tk, valuation.fetch_fundamentals(tk, facts), price, day)
@@ -213,7 +215,7 @@ def company_part(cfg: dict, notes_path: Path, price: float, day: str, facts: dic
 
 # -------------------------------------------------------------- result
 
-COMPANY_KEYS = ("sec_date", "filings", "quarter_end", "latest_growth", "checks", "growth_inputs")
+COMPANY_KEYS = ("sec_date", "filings", "quarter_end", "latest_growth", "own_growth", "checks", "growth_inputs")
 
 
 def build(ticker: str, bars: list[dict], splits: list[tuple[str, float]], company: dict, partial: bool = False) -> dict:

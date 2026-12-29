@@ -143,6 +143,19 @@ def quarterly(facts: dict) -> dict[str, dict[str, float]]:
     for name, tags in SHARE_TAGS.items():  # averages can't be worked out by subtraction
         out[name] = {x["end"]: float(x["val"]) for tag in reversed(tags) for x in _rows(facts, tag)
                      if "start" in x and _is_quarter(x["start"], x["end"])}
+    out["cover_shares"] = cover_counts(facts, sorted(out["revenue"]))
+    return out
+
+
+def cover_counts(facts: dict, ends: list[str]) -> dict[str, float]:
+    """{quarter end: shares outstanding, from the first page of the report on that quarter}. The averages above are missing
+    for the last quarter of a fiscal year, which only has a yearly one. Companies with two share classes don't have this."""
+    rows = facts["facts"].get("dei", {}).get("EntityCommonStockSharesOutstanding", {}).get("units", {}).get("shares", [])
+    out: dict[str, float] = {}
+    for x in sorted((x for x in rows if x["form"] in REPORT_FORMS and x["val"]), key=lambda x: x["filed"]):
+        quarter = max((e for e in ends if e < x["filed"]), default=None)
+        if quarter and (_day(x["filed"]) - _day(quarter)).days <= 100:
+            out.setdefault(quarter, float(x["val"]))          # the report itself, not a later correction
     return out
 
 

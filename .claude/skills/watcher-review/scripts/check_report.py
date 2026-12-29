@@ -37,7 +37,7 @@ from pathlib import Path
 
 BROWSER = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 SCRIPT = "investment-watcher/1.0 (personal research script)"
-REVENUE = ("Revenues", "RevenueFromContractWithCustomerExcludingAssessedTax", "SalesRevenueNet")     # total revenue first
+REVENUE = ("Revenues", "RevenueFromContractWithCustomerExcludingAssessedTax", "RevenueFromContractWithCustomerIncludingAssessedTax", "SalesRevenueNet")     # total revenue first
 SHARES = ("WeightedAverageNumberOfSharesOutstandingBasic", "WeightedAverageNumberOfShareOutstandingBasicAndDiluted")
 CASH_FLOW = ("NetCashProvidedByUsedInOperatingActivities",)
 CAPEX = ("PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets")
@@ -470,6 +470,82 @@ def check_profit_source(en: str, folder: Path, facts: dict) -> None:
         f"report {'asks' if shown else 'does not ask'} to look closer, recomputed {'yes' if expected else 'no'} ({'; '.join(detail)})")
 
 
+def check_growth_shares_promises(en: str, folder: Path, facts: dict) -> None:
+    """The three checks whose facts are copied by hand or compare share counts. The rules: a quarter of the added revenue
+    was bought, or an acquisition is named without its revenue; 5% more shares than a year ago; promised payments of a
+    year's costs, or of a quarter of them while cash is burnt, or more debt falling due within a year than cash."""
+    printed = re.search(r"Latest quarterly report \(to ([\d-]+)\):\*\* (.*)", en)
+    if not printed:
+        return
+    end, listed = printed[1], printed[2].split("; not checked")[0]
+    path = folder / "filing_notes.json"
+    noted = json.loads(path.read_text(encoding="utf-8"))["quarters"].get(end, {}) if path.exists() else {}
+
+    def verdict(name: str, expected: bool | None, detail: str) -> None:
+        if expected is None:
+            say("OK" if name in printed[2] and name not in listed else "WRONG", name, "nothing to check it with, so the report has to say \"not checked\"")
+        else:
+            say("OK" if (name in listed) == expected else "WRONG", name, f"report {'asks' if name in listed else 'does not ask'} to look closer, recomputed {'yes' if expected else 'no'} ({detail})")
+
+    flows = {k: periods(facts, t) for k, t in {"revenue": REVENUE, "operating": ("OperatingIncomeLoss",), "cash in": ("NetCashProvidedByUsedInOperatingActivities",),
+                                               "invested": ("PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets")}.items()}
+    ago = next((x["e"] for x in flows["revenue"] if 350 <= (day(end) - day(x["e"])).days <= 380), None)
+    now, then = (one_quarter(flows["revenue"], e) if e else None for e in (end, ago))
+
+    g = noted.get("growth")
+    if g and now and then:
+        for key, reported in (("now", now), ("ago", then)):
+            parts = sum(p[key] for p in g["parts"])
+            say("OK" if abs(parts / reported - 1) <= 0.005 else "WRONG", "parts of revenue", f"add up to {parts / 1e6:,.0f}M, reported {reported / 1e6:,.0f}M ({'this quarter' if key == 'now' else 'a year ago'})")
+        bought, unknown = sum(a["usd"] or 0 for a in g["acquired"]), [a["name"] for a in g["acquired"] if a["usd"] is None]
+        verdict("where the growth comes from", bool(unknown) or bought > 0 and bought >= 0.25 * (now - then), f"{bought / 1e6:,.0f}M of {(now - then) / 1e6:,.0f}M added was bought, not given: {unknown or 'none'}")
+        own = re.search(r"Latest quarter: [+-]\d+%, (under|about) ([+-]\d+)% without acquisitions", en)
+        if not g["acquired"]:
+            say("WRONG" if own else "OK", "growth without acquisitions", "none is noted, and the report names none" if not own else "the report names one that isn't noted")
+        else:
+            exact = 100 * ((now - bought) / then - 1)
+            right = own and (own[1] == "under") == bool(unknown) and (0 <= int(own[2]) - exact < 1 if unknown else abs(int(own[2]) - exact) <= 0.51)
+            say("OK" if right else "WRONG", "growth without acquisitions", f"report {own[1] + ' ' + own[2] + '%' if own else 'says nothing'}, recomputed {exact:+.2f}%{' at most' if unknown else ''}")
+    else:
+        verdict("where the growth comes from", None, "")
+
+    averages = [x for x in periods(facts, SHARES, "shares") if 75 <= x["n"] <= 105]
+    a, b = (pick([x for x in averages if x["e"] == e]) for e in (end, ago))
+    if not (a and b):                                   # the last quarter of a fiscal year: the reports' first pages
+        cover = [x for x in facts["facts"].get("dei", {}).get("EntityCommonStockSharesOutstanding", {}).get("units", {}).get("shares", []) if x["form"] in ("10-Q", "10-K")]
+        a, b = (next((x["val"] for x in sorted(cover, key=lambda x: x["filed"]) if e and 0 < (day(x["filed"]) - day(e)).days <= 100), None) for e in (end, ago))
+        a, b = (a, b) if a and b and 1 / 1.8 < a / b < 1.8 else (None, None)
+    verdict("new shares", a / b >= 1.05 if a and b else None, f"{a / 1e6:,.1f}M against {b / 1e6:,.1f}M, {100 * (a / b - 1):+.1f}%" if a and b else "")
+
+    p = noted.get("promises")
+    if p:
+        filed_by = (day(end) + dt.timedelta(days=100)).isoformat()                  # full year + this year so far - last year so far
+        year = {k: four_quarters([x for x in rows if x["e"] <= end], filed_by) for k, rows in flows.items()}
+        total = {k: v[1] if v and v[0] == end else None for k, v in year.items()}
+        ends = sorted({x["e"] for x in flows["revenue"] if x["e"] <= end and one_quarter(flows["revenue"], x["e"]) is not None})[-4:]
+        for k in [k for k, v in total.items() if v is None]:                         # a tag that was changed within the year
+            single = [one_quarter(flows[k], e) for e in ends]
+            total[k] = sum(single) if len(single) == 4 and None not in single else None
+        costs = total["revenue"] - total["operating"] if None not in (total["revenue"], total["operating"]) else None
+        free = total["cash in"] - total["invested"] if None not in (total["cash in"], total["invested"]) else None
+
+        def balance(*tags: str) -> float | None:
+            for tag in tags:
+                rows = [x for x in facts["facts"]["us-gaap"].get(tag, {}).get("units", {}).get("USD", []) if x["end"] == end]
+                if rows:
+                    return max(rows, key=lambda x: x["filed"])["val"]
+            return None
+        cash, due = balance("CashAndCashEquivalentsAtCarryingValue"), balance("LongTermDebtCurrent", "ConvertibleDebtCurrent", "ConvertibleNotesPayableCurrent", "LongTermDebtAndCapitalLeaseObligationsCurrent")
+        cash = None if cash is None else cash + (balance("ShortTermInvestments", "AvailableForSaleSecuritiesDebtSecuritiesCurrent") or 0)
+        expected = bool(costs) and (p["total"] >= costs or free is not None and free < 0 and p["total"] >= 0.25 * costs) or None not in (cash, due) and due > cash
+        verdict("promised payments", expected, f"{p['total'] / 1e6:,.0f}M promised, costs {(costs or 0) / 1e6:,.0f}M a year, free cash flow {(free or 0) / 1e6:,.0f}M, cash {(cash or 0) / 1e6:,.0f}M, debt due {(due or 0) / 1e6:,.0f}M")
+        tagged = balance("PurchaseObligation", "UnrecordedUnconditionalPurchaseObligationBalanceSheetAmount", "ContractualObligation")
+        if tagged:
+            say("OK" if abs(p["total"] / tagged - 1) <= 0.01 else "WRONG", "promised payments, total", f"noted {p['total'] / 1e6:,.0f}M, tagged in the filing {tagged / 1e6:,.0f}M")
+    else:
+        verdict("promised payments", None, "")
+
+
 def check_freshness(en: str, path: Path, folder: Path, s: Stock, submissions: dict, market: dict) -> None:
     written = dt.datetime.strptime(path.stem[:15], "%Y-%m-%d_%H%M")
     sessions = [b["d"] for b in next(iter(market.values()))]
@@ -685,6 +761,7 @@ def check(path: Path, message: str | None) -> None:
         days = {b: f.result()[0] for b, f in market.items()}
         check_numbers(en, folder, cfg, s, other.result()[0] if other else None, facts.result(), days)
         check_profit_source(en, folder, facts.result())
+        check_growth_shares_promises(en, folder, facts.result())
         check_freshness(en, path, folder, s, filings.result(), days)
         check_news(en, path)
         check_matters(en, zh, path, folder)
