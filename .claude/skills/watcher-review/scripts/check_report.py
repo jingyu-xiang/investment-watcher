@@ -473,7 +473,7 @@ def check_profit_source(en: str, folder: Path, facts: dict) -> None:
 def check_growth_shares_promises(en: str, folder: Path, facts: dict) -> None:
     """The three checks whose facts are copied by hand or compare share counts. The rules: a quarter of the added revenue
     was bought, or an acquisition is named without its revenue; 5% more shares than a year ago; promised payments of a
-    year's costs, or of a quarter of them while cash is burnt, or more debt falling due within a year than cash."""
+    year's costs, or of a quarter of them while cash is burnt."""
     printed = re.search(r"Latest quarterly report \(to ([\d-]+)\):\*\* (.*)", en)
     if not printed:
         return
@@ -499,22 +499,45 @@ def check_growth_shares_promises(en: str, folder: Path, facts: dict) -> None:
             say("OK" if abs(parts / reported - 1) <= 0.005 else "WRONG", "parts of revenue", f"add up to {parts / 1e6:,.0f}M, reported {reported / 1e6:,.0f}M ({'this quarter' if key == 'now' else 'a year ago'})")
         bought, unknown = sum(a["usd"] or 0 for a in g["acquired"]), [a["name"] for a in g["acquired"] if a["usd"] is None]
         verdict("where the growth comes from", bool(unknown) or bought > 0 and bought >= 0.25 * (now - then), f"{bought / 1e6:,.0f}M of {(now - then) / 1e6:,.0f}M added was bought, not given: {unknown or 'none'}")
-        own = re.search(r"Latest quarter: [+-]\d+%, (under|about) ([+-]\d+)% without acquisitions", en)
+        words = (re.search(r"Latest quarter: [+-]?\d+%(.*?) \|", en) or ["", ""])[1]
+        exact, figure = 100 * ((now - bought) / then - 1), next((int(x) for x in re.findall(r"([+-]?\d+)%", words)), None)
+        partly = bool(unknown) or any(a.get("at_least") for a in g["acquired"])
         if not g["acquired"]:
-            say("WRONG" if own else "OK", "growth without acquisitions", "none is noted, and the report names none" if not own else "the report names one that isn't noted")
+            right, want = words == " on a year earlier", "nothing about acquisitions"
+        elif g.get("together"):
+            t = g["together"]
+            exact = 100 * (t["now"] / t["ago"] - 1)
+            right, want = "like for like" in words and t["year_end"][:4] in words and figure is not None and abs(figure - exact) <= 0.51, f"like for like {exact:+.1f}%"
+        elif not bought:
+            right, want = "amount not given" in words, "that the amount isn't given"
+        elif not partly:
+            right, want = "about" in words and figure is not None and abs(figure - exact) <= 0.51, f"about {exact:+.1f}%"
+        elif math.ceil(exact) < 0:
+            right, want = "down at least" in words and figure is not None and 0 <= -exact - figure < 1, f"down at least {-exact:.1f}%"
         else:
-            exact = 100 * ((now - bought) / then - 1)
-            right = own and (own[1] == "under") == bool(unknown) and (0 <= int(own[2]) - exact < 1 if unknown else abs(int(own[2]) - exact) <= 0.51)
-            say("OK" if right else "WRONG", "growth without acquisitions", f"report {own[1] + ' ' + own[2] + '%' if own else 'says nothing'}, recomputed {exact:+.2f}%{' at most' if unknown else ''}")
+            right, want = "at most" in words and figure is not None and 0 <= figure - exact < 1, f"at most {exact:+.1f}%"
+        say("OK" if right else "WRONG", "growth without acquisitions", f"report \"{words.strip(' ,')}\", expected {want}")
     else:
         verdict("where the growth comes from", None, "")
 
-    averages = [x for x in periods(facts, SHARES, "shares") if 75 <= x["n"] <= 105]
-    a, b = (pick([x for x in averages if x["e"] == e]) for e in (end, ago))
-    if not (a and b):                                   # the last quarter of a fiscal year: the reports' first pages
-        cover = [x for x in facts["facts"].get("dei", {}).get("EntityCommonStockSharesOutstanding", {}).get("units", {}).get("shares", []) if x["form"] in ("10-Q", "10-K")]
-        a, b = (next((x["val"] for x in sorted(cover, key=lambda x: x["filed"]) if e and 0 < (day(x["filed"]) - day(e)).days <= 100), None) for e in (end, ago))
-        a, b = (a, b) if a and b and 1 / 1.8 < a / b < 1.8 else (None, None)
+    averages = periods(facts, SHARES, "shares")
+    cover = [x for x in facts["facts"].get("dei", {}).get("EntityCommonStockSharesOutstanding", {}).get("units", {}).get("shares", []) if x["form"] in ("10-Q", "10-K")]
+    first_page = {e: next((x["val"] for x in sorted(cover, key=lambda x: x["filed"]) if 0 < (day(x["filed"]) - day(e)).days <= 100), None) for e in (end, ago) if e}
+
+    def average(e: str | None) -> float | None:
+        """The quarter's own average, or for the last quarter of a fiscal year 4 x the year's - 3 x that of its first nine months."""
+        here = [x for x in averages if x["e"] == e]
+        single, year = pick([x for x in here if 75 <= x["n"] <= 105]), [x for x in here if x["n"] >= 350]
+        if single or not year:
+            return single
+        nine = pick([x for x in averages if x["s"] == year[0]["s"] and 250 <= x["n"] <= 290])
+        fourth = 4 * pick(year) - 3 * nine if nine else None
+        return fourth if fourth and first_page[e] and 0.8 < fourth / first_page[e] < 1.25 else None
+    a, b = average(end), average(ago)
+    if not (a and b):
+        a, b = first_page.get(end), first_page.get(ago)
+    if not any(x["e"] == end and 75 <= x["n"] <= 105 for x in averages) and a and b and not 1 / 1.8 < a / b < 1.8:
+        a = None                                        # put together from older reports: more likely a split than new shares
     verdict("new shares", a / b >= 1.05 if a and b else None, f"{a / 1e6:,.1f}M against {b / 1e6:,.1f}M, {100 * (a / b - 1):+.1f}%" if a and b else "")
 
     p = noted.get("promises")
@@ -535,10 +558,8 @@ def check_growth_shares_promises(en: str, folder: Path, facts: dict) -> None:
                 if rows:
                     return max(rows, key=lambda x: x["filed"])["val"]
             return None
-        cash, due = balance("CashAndCashEquivalentsAtCarryingValue"), balance("LongTermDebtCurrent", "ConvertibleDebtCurrent", "ConvertibleNotesPayableCurrent", "LongTermDebtAndCapitalLeaseObligationsCurrent")
-        cash = None if cash is None else cash + (balance("ShortTermInvestments", "AvailableForSaleSecuritiesDebtSecuritiesCurrent") or 0)
-        expected = bool(costs) and (p["total"] >= costs or free is not None and free < 0 and p["total"] >= 0.25 * costs) or None not in (cash, due) and due > cash
-        verdict("promised payments", expected, f"{p['total'] / 1e6:,.0f}M promised, costs {(costs or 0) / 1e6:,.0f}M a year, free cash flow {(free or 0) / 1e6:,.0f}M, cash {(cash or 0) / 1e6:,.0f}M, debt due {(due or 0) / 1e6:,.0f}M")
+        expected = p["total"] > 0 and bool(costs) and (p["total"] >= costs or free is not None and free < 0 and p["total"] >= 0.25 * costs)
+        verdict("promised payments", expected, f"{p['total'] / 1e6:,.0f}M promised, costs {(costs or 0) / 1e6:,.0f}M a year, free cash flow {(free or 0) / 1e6:,.0f}M")
         tagged = balance("PurchaseObligation", "UnrecordedUnconditionalPurchaseObligationBalanceSheetAmount", "ContractualObligation")
         if tagged:
             say("OK" if abs(p["total"] / tagged - 1) <= 0.01 else "WRONG", "promised payments, total", f"noted {p['total'] / 1e6:,.0f}M, tagged in the filing {tagged / 1e6:,.0f}M")

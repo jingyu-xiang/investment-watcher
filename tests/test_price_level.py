@@ -213,8 +213,9 @@ class Growth(unittest.TestCase):
     def test_growth_without_acquisitions_is_passed_on(self):
         q = {"revenue": {"2025-09-30": 100e6, "2025-12-31": 1.0, "2026-03-31": 1.0, "2026-06-30": 1.0, "2026-09-30": 139e6}}
         part = lambda acquired: self.company(q, acquired)["own_growth"]  # noqa: E731
-        self.assertEqual({k: round(v, 3) for k, v in part([{"name": "B", "usd": 14e6}]).items()}, {"rate": 0.25, "open": 0})
-        self.assertTrue(part([{"name": "B", "usd": 14e6}, {"name": "C", "usd": None}])["open"])
+        got = part([{"name": "B", "closed": "2026-02-11", "usd": 14e6}])
+        self.assertEqual((round(got["own"], 3), got["open"], got["bought"], got["together"]), (0.25, False, 14e6, None))
+        self.assertTrue(part([{"name": "C", "closed": "2026-02-11", "usd": None}])["open"])
         self.assertIsNone(part([]))                                             # nothing was bought: the reported growth says it all
         self.assertIsNone(part(None))
         self.assertIn("own_growth", pl.COMPANY_KEYS)                            # kept for a run without the SEC

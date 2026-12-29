@@ -257,11 +257,17 @@ class Layout(Case):
         self.assertIn("**还没了结的事，有结果才拿掉**（上次核对是 2026-12-21，已经超过一周）", zh)
 
     def test_growth_that_was_bought_is_named_next_to_the_growth_that_is_needed(self):
-        for own, en_text, zh_text in ((None, "Latest quarter: +39% on a year earlier |", "最近一季同比 +39% |"),
-                                      ({"rate": 0.2498, "open": False}, "Latest quarter: +39%, about +25% without acquisitions |", "最近一季同比 +39%，去掉收购约 +25% |"),
-                                      ({"rate": 0.242, "open": True}, "Latest quarter: +39%, under +25% without acquisitions |", "最近一季同比 +39%，去掉收购不到 +25% |"),
-                                      ({"rate": -0.034, "open": True}, "under -3% without", "去掉收购不到 -3%")):
-            self.s.level.update(latest_growth=0.392, own_growth=own)
+        own = lambda rate, bought=1e6, open_=False, year=None: {"own": rate, "bought": bought, "open": open_, "together": year and {"year_end": year[0], "rate": year[1]}}  # noqa: E731
+        for given, en_text, zh_text in (
+                (None, "+39% on a year earlier |", "最近一季同比 +39% |"),
+                (own(0.2498, open_=True, year=("2026-07-31", 0.174)), "+39%, like for like +17% (fiscal 2026) |", "最近一季同比 +39%；两年都算上收购的公司，2026 财年 +17% |"),
+                (own(0.2498), "+39%, about +25% without acquisitions |", "；不算收购来的约 +25% |"),
+                (own(0.242, open_=True), "+39%, at most +25% without acquisitions |", "；不算收购来的最多 +25%，实际更低 |"),
+                (own(-0.036, open_=True), "+39%, down at least 3% without acquisitions |", "；不算收购来的至少下降 3% |"),
+                (own(-0.002, open_=True), "at most 0% without", "最多 0%"),
+                (own(-0.034), "about -3% without", "约 -3% |"),
+                (own(0.392, bought=0, open_=True), "+39%, part of it bought, amount not given |", "；有一部分是收购来的，公司没说多少 |")):
+            self.s.level.update(latest_growth=0.392, own_growth=given)
             self.s.run()
             en, zh = self.halves(self.s.write())
             self.assertIn(en_text, en)

@@ -15,7 +15,7 @@ Each snapshot is in English first, then the same in Chinese, and has two parts.
 **1. What the data says.** A script gives one of three verdicts: low ("worth a serious look"), normal or high ("keep watching"). Under it:
 
 - How the price-to-sales ratio ranks in the past 1, 2 and 3 years, and at which prices the verdict would change
-- How fast revenue would have to grow to justify the price, and on what condition, next to the latest quarter's growth and what is left of it without acquisitions
+- How fast revenue would have to grow to justify the price, and on what condition, next to the latest quarter's growth, and how much of that is the company's own if it bought others
 - The place in the 1-year price range
 - What waiting for a further dip has brought in the past, including the times it never came
 - The owner's watch conditions, with the day each one was met, and SPY and QQQ
@@ -144,6 +144,6 @@ The `watcher-review` skill in `.claude/skills/` tells Claude how to review a cha
 - The verdict compares a stock only with itself. It says nothing about whether the company is any good, and "low" doesn't mean the price will rise.
 - It says nothing about when to buy or sell. The test found no sign that it predicts gains.
 - The cloud session can only open sites that its environment's network settings allow, and some news sites refuse programs altogether. The model then works from search results and hasn't opened the article. Follow the link before relying on an item.
-- The AI model copies the customer shares, one-off items, acquired revenue and promised payments from the filings, and it may miss some. Check them against the linked page before relying on them.
+- The AI model copies the customer shares, one-off items, acquired revenue and promised payments from the filings, and it may miss some; the growth without acquisitions and the check on promised payments rest on them. Check them against the linked page before relying on them.
 - The limits behind LOOK CLOSER are rules of thumb. They haven't been tested against later share prices.
 - The chances are measured on past prices and may not hold in the future.

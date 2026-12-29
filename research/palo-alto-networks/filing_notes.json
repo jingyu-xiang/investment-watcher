@@ -51,7 +51,7 @@
             "ago": 422000000
           },
           {
-            "name": "Idira (identity security, from CyberArk)",
+            "name": "Idira (identity security from CyberArk)",
             "now": 353000000,
             "ago": 0
           },
@@ -64,19 +64,28 @@
         "acquired": [
           {
             "name": "CyberArk",
-            "usd": 353000000
+            "closed": "2026-02-11",
+            "usd": 353000000,
+            "at_least": true
           },
           {
             "name": "Chronosphere",
+            "closed": "2026-01-29",
             "usd": null
           }
         ],
-        "what": "All Idira revenue came with CyberArk. Cortex grew mainly with revenue from Chronosphere, bought in January 2026. Network & AI Security grew with cloud-delivered security services, firewalls and secure remote access.",
-        "source": "https://www.sec.gov/Archives/edgar/data/1327567/000132756726000033/R78.htm",
-        "also": "https://www.sec.gov/Archives/edgar/data/1327567/000132756726000033/panw-20261031.htm"
+        "what": "Idira is CyberArk's identity security. Cortex grew mainly with Chronosphere. Together the two brought in US$930 million from their purchase to July 2026.",
+        "source": "https://www.sec.gov/Archives/edgar/data/1327567/000132756726000033/panw-20261031.htm",
+        "also": "https://www.sec.gov/Archives/edgar/data/1327567/000132756726000023/panw-20260731.htm",
+        "together": {
+          "year_end": "2026-07-31",
+          "now": 12312000000,
+          "ago": 10486000000,
+          "source": "https://www.sec.gov/Archives/edgar/data/1327567/000132756726000023/R77.htm"
+        }
       },
       "shares": {
-        "what": "In the fiscal year to July 2026, 112 million new shares paid for acquisitions, mainly CyberArk.",
+        "what": "In the fiscal year to July 2026: 112 million shares to pay for CyberArk, 27 million when old warrants were settled and 13 million to staff, less 7 million bought back.",
         "source": "https://www.sec.gov/Archives/edgar/data/1327567/000132756726000023/panw-20260731.htm"
       },
       "promises": {
