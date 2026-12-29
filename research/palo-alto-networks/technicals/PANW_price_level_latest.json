@@ -1,10 +1,10 @@
 {
  "ticker": "PANW",
- "generated_at": "2026-12-29T15:34-05:00",
+ "generated_at": "2026-12-29T17:49-05:00",
  "date": "2026-12-29",
- "price": 508.14990234375,
- "partial": true,
- "ps": 33.50663158173791,
+ "price": 507.7099914550781,
+ "partial": false,
+ "ps": 33.47762452691504,
  "pct": {
   "1y": 1.0,
   "2y": 1.0,
@@ -18,8 +18,8 @@
   "3y": "high"
  },
  "near_edge": false,
- "low_below": 215.1990540802268,
- "high_above": 240.40013171196213,
+ "low_below": 215.19905408022683,
+ "high_above": 240.40013171196216,
  "low_confidence": false,
  "splits": [
   [
@@ -31,12 +31,12 @@
    2.0
   ]
  ],
- "implied_growth": 0.26338443441976545,
- "implied_growth_same_margin": 0.26620351217784466,
+ "implied_growth": 0.2632633548669453,
+ "implied_growth_same_margin": 0.2660822328406022,
  "range_52w": {
   "low": 139.57000732421875,
   "high": 513.6796875,
-  "pos": 0.9852188129597402
+  "pos": 0.9840429254807924
  },
  "sec_date": "2026-12-29",
  "filings": [
