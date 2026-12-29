@@ -22,6 +22,7 @@ Hard limits:
 Steps:
 1. Read watchlist.json and, for each enabled stock, research/<slug>/watch_config.json and research/<slug>/thesis.json.
 2. Run exactly once: export TZ=America/Toronto; mkdir -p /tmp/watch; python3 -I tools/run_watch.py --out /tmp/watch > /tmp/watch/run.txt 2>&1; echo "exit $?"
+   Give this command a timeout of 10 minutes: right after the open it may wait a few minutes per stock for the day's first prices.
    Read /tmp/watch/run.txt in full. Do not run it again: it appends a row to each stock's snapshot log. Its second line says FULL RUN or CHECK ONLY.
    For a stock whose status is "data failed" or "market closed today" there is nothing more to do except list it in the summary. If no stock's status starts with "ok", go to step 5.
 3. News. For each stock whose status starts with "ok", search the web for news about the company (company press releases, Reuters, Bloomberg, CNBC, MarketWatch, Barron's, Business Wire). Use the "news" section of its watch_config.json: the company name, the example searches (fill in the dates) and the list of what counts as material. Use WebSearch with mode "extended"; you can run all stocks' searches in the same turn.

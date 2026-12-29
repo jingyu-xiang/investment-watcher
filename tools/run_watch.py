@@ -7,7 +7,8 @@ run is a check: the same figures, but no snapshot, only a notification if someth
 happened. tools/snapshot.py does both of those last steps.
 
 For each enabled stock (config in research/<slug>/watch_config.json):
-  1. technicals.py for the stock (retried once if it fails)
+  1. technicals.py for the stock (retried once if it fails, and for a few minutes
+     if the market has just opened and there are no prices for today yet)
   2. if that failed, or the US market had no session today (weekend or holiday),
      skip the rest for that stock; a full run leaves a one-line note as its
      snapshot. Otherwise add this check's row to the stock's snapshot log
@@ -74,6 +75,7 @@ def write_note(snap_dir: Path, text: str, when: dt.datetime) -> str:
     return path.as_posix()
 
 
+WAIT_FOR_TODAY = 6  # tries, retry_wait seconds apart (3 minutes), for today's first prices after the open
 EARLY_MINUTES = 5  # a run scheduled at the time of the full run may start a little early
 
 
@@ -123,18 +125,25 @@ def run_steps(slug: str, research: Path, data_dir: str, out_root: Path, env: dic
 
     underlying = ("--ticker", tk, "--bench", cfg.get("benchmarks", "SPY,QQQ"), "--data-dir", data_dir,
                   "--out-dir", tech.as_posix())
-    if tool("technicals.py", *underlying, out_name="underlying") != 0:
-        time.sleep(retry_wait)
-        if tool("technicals.py", *underlying, out_name="underlying") != 0:
-            res["status"] = "data failed"
-            res["error"] = last_line(out / "underlying.txt")
-            if full:
-                res["note"] = write_note(snaps, f"No snapshot: the price download failed ({res['error']}). "
-                                                "没有快照：股价下载失败。", now)
-            return res
+    def no_data(error: str) -> dict:
+        res["status"], res["error"] = "data failed", error
+        if full:
+            res["note"] = write_note(snaps, f"No snapshot: the price download failed ({error}). 没有快照：股价下载失败。", now)
+        return res
 
-    t = json.loads((tech / f"{safe(tk)}_technicals_latest.json").read_text(encoding="utf-8"))
-    session = session_kind(t, to_et(dt.datetime.fromisoformat(t["generated_at"])))
+    for attempt in range(1 + WAIT_FOR_TODAY):
+        if attempt:
+            time.sleep(retry_wait)
+        if tool("technicals.py", *underlying, out_name="underlying") != 0:
+            if attempt:
+                return no_data(last_line(out / "underlying.txt"))
+            continue
+        t = json.loads((tech / f"{safe(tk)}_technicals_latest.json").read_text(encoding="utf-8"))
+        session = session_kind(t, to_et(dt.datetime.fromisoformat(t["generated_at"])))
+        if session != "waiting":
+            break
+    else:
+        return no_data("the market is open, but Yahoo has no prices for today yet")
     res["session"], res["generated_at"] = session, t["generated_at"]
     if session in ("weekend", "no_session") and not allow_closed:
         res["status"] = "market closed today"

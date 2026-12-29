@@ -380,6 +380,10 @@ def build(ticker: str, meta: dict, bars: list, benches: dict, chart_bars: int) -
     reg = (meta.get("currentTradingPeriod") or {}).get("regular") or {}
     market_open = bool(reg) and reg.get("start", 0) <= now < reg.get("end", 0)
     live_px = meta.get("regularMarketPrice")
+    # In the first minutes after the open Yahoo may not have a bar for today yet. The last one is then yesterday's, and
+    # complete: treating it as live would judge every condition on the day before it.
+    today = dt.datetime.fromtimestamp(now + meta.get("gmtoffset", 0), dt.timezone.utc).date().isoformat()
+    partial = market_open and dates[last] == today
 
     ma_rows = {}
     for k, series in mas.items():
@@ -391,7 +395,7 @@ def build(ticker: str, meta: dict, bars: list, benches: dict, chart_bars: int) -
 
     # Close needed at the next completed session to finish above each SMA:
     # P > (S + P) / k  <=>  P > S / (k - 1), with S = the k-1 closes before that session.
-    prior = closes[:-1] if market_open else closes
+    prior = closes[:-1] if partial else closes
     reclaim = {f"SMA{k}": sum(prior[-(k - 1):]) / (k - 1) for k in (5, 10, 20, 50) if len(prior) >= k - 1}
 
     cross_pairs = {
@@ -470,7 +474,7 @@ def build(ticker: str, meta: dict, bars: list, benches: dict, chart_bars: int) -
         "ticker": ticker, "currency": meta.get("currency"), "exchange": meta.get("fullExchangeName") or meta.get("exchangeName"),
         "generated_at": dt.datetime.now().astimezone().isoformat(timespec="minutes"),
         "last_bar_date": dates[last], "market_open_now": market_open,
-        "last_bar_is_partial": market_open, "live_price": live_px,
+        "last_bar_is_partial": partial, "live_price": live_px,
         "first_bar_date": dates[0], "bars": n,
         "last": {"open": bars[last]["open"], "high": bars[last]["high"], "low": bars[last]["low"],
                  "close": closes[last], "volume": bars[last]["volume"],

@@ -48,7 +48,7 @@ LOOK CLOSER means a fixed rule was triggered, not that something is wrong. The r
 
 ## How it works
 
-1. The routine runs on weekdays at 10:30, 12:30, 14:30 and 15:30 Toronto time and follows [`ROUTINE_PROMPT.md`](ROUTINE_PROMPT.md). The first three are checks. The 15:30 run writes the snapshots, leaving time to react before the 16:00 close.
+1. The routine runs on weekdays at 9:30, 12:30, 14:30 and 15:30 Toronto time and follows [`ROUTINE_PROMPT.md`](ROUTINE_PROMPT.md). The first three are checks. The one at 9:30 comes right after the open, because most watch conditions look at the last completed close and so are known by then. The 15:30 run writes the snapshots, leaving time to react before the 16:00 close.
 2. It runs [`tools/run_watch.py`](tools/run_watch.py) once. That script runs the Python tools for every stock in the watchlist, in order. They download prices from Yahoo Finance and company figures from the SEC, and calculate every number.
 3. The AI model running the routine searches the news and writes what it found, in both languages, to a small notes file. [`tools/snapshot.py`](tools/snapshot.py) checks the notes, writes the snapshots and the phone message, and keeps the state that the next run compares with. The model commits the result.
 4. In the 15:30 run it then checks whether a company has filed a new 10-Q or 10-K. If so, it copies the customer shares and revenue guidance from the filing into `filing_notes.json`, with links, and [`tools/quarterly_report.py`](tools/quarterly_report.py) writes the report. Once a week it also updates the coming dates.
