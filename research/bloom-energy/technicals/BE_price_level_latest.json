@@ -1,14 +1,14 @@
 {
  "ticker": "BE",
- "generated_at": "2026-12-29T09:54-05:00",
+ "generated_at": "2026-12-29T12:33-05:00",
  "date": "2026-12-29",
- "price": 217.3800048828125,
+ "price": 214.91000366210938,
  "partial": true,
- "ps": 16.780907606741565,
+ "ps": 16.59023292948455,
  "pct": {
-  "1y": 0.19444444444444445,
-  "2y": 0.5813492063492064,
-  "3y": 0.7208994708994709
+  "1y": 0.19047619047619047,
+  "2y": 0.5753968253968254,
+  "3y": 0.716931216931217
  },
  "problem": null,
  "band": "normal",
@@ -18,16 +18,16 @@
   "3y": "high"
  },
  "near_edge": false,
- "low_below": 94.55944699504113,
- "high_above": 252.83020664513737,
+ "low_below": 94.55944699504114,
+ "high_above": 252.8302066451374,
  "low_confidence": true,
  "splits": [],
- "implied_growth": 0.2715891410419605,
- "implied_growth_same_margin": 0.3505346304037381,
+ "implied_growth": 0.2699900465990773,
+ "implied_growth_same_margin": 0.34886332375872076,
  "range_52w": {
   "low": 84.13999938964844,
   "high": 351.2799987792969,
-  "pos": 0.4987647143729351
+  "pos": 0.48951862158882753
  },
  "sec_date": "2026-12-29",
  "filings": [
@@ -259,6 +259,10 @@
  "quarter_end": "2026-09-30",
  "latest_growth": 1.380968619472573,
  "checks": [
+  {
+   "short": "where the profit comes from",
+   "status": "OK"
+  },
   {
    "short": "cash behind the profit",
    "status": "LOOK CLOSER"
