@@ -14,11 +14,14 @@ Each snapshot is in English first, then the same in Chinese, and has two parts.
 **1. What the data says.** A script gives one of three verdicts: low ("worth a serious look"), normal or high ("keep watching"). Under it:
 
 - How the price-to-sales ratio ranks in the past 1, 2 and 3 years, and at which prices the verdict would change
-- Whether this method has worked on this stock before
-- How much growth the price assumes, next to the latest quarter's growth
-- The place in the 1-year price range, the level of a dip the owner is waiting for, the owner's watch conditions, and SPY and QQQ
+- How fast revenue would have to grow to justify the price, and on what condition, next to the latest quarter's growth
+- The place in the 1-year price range
+- What waiting for a further dip has brought in the past, including the times it never came
+- The owner's watch conditions, with the day each one was met, and SPY and QQQ
 
 **2. Beyond the data.** Material news, each item marked as supporting or going against the company's business; the latest quarterly report; the owner's investment thesis and whether the news touches it; the next two dates; and what changed since the last snapshot.
+
+**The verdict describes the price; it doesn't predict it.** In a test on 44 stocks, low readings were followed by no better gains than chance gives: [`research/price-level/README.md`](research/price-level/README.md).
 
 News never changes the verdict. The AI model supplies the news, and a script supplies every number.
 
@@ -26,10 +29,8 @@ News never changes the verdict. The AI model supplies the news, and a script sup
 
 1. Price-to-sales (P/S) is the value of the whole company divided by its revenue over the last four quarters.
 2. Today's P/S is ranked against each of the past 504 trading days. If it was cheaper on at most a third of them, the price is low; on at least two thirds, high; in between, normal.
-3. "Low confidence" is added when the 1, 2 and 3-year windows disagree, or when low readings on this stock weren't followed by better half-years than high ones. "Close to a limit" is added within 5 percentage points of a change.
+3. "Low confidence" is added when the 1, 2 and 3-year windows disagree. "Close to a limit" is added within 5 percentage points of a change.
 4. A low verdict gets a warning when revenue is shrinking or the quarterly report has a check marked LOOK CLOSER, because the price may be low for a reason.
-
-In a test on 44 stocks over ten years, 30 of 43 did better than their own average in the half year after a low reading. That is a modest edge, and it hasn't held for Bloom Energy. The test and its limits are in [`research/price-level/README.md`](research/price-level/README.md).
 
 ## Phone messages
 
@@ -59,7 +60,7 @@ The model handles what needs reading and judgment: finding the news, saying what
 
 ## Techniques used
 
-- Price-to-sales rank, track record and reverse discounted-cash-flow (DCF) growth: see "How the verdict is reached" above.
+- Price-to-sales rank and reverse discounted-cash-flow (DCF) growth: see "How the verdict is reached" above.
 
 The next ones are still calculated on every run, and the watch conditions use some of them, but the snapshots no longer show them:
 
@@ -90,7 +91,7 @@ Used for the dip in the snapshots, and in research:
 | `research/<stock>/dates.json` | Coming dates with sources, updated once a week |
 | `research/<stock>/snapshots/` | One file per trading day, the newest 30 |
 | `research/<stock>/technicals/` | Latest data, the state that the next run compares with, and what was already sent |
-| `research/price-level/` | The test behind the low, normal and high verdicts |
+| `research/price-level/` | What the low, normal and high verdicts mean, and the test that shows they don't predict |
 | `research/<stock>/entry-levels/` | Dip-level research and backtest results |
 | `research/<stock>/quarterly/` | One report per quarterly filing |
 | `research/<stock>/filing_notes.json` | Customer shares and revenue guidance copied from each filing, with links |
@@ -103,7 +104,7 @@ Used for the dip in the snapshots, and in research:
    `tools/entry_backtest.py --ticker <TICKER> --calibration --config <its config>` for the backtest and the condition history, and `tools/valuation.py --ticker <TICKER> --peers <similar companies>` for the valuation tables.
 3. For the quarterly report, add the company's SEC number (CIK) and those of its peers to `tools/sec_ciks.json`, and the peers, cash-flow margins and discount rates under `"fundamentals"` in its `watch_config.json`.
 4. Write `thesis.json`: three to five reasons for your interest, each with what would prove it wrong, in both languages. The snapshots work without it.
-5. Add the stock to `watchlist.json`. The next routine run covers it and fills in `dates.json`. A stock needs about ten months of trading and four quarterly reports before it gets a verdict.
+5. Add the stock to `watchlist.json`. The next routine run covers it and fills in `dates.json`. A newly listed stock needs a year and a half or more before it gets a verdict: four quarters in its reports, and then 200 days of prices.
 
 ## Changing settings
 
@@ -133,13 +134,15 @@ python3 -I tools/prune_snapshots.py --dry-run
 python3 -m unittest discover -s tests
 ```
 
+The `watcher-review` skill in `.claude/skills/` tells Claude how to review a change or a finished report: are the numbers and conclusions right, are the facts true and current, and does the report read the way it is meant? Its scripts can be run by hand too. `check_report.py` works a snapshot's numbers out again without using any code from `tools/`, and `rehearse.py` runs the watch in throwaway copies.
+
 `tools/run_watch.py` is what the routine runs. It updates the files under `research/`, so run it only in a copy of the repo.
 
 ## Limits
 
 - Prices, debt, cash and share counts come from Yahoo Finance's public data, which isn't an official API and can change without notice. In December 2026 it stopped returning revenue, so revenue, profit and cash flow now come from the SEC.
 - The verdict compares a stock only with itself. It says nothing about whether the company is any good, and "low" doesn't mean the price will rise.
-- It looks half a year ahead and says nothing about when to sell.
+- It says nothing about when to buy or sell. The test found no sign that it predicts gains.
 - Most news sites block the cloud session, so the model often works from search results and hasn't opened the article. Follow the link before relying on an item.
 - The AI model copies the customer shares from the filings. Check them against the linked page before relying on them.
 - The limits behind LOOK CLOSER are rules of thumb. They haven't been tested against later share prices.

@@ -1,34 +1,31 @@
 #!/usr/bin/env python3
-"""Backtest behind tools/price_level.py: did a low or high P/S reading say anything about later gains?
+"""Does a low or high reading from tools/price_level.py say anything about later gains? So far: no.
 
-For 44 large US stocks, once a week over the last ten years, today's P/S is ranked
-against the stock's own past 1, 2 and 3 years with the same functions the routine
-uses. Then it looks at the gain over the next 60, 90 and 120 trading days and
-compares it with that stock's own average over the same weeks, so a stock that
-simply rose a lot doesn't count as evidence.
+For 44 large US stocks, once a week, the stock's P/S is ranked against its own past 1, 2
+and 3 years with the routine's own figures. Then the gain over the next 60, 90 and 120
+trading days is compared with that stock's average gain over the same weeks.
 
-It prints:
-  1. for each window and holding time, how many stocks did better than their own
-     average after a low reading, and after a high one
-  2. whether it helps to choose a different window for each stock: the window that
-     was best up to a date, against the window that was best after it
-  3. the track record of the stocks in watchlist.json
+That comparison is not fair by itself. A low reading tends to sit in a dip of the very
+path it is compared with, so low readings come out ahead even when nothing predicts
+anything. The test is therefore repeated on shuffled prices: every stock keeps its own
+daily moves, put in a random order (blocks of 20 days, in the same order for all stocks).
+Only a result well outside the range of the shuffled ones would mean something.
 
-Results and their limits: research/price-level/README.md.
-
-Standard library only. It downloads about 200 MB the first time and keeps it in
---cache-dir, so later runs take under a minute:
+Results: research/price-level/README.md. Standard library only. It downloads about
+200 MB the first time and keeps it in --cache-dir, so later runs take under a minute:
   python3 -I tools/price_level_backtest.py --cache-dir data/backtest
 """
 from __future__ import annotations
 
 import argparse
+import bisect
 import datetime as dt
 import json
 import os
+import random
 import statistics
 import sys
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -38,80 +35,102 @@ from entry_levels import load_chart, parse_chart  # noqa: E402
 
 STOCKS = ("BE PANW VRT ETN GEV CRWD FTNT ZS NET OKTA S PLUG NVDA AAPL MSFT AMZN GOOGL META TSLA AMD AVGO CRM ADBE NOW SNOW "
           "DDOG MDB ENPH SEDG FSLR RUN NFLX INTU QCOM MU TXN ANET CSCO WDAY PWR EMR HON CMI ROK").split()
-HOLDS = (60, 90, 120)
-CUTS = ("2022-07-01", "2023-01-01", "2023-07-01")
+HOLDS = (60, 90, 120)               # trading days; 120 is about half a year
+STEP = 5                            # one sample a week
+BLOCK = 20                          # days kept together when shuffling
 MIN_IN_BAND, MIN_TOTAL = 10, 40     # samples a stock needs to be counted
 
 
-def load(ticker: str, cache: Path) -> tuple[list[dict], list[float | None]]:
-    """Daily bars and the P/S known on each day."""
+def load(ticker: str, cache: Path) -> dict:
+    """{dates, closes, per_share}: per_share is the sales per share known on each day, or None."""
     path = cache / f"facts_{ticker}.json"
     if not path.exists():
         path.write_text(json.dumps(sec_facts.fetch_company_facts(ticker)), encoding="utf-8")
-    facts = json.loads(path.read_text(encoding="utf-8"))
     payload = load_chart(ticker, str(cache), max_age_s=7 * 86400)
     bars = parse_chart(payload)[1]
-    return bars, pl.ps_series(bars, pl.filings_from(facts, sec_facts.quarterly(facts)["revenue"]), pl.splits_from(payload))
+    ps = pl.ps_series(bars, pl.filings_from(json.loads(path.read_text(encoding="utf-8"))), pl.splits_from(payload))
+    return {"dates": [b["date"] for b in bars], "closes": [b["close"] for b in bars],
+            "per_share": [b["close"] / p if p else None for b, p in zip(bars, ps)]}
 
 
-def samples(bars: list[dict], ps: list[float | None], since: str) -> list[dict]:
-    """One row a week: the date, the P/S rank in each window and the later gain for each holding time."""
-    closes, out = [b["close"] for b in bars], []
-    for i in range(0, len(bars) - min(HOLDS), pl.STEP):
-        if bars[i]["date"] >= since:
-            out.append({"date": bars[i]["date"], "rank": {w: pl.rank_at(ps, i, days) for w, days in pl.WINDOWS.items()},
-                        "gain": {h: closes[i + h] / closes[i] - 1 if i + h < len(bars) else None for h in HOLDS}})
+def ranks(ps: list[float | None], window: int) -> list[float | None]:
+    """price_level.rank_at() for every day, in one pass."""
+    out, past = [], []
+    for i, v in enumerate(ps):
+        out.append(bisect.bisect_left(past, v) / len(past) if v is not None and len(past) >= pl.MIN_VALUES else None)
+        if v is not None:
+            bisect.insort(past, v)
+        if i >= window and ps[i - window] is not None:
+            past.pop(bisect.bisect_left(past, ps[i - window]))
     return out
 
 
-def edge(rows: list[dict], window: str, hold: int, wanted: str) -> float | None:
-    """Average gain after `wanted` readings minus the stock's own average gain."""
-    known = [r for r in rows if r["rank"][window] is not None and r["gain"][hold] is not None]
-    picked = [r["gain"][hold] for r in known if pl.band(r["rank"][window]) == wanted]
-    if len(picked) < MIN_IN_BAND or len(known) < MIN_TOTAL:
-        return None
-    return statistics.fmean(picked) - statistics.fmean(r["gain"][hold] for r in known)
+def edges(stock: dict, since: str) -> dict[tuple[str, str, int], float]:
+    """{(reading, window, days later): average gain after such readings minus the stock's own average gain}."""
+    closes, out = stock["closes"], {}
+    ps = [c / s if s else None for c, s in zip(closes, stock["per_share"])]
+    first = bisect.bisect_left(stock["dates"], since)
+    for name, window in pl.WINDOWS.items():
+        rank = ranks(ps, window)
+        for hold in HOLDS:
+            rows = [(pl.band(rank[i]), closes[i + hold] / closes[i] - 1) for i in range(first, len(closes) - hold, STEP) if rank[i] is not None]
+            if len(rows) < MIN_TOTAL:
+                continue
+            average = statistics.fmean(gain for _, gain in rows)
+            for reading in ("low", "high"):
+                gains = [gain for b, gain in rows if b == reading]
+                if len(gains) >= MIN_IN_BAND:
+                    out[reading, name, hold] = statistics.fmean(gains) - average
+    return out
 
 
-def low_minus_high(rows: list[dict], window: str, hold: int) -> float | None:
-    gains = {b: [r["gain"][hold] for r in rows if pl.band(r["rank"][window]) == b] for b in ("low", "high")}
-    if min(len(g) for g in gains.values()) < pl.MIN_SAMPLES:
-        return None
-    return statistics.fmean(gains["low"]) - statistics.fmean(gains["high"])
+def summary(stocks: list[dict], since: str) -> dict[tuple, tuple[int, int, float]]:
+    """{(reading, window, days later): (stocks that did better than their average, stocks counted, median difference)}."""
+    found: dict[tuple, list[float]] = {}
+    for stock in stocks:
+        for key, value in edges(stock, since).items():
+            found.setdefault(key, []).append(value)
+    return {key: (sum(v > 0 for v in values), len(values), statistics.median(values)) for key, values in found.items()}
 
 
-def own_window(data: dict[str, list[dict]], cut: str, hold: int = pl.HOLD) -> tuple[int, int]:
-    """(stocks whose best window before `cut` was also best after it, stocks that could be compared)."""
-    same = total = 0
-    for rows in data.values():
-        full = [r for r in rows if r["gain"][hold] is not None and None not in r["rank"].values()]
-        # The last half year before the cut is left out: its gains fall after the cut.
-        early = [r for r in full if r["date"] < cut][:-hold // pl.STEP]
-        late = [r for r in full if r["date"] >= cut]
-        best = []
-        for part in (early, late):
-            spread = {w: low_minus_high(part, w, hold) for w in pl.WINDOWS}
-            best.append(None if None in spread.values() else max(spread, key=spread.get))
-        if None not in best:
-            total += 1
-            same += best[0] == best[1]
-    return same, total
+def shuffled(stocks: list[dict], seed: int) -> list[dict]:
+    """The same daily moves in another order. Blocks of days stay together, and all stocks get the same order, so they
+    still rise and fall together."""
+    calendar = sorted({d for s in stocks for d in s["dates"]})
+    pick = random.Random(seed)
+    order = [pick.random() for _ in range(len(calendar) // BLOCK + 1)]
+    place = {d: (order[i // BLOCK], i) for i, d in enumerate(calendar)}
+    out = []
+    for s in stocks:
+        moves = {d: b / a for d, a, b in zip(s["dates"][1:], s["closes"], s["closes"][1:])}
+        closes = s["closes"][:1]
+        for d in sorted(moves, key=place.get):
+            closes.append(closes[-1] * moves[d])
+        out.append(dict(s, closes=closes))
+    return out
 
 
-def report(data: dict[str, list[dict]]) -> str:
-    out = ["Gain after a reading, compared with the stock's own average", "",
-           "| Reading | Window | Trading days later | Stocks that did better | Median difference |", "|---|---|---|---|---|"]
-    for wanted in ("low", "high"):
-        for w in pl.WINDOWS:
-            for h in HOLDS:
-                edges = [e for e in (edge(rows, w, h, wanted) for rows in data.values()) if e is not None]
-                if edges:
-                    out.append(f"| {wanted} | {w} | {h} | {sum(e > 0 for e in edges)} of {len(edges)} | "
-                               f"{100 * statistics.median(edges):+.1f} points |")
-    out += ["", "Choosing a window for each stock", ""]
-    for cut in CUTS:
-        same, total = own_window(data, cut)
-        out.append(f"- Best window before {cut} was still best afterwards: {same} of {total} stocks (by luck: about {total / 3:.0f})")
+_stocks: list[dict] = []
+
+
+def _share(stocks: list[dict]) -> None:
+    global _stocks
+    _stocks = stocks
+
+
+def _run(job: tuple[int, str]) -> dict:
+    return summary(shuffled(_stocks, job[0]), job[1])
+
+
+def report(real: dict, chance: list[dict]) -> str:
+    out = ["| Reading | Window | Trading days later | Stocks that did better than their average | Shuffled prices | Median difference | Shuffled prices |",
+           "|---|---|---|---|---|---|---|"]
+    for key, (better, count, median) in sorted(real.items(), key=lambda x: (x[0][0] == "high", x[0][1], x[0][2])):
+        shares, medians = (sorted(v) for v in zip(*((r[key][0] / r[key][1], r[key][2]) for r in chance if key in r)))
+        middle = lambda v: (statistics.median(v), v[len(v) // 20], v[-1 - len(v) // 20])  # noqa: E731
+        out.append(f"| {key[0]} | {key[1]} | {key[2]} | {better} of {count} ({100 * better / count:.0f}%) | "
+                   "{:.0f}% ({:.0f} to {:.0f}%) | ".format(*(100 * x for x in middle(shares)))
+                   + f"{100 * median:+.1f} points | " + "{:+.1f} ({:+.1f} to {:+.1f}) |".format(*(100 * x for x in middle(medians))))
     return "\n".join(out)
 
 
@@ -119,32 +138,30 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--cache-dir", default="data/backtest")
     ap.add_argument("--years", type=int, default=10)
-    ap.add_argument("--watchlist", default="watchlist.json")
-    ap.add_argument("--research-dir", default="research")
+    ap.add_argument("--shuffles", type=int, default=200)
     a = ap.parse_args()
     cache = Path(a.cache_dir)
     cache.mkdir(parents=True, exist_ok=True)
     since = (dt.date.today() - dt.timedelta(days=round(365.25 * a.years))).isoformat()
 
-    def one(ticker: str):
+    def one(ticker: str) -> dict | None:
         try:
-            return ticker, load(ticker, cache)
+            return load(ticker, cache)
         except Exception as exc:  # one missing stock should not stop the test
             print(f"({ticker} skipped: {exc})")
-            return ticker, None
+            return None
     with ThreadPoolExecutor(4) as pool:
-        loaded = {t: v for t, v in pool.map(one, STOCKS) if v}
-    data = {t: samples(bars, ps, since) for t, (bars, ps) in loaded.items()}
-    print(f"{len(data)} stocks, weekly samples from {since}\n")
-    print(report(data))
-    print("\nTrack record used in the snapshots (all the history there is)\n")
-    for s in json.loads(Path(a.watchlist).read_text(encoding="utf-8"))["stocks"]:
-        tk = json.loads((Path(a.research_dir) / s["slug"] / "watch_config.json").read_text(encoding="utf-8"))["underlying"]
-        if tk in loaded:
-            t = pl.track_record([b["close"] for b in loaded[tk][0]], loaded[tk][1])
-            pct = lambda v: "n/a" if v is None else f"{100 * v:+.0f}%"  # noqa: E731
-            print(f"- {tk}: {t['result']}; {pct(t['low_mean'])} after a low reading (n={t['n_low']}), "
-                  f"{pct(t['high_mean'])} after a high one (n={t['n_high']})")
+        stocks = [s for s in pool.map(one, STOCKS) if s]
+    usable = []
+    for s in stocks:
+        rank = ranks([c / p if p else None for c, p in zip(s["closes"], s["per_share"])], pl.WINDOWS[pl.MAIN])
+        usable.append(sum(r is not None and d >= since for d, r in zip(s["dates"], rank)) / 252)
+    print(f"{len(stocks)} stocks, one sample a week from {since}. Years with a {pl.MAIN} reading per stock: "
+          f"median {statistics.median(usable):.1f}, and nine or more for {sum(u >= 9 for u in usable)} stocks.")
+    print(f"Shuffled prices: the middle of {a.shuffles} runs, and in brackets the range that holds 90% of them.\n")
+    with ProcessPoolExecutor(max(1, (os.cpu_count() or 2) // 2), initializer=_share, initargs=(stocks,)) as pool:
+        chance = list(pool.map(_run, [(seed, since) for seed in range(a.shuffles)], chunksize=5))
+    print(report(summary(stocks, since), chance))
 
 
 if __name__ == "__main__":

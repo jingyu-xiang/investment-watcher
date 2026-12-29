@@ -17,8 +17,13 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import os
 import statistics
+import sys
 from pathlib import Path
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from entry_levels import shared_ratio  # noqa: E402
 
 
 def tech_file(tech_dir: Path, ticker: str) -> Path:
@@ -68,7 +73,9 @@ def evaluate(cond: dict, t: dict, others: dict | None = None) -> dict:
     cur = t.get("currency") or "USD"
     kind = cond["type"]
     out = {"id": cond["id"], "label": label(cond), "short": short_label(cond), "short_zh": short_label_zh(cond),
-           "value": None}  # value: the one number that decided it, for the push notification
+           # The number that decided it and the session it is from, for the report and the phone message. During the
+           # session most rules still look at the day before, so an alert without its date would read as today's news.
+           "value": None, "session": done["d"], "live": False}
 
     if kind == "rsi_below":
         v = done.get("r")
@@ -127,6 +134,7 @@ def evaluate(cond: dict, t: dict, others: dict | None = None) -> dict:
 
     elif kind == "price_at_or_below":
         latest = live if partial else done
+        out["session"], out["live"] = latest["d"], partial
         out["met"] = latest["l"] <= cond["value"]
         out["value"] = money(latest["l"], cur)
         span = "today's low so far" if partial else f"low on {latest['d']}"
@@ -139,6 +147,7 @@ def evaluate(cond: dict, t: dict, others: dict | None = None) -> dict:
         k = float(cond["k"])
         closes = [r["c"] for r in rows]
         sess = rows[-1]
+        out["session"], out["live"] = sess["d"], partial
         sig = sigma_1y(closes[:-1])                  # volatility known at the previous close
         if sig is None:
             out["met"] = False
@@ -150,7 +159,7 @@ def evaluate(cond: dict, t: dict, others: dict | None = None) -> dict:
         out["value"] = money(sess["l"], cur)
         span = "today's low so far" if partial else f"low on {sess['d']}"
         cdr_t = (others or {}).get(cond.get("cdr_ticker")) if cond.get("cdr_ticker") else None
-        ratio = cdr_t["chart"][-1]["c"] / sess["c"] if cdr_t and cdr_t.get("chart") else None
+        ratio = shared_ratio({x["d"]: x["c"] for x in rows}, {x["d"]: x["c"] for x in cdr_t["chart"]}) if cdr_t and cdr_t.get("chart") else None
         cdr_txt = lambda v: f" (CDR about C${v * ratio:,.2f})" if ratio else ""
         out["detail"] = (f"{span} {money(sess['l'], cur)} vs dip level {money(level, cur)}{cdr_txt(level)} = previous close "
                          f"{money(prev, cur)} - {k:g} x {sig * 100:.1f}% ({(sess['l'] / level - 1) * 100:+.1f}% away)")
@@ -189,10 +198,16 @@ def main() -> None:
             load(cond["cdr_ticker"])
         if load(tk) is None:
             results.append({"id": cond["id"], "label": label(cond), "short": short_label(cond),
-                            "short_zh": short_label_zh(cond), "value": None, "met": False,
+                            "short_zh": short_label_zh(cond), "value": None, "session": None, "live": False, "met": False,
                             "detail": f"no snapshot for {tk}; run tools/technicals.py --ticker {tk} first"})
         else:
             results.append(evaluate(cond, cache[tk], cache))
+
+    # Most rules look at the last completed close. While the market is open, also say what today's price would mean if it
+    # were the close, so that a fall today isn't hidden behind yesterday's figures.
+    for c, res in zip(cfg.get("conditions", []), results):
+        t = cache.get(c["ticker"])
+        res["if_closed_now"] = evaluate(c, dict(t, last_bar_is_partial=False), cache)["met"] if t and t.get("last_bar_is_partial") else res["met"]
 
     any_t = next((t for t in cache.values() if t), None)
     status = "market open, today's bar is partial" if any_t and any_t.get("last_bar_is_partial") else "market closed, using the last completed session"
@@ -211,7 +226,7 @@ def main() -> None:
     print(f"Short line: conditions {len(met)}/{len(results)} met" + (f" ({'; '.join(r['label'] for r in met)})" if met else ""))
     state = {"checked": now, "met": {r["id"]: r["met"] for r in results},
              "met_count": len(met), "total": len(results),
-             "names": {r["id"]: {k: r[k] for k in ("short", "short_zh", "value")} for r in results},
+             "names": {r["id"]: {k: r[k] for k in ("short", "short_zh", "value", "session", "live", "if_closed_now")} for r in results},
              "changed": [{"id": r["id"], "label": r["label"], "short": r["short"], "met": r["met"]} for r in flipped]}
     state_path.write_text(json.dumps(state, ensure_ascii=False, indent=1), encoding="utf-8")
 

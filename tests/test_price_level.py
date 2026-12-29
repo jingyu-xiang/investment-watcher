@@ -57,8 +57,24 @@ class Bands(unittest.TestCase):
         r = pl.build("X", bars([10.0] * 150), [], always([0] * 150))
         self.assertIsNone(r["band"])
         self.assertIsNone(r["low_below"])
-        self.assertEqual(r["track"]["result"], "unknown")
-        self.assertIn("NOT ENOUGH HISTORY", pl.text(r))
+        self.assertEqual(r["problem"], "short history")
+        self.assertIn("NO VERDICT, SHORT HISTORY", pl.text(r))
+        self.assertEqual(pl.build("X", bars([10.0] * 400), [], {})["problem"], "no company data")
+        old = {"filings": [filing("2019-12-31", "2020-01-05")]}
+        self.assertEqual(pl.build("X", bars([10.0] * 400), [], old)["problem"], "old report")
+
+    def test_today_is_ranked_against_the_days_before_it(self):
+        ps = [float(v) for v in range(1, 301)]
+        self.assertEqual(pl.rank_at(ps, 299, 252), 1.0)             # dearer than on every earlier day
+        self.assertEqual(pl.rank_at(ps[::-1], 299, 252), 0.0)
+        # Only the days inside the window count: the first 100 of these are cheaper, but older than 252 days.
+        self.assertEqual(pl.rank_at([1.0] * 100 + [9.0] * 252 + [5.0], 352, 252), 0.0)
+
+    def test_the_windows_are_one_two_and_three_years_of_trading_days(self):
+        self.assertEqual(pl.WINDOWS, {"1y": 252, "2y": 504, "3y": 756})
+        closes = [30.0] * 300 + [10.0] * 252 + [30.0] * 252 + [20.0]
+        r = pl.build("X", bars(closes), [], always(closes))
+        self.assertEqual((r["pct"]["1y"], r["pct"]["2y"]), (0.0, 0.5))
 
 
 class Series(unittest.TestCase):
@@ -96,36 +112,55 @@ class Series(unittest.TestCase):
         self.assertEqual(pl.splits_from({"chart": {"result": [{"meta": {}}]}}), [])
 
 
+def row(start, end, val, filed, form="10-Q"):
+    return {"start": start, "end": end, "val": val, "filed": filed, "form": form}
+
+
 class Filings(unittest.TestCase):
-    ENDS = ["2025-03-31", "2025-06-30", "2025-09-30", "2025-12-31", "2026-03-31"]
+    YEAR = [row("2025-01-01", "2025-03-31", 10, "2025-05-01"), row("2025-04-01", "2025-06-30", 11, "2025-08-01"),
+            row("2025-07-01", "2025-09-30", 12, "2025-11-01"), row("2025-01-01", "2025-09-30", 33, "2025-11-01"),
+            row("2025-01-01", "2025-12-31", 46, "2026-02-20", "10-K"), row("2026-01-01", "2026-03-31", 14, "2026-05-01")]
+    Q3 = row("2025-07-01", "2025-09-30", 100, "2025-11-01")
 
-    def facts(self, shares):
-        starts = ["2025-01-01", "2025-04-01", "2025-07-01", "2025-01-01", "2026-01-01"]
-        filed = ["2025-05-01", "2025-08-01", "2025-11-01", "2026-02-20", "2026-05-01"]
-        vals = [10, 11, 12, 46, 14]              # the fourth is the whole year, so that quarter was 13
-        rows = [{"start": s, "end": e, "val": v, "filed": f} for s, e, v, f in zip(starts, self.ENDS, vals, filed)]
-        rows.append({"start": "2025-01-01", "end": "2025-09-30", "val": 33, "filed": "2025-11-01"})  # the year so far
-        rows.append({"start": "2025-04-01", "end": "2025-06-30", "val": 11, "filed": "2026-08-01"})  # repeated a year later
-        return {"facts": {"us-gaap": {"Revenues": {"units": {"USD": rows}},
-                                      "WeightedAverageNumberOfSharesOutstandingBasic": {"units": {"shares": shares}}}}}
+    def read(self, revenue=None, shares=(), covers=(), tag="Revenues", share_tag="WeightedAverageNumberOfSharesOutstandingBasic"):
+        gaap = {tag: {"units": {"USD": revenue or self.YEAR}}, share_tag: {"units": {"shares": list(shares)}}}
+        if tag != "Revenues":
+            gaap["Revenues"] = {"units": {"USD": []}}
+        dei = {"EntityCommonStockSharesOutstanding": {"units": {"shares": [{"filed": f, "val": v, "form": form} for f, v, form in covers]}}}
+        return pl.filings_from({"facts": {"us-gaap": gaap, "dei": dei}})
 
-    def rows(self, shares):
-        facts = self.facts(shares)
-        return pl.filings_from(facts, pl.sec_facts.quarterly(facts)["revenue"])
-
-    def test_revenue_is_dated_by_its_first_filing(self):
-        q3 = {"start": "2025-07-01", "end": "2025-09-30", "val": 100, "filed": "2025-11-01"}
-        got = self.rows([q3])
+    def test_four_quarters_count_once_the_last_of_them_is_filed(self):
+        got = self.read(shares=[self.Q3])
         self.assertEqual([(f["quarter_end"], f["filed"], f["revenue_4q"]) for f in got],
                          [("2025-12-31", "2026-02-20", 46), ("2026-03-31", "2026-05-01", 50)])
 
+    def test_a_restatement_does_not_change_earlier_readings(self):
+        later = [row("2025-01-01", "2025-12-31", 40, "2026-06-01", "10-K/A")]
+        got = self.read(self.YEAR + later, [self.Q3])
+        self.assertEqual([(f["filed"], f["revenue_4q"]) for f in got], [("2026-02-20", 46), ("2026-05-01", 50), ("2026-06-01", 44)])
+
+    def test_a_share_count_filed_later_does_not_change_earlier_readings(self):
+        corrected = row("2025-07-01", "2025-09-30", 70, "2026-04-01")
+        self.assertEqual([(f["filed"], f["shares"]) for f in self.read(shares=[self.Q3, corrected])], [("2026-02-20", 100), ("2026-05-01", 70)])
+
+    def test_tags_companies_used_before_2018_and_in_years_with_a_loss(self):
+        self.assertEqual(len(self.read(shares=[self.Q3], tag="SalesRevenueNet")), 2)
+        got = self.read(shares=[self.Q3], share_tag="WeightedAverageNumberOfShareOutstandingBasicAndDiluted")
+        self.assertEqual([f["shares"] for f in got], [100, 100])
+
+    def test_an_old_share_count_is_not_carried_along(self):
+        self.assertEqual(self.read(shares=[row("2024-01-01", "2024-03-31", 100, "2024-05-01")]), [])
+        self.assertEqual(self.read(), [])
+
     def test_the_year_average_is_used_only_without_a_recent_quarter(self):
-        year = {"start": "2025-01-01", "end": "2025-12-31", "val": 90, "filed": "2026-02-20"}
-        q3 = {"start": "2025-07-01", "end": "2025-09-30", "val": 100, "filed": "2025-11-01"}
-        so_far = {"start": "2025-01-01", "end": "2025-09-30", "val": 95, "filed": "2025-11-01"}
-        self.assertEqual([(f["shares"], f["shares_filed"]) for f in self.rows([q3, so_far, year])], [(100, "2025-11-01")] * 2)
-        self.assertEqual([f["shares"] for f in self.rows([year])], [90, 90])
-        self.assertEqual(self.rows([]), [])
+        year, so_far = row("2025-01-01", "2025-12-31", 90, "2026-02-20"), row("2025-01-01", "2025-09-30", 95, "2025-11-01")
+        self.assertEqual([(f["shares"], f["shares_filed"]) for f in self.read(shares=[self.Q3, so_far, year])], [(100, "2025-11-01")] * 2)
+        self.assertEqual([f["shares"] for f in self.read(shares=[year])], [90, 90])
+
+    def test_the_count_on_the_cover_is_preferred_unless_it_cannot_be_right(self):
+        got = self.read(shares=[self.Q3], covers=[("2026-02-20", 120, "10-K"), ("2026-05-01", 120000, "10-Q")])
+        self.assertEqual([(f["shares"], f["shares_filed"]) for f in got], [(120, "2026-02-20"), (100, "2025-11-01")])
+        self.assertEqual([f["shares"] for f in self.read(covers=[("2026-02-20", 120, "10-K")])], [120])
 
 
 class Confidence(unittest.TestCase):
@@ -140,25 +175,20 @@ class Confidence(unittest.TestCase):
         self.assertNotEqual(len(set(r["bands"].values())), 1)
         self.assertTrue(r["low_confidence"])
 
-    def test_track_record(self):
-        # A price that swings between 60 and 140 every 240 days: low readings are followed by gains.
-        swing = [100 + 40 * (1 if (i // 240) % 2 else -1) + (i % 7) for i in range(1600)]
-        ps = [float(v) for v in swing]
-        self.assertEqual(pl.track_record(ps, ps)["result"], "worked")
-        rising = [float(100 + i) for i in range(1600)]           # only ever high: nothing to compare
-        self.assertEqual(pl.track_record(rising, rising)["result"], "unknown")
-        self.assertTrue(self.result(rising)["low_confidence"])
-
-    def test_worked_and_agreeing_windows_are_not_low_confidence(self):
-        closes = [100 + 40 * (1 if (i // 240) % 2 else -1) + (i % 7) for i in range(1600)] + [200.0]
-        r = self.result([float(c) for c in closes])
-        self.assertEqual((set(r["bands"].values()), r["track"]["result"], r["low_confidence"]), ({"high"}, "worked", False))
-        self.assertFalse(r["near_edge"])
+    def test_windows_that_agree_are_not_low_confidence(self):
+        r = self.result([100.0 + i % 7 for i in range(1600)] + [200.0])
+        self.assertEqual((set(r["bands"].values()), r["low_confidence"], r["near_edge"]), ({"high"}, False, False))
 
     def test_near_edge(self):
         closes = [100.0 + i % 100 for i in range(800)]
-        self.assertTrue(self.result(closes + [135.5])["near_edge"])
-        self.assertFalse(self.result(closes + [150.5])["near_edge"])
+        for price, near in ((135.5, True), (137.5, True), (139.5, False), (150.5, False), (160.5, False), (162.5, True)):
+            self.assertEqual(self.result(closes + [price])["near_edge"], near, price)
+
+    def test_the_range_covers_one_year(self):
+        r = self.result([500.0] + [100.0] * 100 + [50.0] + [100.0] * 250 + [90.0])["range_52w"]
+        self.assertEqual((r["low"], r["high"], r["pos"]), (50.0, 100.0, 0.8))
+        r = self.result([500.0] + [100.0] * 100 + [50.0] + [100.0] * 251 + [90.0])["range_52w"]
+        self.assertEqual(r["low"], 90.0)
 
 
 class Growth(unittest.TestCase):
@@ -177,6 +207,16 @@ class Growth(unittest.TestCase):
         g = {"shares": 100.0, "net_debt": 0.0, "revenue": 1000.0, "fcf_margin_now": 0.1, "fcf_margin": 0.2, "discount_rate": 0.11}
         self.assertLess(pl.growth_in_price(50.0, g), pl.growth_in_price(100.0, g))
         self.assertIsNone(pl.growth_in_price(50.0, None))
+        self.assertGreater(pl.growth_in_price(50.0, g, 0.1), pl.growth_in_price(50.0, g))      # thinner margins need more sales
+        self.assertIsNone(pl.growth_in_price(50.0, g, -0.1))
+
+    def test_a_split_does_not_change_the_growth_in_the_price(self):
+        g = {"shares": 100.0, "net_debt": 0.0, "revenue": 1000.0, "fcf_margin_now": 0.1, "fcf_margin": 0.2, "discount_rate": 0.11}
+        company = {"filings": [filing("2019-12-31", "2020-01-05")], "growth_inputs": g}
+        before = pl.build("X", bars([50.0] * 40), [], company)["implied_growth"]
+        after = pl.build("X", bars([25.0] * 40), [("2020-02-01", 2.0)], company)
+        self.assertAlmostEqual(after["implied_growth"], before)
+        self.assertEqual(after["splits"], [["2020-02-01", 2.0]])
 
 
 class SecOutage(unittest.TestCase):

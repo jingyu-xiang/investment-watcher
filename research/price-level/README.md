@@ -1,54 +1,49 @@
-# Why the snapshots judge the price by two years of price-to-sales
+# What "low", "normal" and "high" mean, and what they don't
 
 The snapshots call a price low, normal or high by ranking today's price-to-sales ratio (P/S) against the stock's own past two years.
-This page has the test behind that choice. It was run on 2026-12-29 with [`tools/price_level_backtest.py`](../../tools/price_level_backtest.py), which uses the same functions as the routine.
+
+**This describes the price. It does not predict it.** In the test below, stocks did no better after a low reading than chance would give.
 
 ## The test
 
-- 44 large US stocks, ten years of daily prices, one sample a week.
-- At each sample, the P/S is ranked against the stock's own past 1, 2 or 3 years. The lowest third is "low", the highest third is "high".
-- The gain over the next 60, 90 or 120 trading days is compared with that stock's own average gain. A stock that simply rose a lot therefore proves nothing.
-- A quarterly report counts from the day after it was filed, so no reading uses figures that weren't public yet.
+[`tools/price_level_backtest.py`](../../tools/price_level_backtest.py), run on 2026-12-29:
 
-## Results
+- 44 large US stocks, one sample a week since December 2016. The median stock has ten years of readings, and 29 of the 44 have nine or more.
+- Each P/S is ranked against the stock's own past 1, 2 or 3 years. The lowest third is "low", the highest third "high".
+- The gain over the next 60, 90 or 120 trading days is compared with that stock's average gain over the same weeks.
+- A quarterly report counts from the day after it was filed, with the figures it had then.
 
-How many stocks did better than their own average after a low reading, and the median difference in percentage points:
+That comparison favours low readings by itself. A low reading tends to sit in a dip of the very price path it is compared with, so it comes out ahead even when nothing predicts anything.
+The test is therefore repeated 200 times on shuffled prices: each stock keeps its own daily moves, in a random order.
 
-| Window | 60 days later | 90 days later | 120 days later |
-|---|---|---|---|
-| 1 year | 23 of 43, +0.6 | 22 of 43, +0.8 | 26 of 43, +1.2 |
-| **2 years (used)** | 23 of 43, +1.4 | 26 of 43, +3.1 | **30 of 43, +4.7** |
-| 3 years | 26 of 40, +1.4 | 27 of 40, +2.5 | 28 of 40, +4.1 |
+## Results, 120 trading days later
 
-After a high reading, with the 2-year window, 12 of 42 did better than their own average 120 days later; the median difference was -1.9 points.
+| Reading | Window | Did better than their own average | On shuffled prices | Median difference | On shuffled prices |
+|---|---|---|---|---|---|
+| low | 1 year | 26 of 42 (62%) | 66% (50 to 79%) | +1.4 points | +2.9 (0.0 to +5.9) |
+| low | **2 years (used)** | 28 of 42 (67%) | 69% (50 to 81%) | +4.4 points | +4.1 (+0.1 to +7.4) |
+| low | 3 years | 31 of 42 (74%) | 71% (55 to 85%) | +4.8 points | +4.8 (+0.9 to +8.9) |
+| high | 1 year | 17 of 43 (40%) | 34% (19 to 49%) | -2.4 points | -2.8 (-5.7 to -0.2) |
+| high | **2 years (used)** | 14 of 42 (33%) | 31% (20 to 48%) | -1.9 points | -3.4 (-6.5 to -0.6) |
+| high | 3 years | 11 of 41 (27%) | 29% (17 to 44%) | -1.9 points | -4.0 (-6.9 to -0.9) |
 
-What follows from it:
+The brackets hold 90% of the shuffled runs. Every result lies inside them, also after 60 and 90 days.
 
-- **It needs about half a year.** After 60 days a low reading was hardly better than a coin flip.
-- **Two years was the best window.** One year was clearly weaker. Three years was about as good, but it would call Bloom Energy low only at a small fraction of today's price, so it would almost never say anything.
-- **Choosing a window for each stock doesn't help.** The window that had worked best on a stock up to a date was still its best one afterwards for 4 of 15, 7 of 24 and 7 of 24 stocks (three different dates). Luck alone would give about 5, 8 and 8.
+## A correction
 
-Earlier trials, on the same stocks but with every report counted from 45 days after the quarter's end, also looked at the position in the 52-week range, the 200-day average, the past year's gain and P/S divided by growth. None did better, alone or combined with P/S.
+An earlier version of this test had no shuffled prices, and its result (30 of 43 stocks, +4.7 points) was taken as evidence that buying at a low P/S works. It isn't.
+That version also used revenue as restated years later, and missed revenue before 2018 and share counts from years with a loss, because companies used other tags for them.
 
-## The stocks being watched
+## Why use it at all
 
-| Stock | Half a year after a low reading | After a high reading | So far |
-|---|---|---|---|
-| Bloom Energy | +12% (107 samples) | +83% (156 samples) | It has pointed the wrong way |
-| Palo Alto Networks | +66% (46 samples) | +13% (195 samples) | It has worked |
+It answers a narrower question honestly: compared with its own recent past, how much are people paying for this company's sales? That is a reason to look closer or to be careful, not a reason to expect a gain.
 
-The snapshots work this out again on every run and say "low confidence" for a stock on which it hasn't worked, or when the 1, 2 and 3-year windows disagree.
+- **P/S** because revenue is there every quarter, also for companies without a profit.
+- **Two years** is a choice, not a result. One year is only the latest mood. With three years, Bloom Energy would count as low only at about a sixth of today's price, so the verdict would hardly ever change.
+- **A third on each side**, "close to a limit" within 5 points, and at least 200 values in a window are round numbers, not tested limits.
 
 ## Limits
 
-- 30 of 43 is a modest edge, not a rule. For the other 13 stocks a low reading was followed by less than their usual gain.
-- The samples overlap and these stocks tend to rise and fall together, so there is much less independent evidence than the counts suggest.
-- The list holds companies that are large today. Ones that failed or shrank are missing, which makes buying at a low price look better than it was.
-- P/S ignores profit. A stock can look cheap because its margins or its growth got worse, which is why the snapshot adds a warning to a low verdict when revenue is shrinking or a check in the quarterly report needs a closer look.
-- Restated revenue replaces the first published figure, so past readings can differ slightly from what was visible on the day.
-
-## Running it again
-
-```bash
-python3 -I tools/price_level_backtest.py --cache-dir data/backtest
-```
+- P/S ignores profit. A stock can look cheap because its margins or its growth got worse, which is why a low verdict comes with a warning when revenue is shrinking or a check in the quarterly report needs a closer look.
+- The share count comes from the first page of each report. Companies with two share classes don't give one, so the average from the income statement is used, which lags when many shares are issued.
+- The test can't rule out a small effect. With 44 stocks that rise and fall together, only a large one would stand out from chance.

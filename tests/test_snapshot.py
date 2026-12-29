@@ -17,16 +17,16 @@ from unittest import mock
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
 import snapshot as sn  # noqa: E402
 
-NAMES = {"rsi": {"short": "RSI<30", "short_zh": "RSI 低于 30", "value": "28.4"},
-         "drop": {"short": "10% drop day", "short_zh": "单日跌 10% 以上", "value": "-11.2%"}}
+NAMES = {"rsi": {"short": "RSI<30", "short_zh": "RSI 低于 30", "value": "28.4", "session": "2026-12-28", "live": False},
+         "drop": {"short": "10% drop day", "short_zh": "单日跌 10% 以上", "value": "-11.2%", "session": "2026-12-28", "live": False}}
 LEVEL = {"ticker": "AAA", "date": "2026-12-29", "ps": 16.5, "pct": {"1y": 0.17, "2y": 0.56, "3y": 0.71},
          "band": "normal", "bands": {"1y": "low", "2y": "normal", "3y": "high"}, "near_edge": False, "low_confidence": True,
-         "low_below": 93.0, "high_above": 245.0, "track": {"result": "backwards", "low_mean": 0.12, "high_mean": 0.86},
-         "implied_growth": 0.269, "latest_growth": 1.38, "range_52w": {"low": 84.14, "high": 351.28, "pos": 0.49},
+         "low_below": 93.0, "high_above": 245.0, "problem": None, "splits": [], "implied_growth": 0.269,
+         "implied_growth_same_margin": 0.348, "growth_inputs": {"fcf_margin_now": 0.114, "fcf_margin": 0.2}, "latest_growth": 1.38, "range_52w": {"low": 84.14, "high": 351.28, "pos": 0.49},
          "checks": [{"short": "cash behind the profit", "status": "LOOK CLOSER"}, {"short": "cash left over", "status": "OK"},
                     {"short": "unpaid sales", "status": "OK"}, {"short": "customer concentration", "status": "NOT CHECKED"}],
          "quarter_end": "2026-09-30", "sec_date": "2026-12-29"}
-NEWS = {"effect": "supports", "en": "A large order came in.", "zh": "来了一笔大订单。", "source": "Reuters",
+NEWS = {"date": "2026-12-29", "effect": "supports", "en": "A large order came in.", "zh": "来了一笔大订单。", "source": "Reuters",
         "url": "https://example.com/a?utm_source=x", "material": True, "push_zh": "AAA 拿到大订单"}
 
 
@@ -50,8 +50,8 @@ class Stock:
             {"date": "2027-01-27", "confirmed": True, "en": "Fed decision", "zh": "美联储决定", "source": "https://example.com/3"},
             {"date": "2027-03-17", "confirmed": True, "en": "third", "zh": "第三个", "source": "https://example.com/4"}]})
         self.put(self.tech / f"{ticker}_entry_levels_latest.json", {"levels": [
-            {"k_sigma": k, "is_user_condition": k == 1.5, "be_level": 191.45, "cdr_level": 14.79, "history": {"20": {"fill_pct": 67.2}}}
-            for k in (1.0, 1.5)]})
+            {"k_sigma": k, "is_user_condition": k == 2.0, "be_level": 100 * k, "cdr_level": 10 * k, "depth_pct": 5 * k,
+             "history": {"20": {"fill_pct": 67.2, "avg_cost_vs_close_pct": 4.7}}} for k in (1.0, 1.5, 2.0)]})
         self.level = copy.deepcopy(LEVEL)
         self.run()
 
@@ -59,14 +59,16 @@ class Stock:
     def put(path: Path, data) -> None:
         path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
 
-    def run(self, when="2026-12-29T15:31-05:00", full=True, price=214.14, met=(), changed=(), failed=(), notes=None, status="ok"):
+    def run(self, when="2026-12-29T15:31-05:00", full=True, price=214.14, met=(), would=(), changed=(), failed=(), notes=None, status="ok"):
         """What one routine run leaves behind."""
         self.put(self.tech / f"{self.ticker}_technicals_latest.json", {
-            "generated_at": when, "last_bar_date": when[:10], "last_bar_is_partial": True, "last": {"close": price, "chg_pct": 0.8}})
-        self.put(self.tech / f"{self.ticker}_TO_technicals_latest.json", {"last": {"close": price / 13}, "last_bar_date": when[:10]})
+            "generated_at": when, "last_bar_date": when[:10], "last_bar_is_partial": True, "last": {"close": price, "chg_pct": 0.8},
+            "chart": [{"d": "2026-12-24", "c": 200.0}, {"d": when[:10], "c": price}]})
+        self.put(self.tech / f"{self.ticker}_TO_technicals_latest.json", {"last": {"close": 16.0}, "last_bar_date": "2026-12-24",
+                                                                              "chart": [{"d": "2026-12-24", "c": 16.0}]})
         self.put(self.tech / f"{self.ticker}_price_level_latest.json", self.level)
         self.put(self.tech / "conditions_state.json", {
-            "met": {i: i in met for i in NAMES}, "names": NAMES, "changed": [{"id": i, "met": i in met} for i in changed]})
+            "met": {i: i in met for i in NAMES}, "names": {i: dict(n, if_closed_now=i in met or i in would) for i, n in NAMES.items()}, "changed": [{"id": i, "met": i in met} for i in changed]})
         self.put(self.out / "run.json", {
             "slug": self.slug, "ticker": self.ticker, "cdr": f"{self.ticker}.TO", "status": status, "full": full,
             "steps": {s: int(s in failed) for s in ("underlying", "cdr", "levels", "conditions", "price_level")}})
@@ -121,11 +123,15 @@ class Layout(Case):
     def test_title_price_and_main_rows(self):
         en, zh = self.halves(self.s.write())
         self.assertTrue(en.startswith("# Alpha (AAA): normal, keep watching (low confidence)\n\n"
-                                      "2026-12-29 15:31 ET, market open · US$214.14 (+0.8%) · CDR C$16.47\n"))
+                                      "2026-12-29 15:31 ET, market open · US$214.14 (+0.8% on the day) · CDR C$16.00 (on 2026-12-24)\n\n"
+                                      "> Low confidence: the 1, 2 and 3-year comparisons don't agree.\n"))
         self.assertTrue(zh.startswith("# Alpha（AAA）：正常，继续观察（把握低）\n"))
-        self.assertIn("| 16.5x sales | Dearer than on 56% of days in the past 2 years (1 year: 17%, 3 years: 71%, so they don't agree) |", en)
-        self.assertIn("about US$93 (C$7.15) and US$245 (C$18.85)", en)
-        self.assertIn("| US$191.45（C$14.79） | 过去有 67% 的情况在 20 个交易日内到过 |", zh)
+        self.assertIn("By this measure, dearer than on 56% of days in the past 2 years (1 year: 17%, 3 years: 71%, so they don't agree) |", en)
+        self.assertIn("about US$93 (C$7.44) and US$245 (C$19.60)", en)              # 16 / 200, the last day both traded
+        self.assertIn("If free cash flow goes from 11% to 20% of revenue; about 35% a year if it stays at 11%. Latest quarter: +138%", en)
+        self.assertIn("（日常波动的 2 倍）？ | US$200.00（C$20.00），比上一个收盘价低 10.0% | 过去有 67% 的情况在 20 个交易日内跌到过。"
+                      "但算上没等到的，等待比直接买平均贵 4.7% |", zh)                       # the owner's own dip size
+        self.assertIn("It doesn't say the price will rise or fall", en)
         self.assertIn("| 2 个里满足 0 个 |", zh)
         self.assertIn("SPY -0.2%, QQQ -0.2%", en)
         self.assertIn("1 of 4 checks need a closer look: cash behind the profit; not checked yet: customer concentration "
@@ -139,9 +145,26 @@ class Layout(Case):
         self.assertNotIn("past", line)
         self.assertNotIn("third", line)
         with tempfile.TemporaryDirectory() as d:
-            Stock.put(Path(d, "dates.json"), {"dates": [{"date": "2026-12", "en": "a", "zh": "甲", "source": "https://x.y"}]})
-            self.assertEqual(len(sn.load_dates(Path(d), "2026-12-29")), 1)      # the month isn't over
-            self.assertEqual(len(sn.load_dates(Path(d), "2027-01-01")), 0)
+            Stock.put(Path(d, "dates.json"), {"checked": "2026-12-22", "dates": [{"date": "2026-12", "en": "a", "zh": "甲", "source": "https://x.y"}]})
+            self.assertEqual([len(x or "") for x in sn.load_dates(Path(d), "2026-12-29")], [1, 0])      # the month isn't over
+            self.assertEqual(sn.load_dates(Path(d), "2027-01-01"), ([], "2026-12-22"))
+
+    def test_dates_not_checked_for_a_week_say_so(self):
+        self.assertNotIn("last checked", self.s.write())
+        self.s.run(when="2027-01-06T15:31-05:00")
+        self.assertIn("(dates last checked on 2026-12-29)", self.s.write())
+
+    def test_a_fall_today_shows_before_the_condition_is_met(self):
+        self.s.run(met=("rsi",), would=("rsi", "drop"))
+        en, zh = self.halves(self.s.write())
+        self.assertIn("1 of 2 met: RSI<30 (12-28 close) | At today's price, a close now would also meet: 10% drop day. Not met yet: 10% drop day |", en)
+        self.assertIn("满足条件：RSI 低于 30（12-28 收盘），按现价收盘会满足：单日跌 10% 以上", self.s.call("--notify"))
+
+    def test_a_split_is_not_reported_as_a_fall(self):
+        self.s.write()
+        self.s.level["splits"] = [["2026-12-30", 2.0]]
+        self.s.run(when="2026-12-30T15:31-05:00", price=107.07)
+        self.assertIn("same verdict, price +0.0%".replace("+0.0", "0.0"), self.s.write())
 
     def test_a_low_price_is_explained(self):
         for change, expected in (({"latest_growth": -0.05, "checks": []}, "revenue is -5% from a year earlier."),
@@ -152,22 +175,29 @@ class Layout(Case):
             en, zh = self.halves(self.s.write())
             self.assertEqual("> It may be cheap for a reason" in en, expected is not None, change)
             self.assertEqual("> 便宜可能有原因" in zh, expected is not None, change)
+            self.assertEqual("便宜可能有原因" in self.s.call("--notify"), expected is not None, change)
             if expected:
                 self.assertIn(expected, en)
 
     def test_too_little_history_and_failed_steps(self):
         self.s.level.update(band=None, bands={"1y": None, "2y": None, "3y": None}, pct={"1y": None, "2y": None, "3y": None},
-                            low_below=None, high_above=None, track={"result": "unknown", "low_mean": None, "high_mean": None}, implied_growth=None)
+                            low_below=None, high_above=None, problem="short history", implied_growth=None)
         self.s.run()
         en, zh = self.halves(self.s.write())
         self.assertIn("not enough data to judge\n", en)
         self.assertIn("数据不足，无法判断\n", zh)
-        self.assertIn("US$191.45", en)
+        self.assertIn("US$200.00", en)
+        self.assertIn("算不出来 | 历史太短，没法比较", zh)
         self.s.run(when="2026-12-30T15:31-05:00", failed=("price_level", "levels", "conditions", "cdr"))
         en, zh = self.halves(self.s.write())
-        self.assertEqual(en.count("Not available in this run"), 7)
-        self.assertEqual(zh.count("这次没有取到"), 7)
-        self.assertNotIn("CDR", en)
+        self.assertEqual(en.count("A download or a calculation failed in this run"), 6)
+        self.assertEqual(zh.count("这次下载或计算失败"), 6)
+        self.assertIn("CDR not available in this run", en)
+        self.assertIn("CDR 这次没有取到", zh)
+        self.assertIn("the company's figures couldn't be downloaded in this run", en)
+
+    def test_numbers_too_small_to_show_have_no_sign(self):
+        self.assertEqual([sn.signed(v, 1) for v in (-0.0004, 0.0004, -0.004, None)], ["0.0%", "0.0%", "-0.4%", "n/a"])
 
     def test_old_company_figures_are_dated(self):
         self.s.level["sec_date"] = "2026-12-20"
@@ -183,7 +213,7 @@ class Layout(Case):
         self.s.run(notes={"news": [], "thesis": [note]})
         en, zh = self.halves(self.s.write())
         self.assertIn("**Investment thesis (draft)**", en)
-        self.assertIn("1. Demand grows: no change", en)
+        self.assertIn("1. Demand grows: not touched by today's news", en)
         self.assertIn("2. Cash follows: **weakened**, payments are late (wrong if it does not)", en)
         self.assertIn("2. 现金跟上：**受到冲击**，收款推迟（推翻条件：没有跟上）", zh)
         thesis = json.loads((self.s.folder / "thesis.json").read_text(encoding="utf-8"))
@@ -204,7 +234,7 @@ class Comparison(Case):
         en, zh = self.halves(self.s.write())
         self.assertIn("**Since the last snapshot (2026-12-29):** verdict changed from normal to high, price +10.0%", en)
         self.assertIn("结论从正常变为偏高，价格 +10.0%", zh)
-        self.assertIn("| 1 of 2 met: RSI<30 | Newly met: RSI<30 |", en)
+        self.assertIn("| 1 of 2 met: RSI<30 (12-28 close) | Newly met: RSI<30. Not met yet: 10% drop day |", en)
 
     def test_writing_the_same_run_twice_replaces_the_file(self):
         self.s.write()
@@ -229,6 +259,7 @@ class Notes(Case):
     def test_bad_notes_are_refused_and_nothing_is_written(self):
         for change, said in (({"effect": "good"}, "news 1: effect"), ({"url": "http://example.com"}, "news 1: url"),
                              ({"zh": ""}, "news 1: zh is missing"), ({"zh": "English"}, "must be in Chinese"),
+                             ({"date": None}, "news 1: date"), ({"date": "2026-12-30"}, "in the future"), ({"date": "2026-12-23"}, "more than 5 days ago"),
                              ({"en": "a\nb"}, "one line"), ({"push_zh": None}, "push_zh is missing"),
                              ({"push_zh": "长" * 41}, "at most 40"), ({"source": "a](b"}, "source")):
             self.bad({"news": [dict(NEWS, **change)]}, said)
@@ -240,9 +271,9 @@ class Notes(Case):
         self.bad({"news": [], "thesis": [point, point]}, "thesis 2: id")
 
     def test_bad_dates_and_missing_notes(self):
-        Stock.put(self.s.folder / "dates.json", {"dates": [{"date": "2027-02", "confirmed": True, "en": "a", "zh": "甲", "source": "https://x.y"}]})
+        Stock.put(self.s.folder / "dates.json", {"checked": "2026-12-29", "dates": [{"date": "2027-02", "confirmed": True, "en": "a", "zh": "甲", "source": "https://x.y"}]})
         self.bad({"news": []}, "a confirmed date needs the day")
-        Stock.put(self.s.folder / "dates.json", {"dates": [{"date": "2027-02-30", "en": "a", "zh": "甲", "source": "https://x.y"}]})
+        Stock.put(self.s.folder / "dates.json", {"checked": "2026-12-29", "dates": [{"date": "2027-02-30", "en": "a", "zh": "甲", "source": "https://x.y"}]})
         self.bad({"news": []}, "no such day")
         (self.s.folder / "dates.json").write_text("[")
         self.bad({"news": []}, "dates.json")
@@ -256,6 +287,7 @@ class Notes(Case):
         text = self.s.write()
         self.assertIn("The news search didn't work", text)
         self.assertNotIn("No important news", text)
+        self.assertIn("1. Demand grows: can't tell, the news search didn't work", text)
 
 
 class Alerts(Case):
@@ -273,10 +305,10 @@ class Alerts(Case):
             self.s.call("--alerts", "alpha")
 
     def test_a_newly_met_condition_is_sent_once_a_day(self):
-        self.assertEqual(self.check(met=("rsi",), changed=("rsi",))[1], "AAA 提醒：RSI 低于 30（28.4）")
+        self.assertEqual(self.check(met=("rsi",), changed=("rsi",))[1], "AAA 提醒：RSI 低于 30（12-28 收盘 28.4）")
         self.assertEqual(self.check("12:31", changed=("rsi",))[1], "NOTHING TO SEND")               # no longer met
         self.assertEqual(self.check("14:31", met=("rsi",), changed=("rsi",))[1], "NOTHING TO SEND")
-        self.assertEqual(self.check(day="2026-12-31", met=("rsi",), changed=("rsi",))[1], "AAA 提醒：RSI 低于 30（28.4）")
+        self.assertEqual(self.check(day="2026-12-31", met=("rsi",), changed=("rsi",))[1], "AAA 提醒：RSI 低于 30（12-28 收盘 28.4）")
 
     def test_a_changed_verdict_is_sent_once_a_day(self):
         self.s.write()
@@ -289,19 +321,20 @@ class Alerts(Case):
 
     def test_a_story_is_sent_once_a_week(self):
         again = dict(NEWS, url="https://EXAMPLE.com/a/")
+        later = lambda day, **kw: {"news": [dict(NEWS, date=day, **kw)]}  # noqa: E731
         self.assertEqual(self.check(notes={"news": [NEWS]})[1], "AAA 提醒：AAA 拿到大订单")
         self.assertEqual(self.check("12:31", notes={"news": [again]})[1], "NOTHING TO SEND")
         self.s.run(when="2026-12-30T15:31-05:00", notes={"news": [again]})
         self.assertIn("A large order came in.", self.s.write())                 # still in the snapshot
         self.assertNotIn("大订单", self.s.call("--notify"))                      # but not in the message again
-        self.assertEqual(self.check(day="2027-01-07", notes={"news": [NEWS]})[1], "AAA 提醒：AAA 拿到大订单")
-        self.assertEqual(self.check(day="2027-01-08", notes={"news": [dict(NEWS, url="https://example.com/b", material=False)]})[1],
-                         "NOTHING TO SEND")
+        self.assertEqual(self.check(day="2027-01-06", notes=later("2027-01-06"))[1], "NOTHING TO SEND")     # 7 days later
+        self.assertEqual(self.check(day="2027-01-07", notes=later("2027-01-07"))[1], "AAA 提醒：AAA 拿到大订单")
+        self.assertEqual(self.check(day="2027-01-08", notes=later("2027-01-08", url="https://example.com/b", material=False))[1], "NOTHING TO SEND")
 
 
 class Message(Case):
     FULL = {"kind": "full", "ticker": "AAA", "verdict": "正常，继续观察（把握低）", "price": "$214.14", "chg": "+0.8%",
-            "rank": "比两年里 56% 的日子贵", "conditions": [], "news": []}
+            "rank": "比两年里 56% 的日子贵", "conditions": [], "would": [], "news": []}
 
     def test_one_line_for_all_stocks(self):
         beta = Stock(self.root, "beta", "BBB")
@@ -312,7 +345,7 @@ class Message(Case):
         beta.write()
         self.assertEqual(self.s.call("--notify"),
                          "AAA 正常，继续观察（把握低）$214.14 +0.8%，比两年里 56% 的日子贵 ｜ "
-                         "BBB 偏高，继续观察 $500.11 +0.8%，两年里最贵，满足条件：单日跌 10% 以上 ｜ AAA 拿到大订单")
+                         "BBB 偏高，继续观察 $500.11 +0.8%，两年里最贵，满足条件：单日跌 10% 以上（12-28 收盘） ｜ AAA 拿到大订单")
 
     def test_a_stock_without_a_snapshot_is_mentioned_only_in_the_full_run(self):
         beta = Stock(self.root, "beta", "BBB")
@@ -357,6 +390,10 @@ class Benchmarks(unittest.TestCase):
             path.write_text(json.dumps({"chart": {"result": [{"meta": {}, "timestamp": [stamp, stamp + 86400], "indicators": {
                 "quote": [{k: closes for k in ("open", "high", "low", "close", "volume")}]}}]}}))
             self.assertAlmostEqual(sn.bench_change("SPY", d), 0.01)
+            import time
+            for hours, known in ((5.9, True), (6.1, False)):
+                os.utime(path, (time.time() - hours * 3600,) * 2)
+                self.assertEqual(sn.bench_change("SPY", d) is not None, known)
             os.utime(path, (0, 0))
             self.assertIsNone(sn.bench_change("SPY", d))
 

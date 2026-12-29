@@ -12,13 +12,13 @@
     {
       "date": "2027-02",
       "confirmed": false,
-      "en": "fiscal Q2 2027 results (last year: February 17)",
-      "zh": "2027 财年第 2 季财报（去年是 2 月 17 日）",
+      "en": "fiscal Q2 2027 results (the last one: February 17, 2026)",
+      "zh": "2027 财年第 2 季财报（上一次是 2026 年 2 月 17 日）",
       "source": "https://www.paloaltonetworks.com/company/press/2026/palo-alto-networks-to-announce-fiscal-second-quarter-2026-financial-results-on-tuesday--february-17--2026"
     },
     {
       "date": "2027-03-17",
-      "confirmed": true,
+      "confirmed": false,
       "en": "Fed interest-rate decision",
       "zh": "美联储利率决定",
       "source": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"

@@ -12,13 +12,13 @@
     {
       "date": "2027-02",
       "confirmed": false,
-      "en": "Q4 2026 results and 2027 guidance (last year: February 5)",
-      "zh": "2026 年第 4 季财报和 2027 年指引（去年是 2 月 5 日）",
+      "en": "Q4 2026 results and 2027 guidance (the last one: February 5, 2026)",
+      "zh": "2026 年第 4 季财报和 2027 年指引（上一次是 2026 年 2 月 5 日）",
       "source": "https://www.bloomenergy.com/news/bloom-energy-to-announce-fourth-quarter-2025-financial-results-on-february-5-2026/"
     },
     {
       "date": "2027-03-17",
-      "confirmed": true,
+      "confirmed": false,
       "en": "Fed interest-rate decision",
       "zh": "美联储利率决定",
       "source": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"

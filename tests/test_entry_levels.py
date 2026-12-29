@@ -79,8 +79,9 @@ class Build(unittest.TestCase):
         cfg = {"conditions": [{"id": "x", "label": "CDR at C$5", "type": "price_at_or_below",
                                "ticker": "BE.TO", "value": 5.0}]}
         be_meta = {"symbol": "BE", "regularMarketPrice": bars[-1]["close"]}
-        cdr_meta = {"symbol": "BE.TO", "regularMarketPrice": bars[-1]["close"] * 0.08}
-        r = el.build(be_meta, bars, cdr_meta, cfg, ks=(1.0,), windows=(10,), now=0)
+        cdr_meta = {"symbol": "BE.TO", "regularMarketPrice": 999.0}
+        cdr_bars = [{"date": bars[-2]["date"], "close": bars[-2]["close"] * 0.08}]     # no trade on the stock's last day
+        r = el.build(be_meta, bars, cdr_meta, cfg, ks=(1.0,), windows=(10,), now=0, cdr_bars=cdr_bars)
         u = r["user_levels"][0]
         self.assertAlmostEqual(u["be_equivalent"], 5.0 / 0.08, places=6)
         self.assertAlmostEqual(r["levels"][0]["cdr_level"], r["levels"][0]["be_level"] * 0.08, places=6)

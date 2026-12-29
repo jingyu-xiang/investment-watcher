@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Adds a routine run to main when it was pushed to a side branch instead.
 
-The routine should push to main (ROUTINE_PROMPT.md, step 7). But a cloud session
+The routine should push to main (ROUTINE_PROMPT.md, "Save"). But a cloud session
 starts on a branch of its own, claude/affectionate-goodall-<random letters>, and is
 told to push there, so the AI model has sometimes done that. Then main never got the
 run, and the next run couldn't compare with it. The GitHub Action
