@@ -68,20 +68,48 @@ class Checks(unittest.TestCase):
         self.assertIn(" US$300M of it came with A, 31% of what was added. Without that: at most +27.1%. The company also names B", text(("A", 300e6), ("B", None)))
         self.assertTrue(text().endswith("(+39.2%). The company names no acquisition behind it."))
         self.assertIn(f"With the bought companies counted in both years, revenue in the fiscal year to 2026-06-30 grew +17.4% ([source]({SOURCE}l)).", text(("A", 300e6), together=TOGETHER))
-        longer = {**q, "revenue": {**{f"202{y}-{m}": v * 1e6 for (y, m), v in zip(((4, "09-30"), (4, "12-31"), (5, "03-31"), (5, "06-30")), (2139, 2257, 2289, 2536))}, **q["revenue"]}}
-        got = qr.check_growth_source(longer, sorted(longer["revenue"]), growth(3445e6, 2474e6, ("A", 300e6), together=TOGETHER))
+        got = qr.check_growth_source(self.LONGER, sorted(self.LONGER["revenue"]), growth(3445e6, 2474e6, ("A", 300e6), together=TOGETHER))
         self.assertIn("grew +17.4%, against +24.5% as reported ([source]", got["finding"])
         self.assertIn("| All | US$3.44B | US$2.47B | US$971M |", got["details"])
         shrinking = qr.check_growth_source(quarters(revenue=[100e6, 1, 1, 1, 90e6]), ENDS, growth(90e6, 100e6, ("B", 5e6)))["finding"]
         self.assertIn("(-10.0%). There was no growth. US$5M of it came with B. Without that: -15.0%.", shrinking)      # no share of a minus
+
+    # Two years more of PANW's quarters, moved to the calendar of ENDS.
+    LONGER = {**quarters(), "revenue": {e: v * 1e6 for e, v in zip(("2024-09-30", "2024-12-31", "2025-03-31", "2025-06-30", *ENDS), (2139, 2257, 2289, 2536, 2474, 2594, 3002, 3410, 3445))}}
+
+    def test_the_last_fiscal_year_counts_only_while_it_says_more_than_the_quarter(self):
+        ends = sorted(self.LONGER["revenue"])
+        def together(*closed, year_end="2026-06-30"):
+            g = growth(1, 1, *((f"B{i}", 5e6) for i in range(len(closed))), together={**TOGETHER, "year_end": year_end})
+            for a, day in zip(g["growth"]["acquired"], closed):
+                a["closed"] = day
+            return qr.own_growth(self.LONGER, ends, g)["together"]
+        self.assertEqual({k: round(v, 3) if k != "year_end" else v for k, v in together("2026-02-11", "2026-01-29").items()}, {"year_end": "2026-06-30", "rate": 0.174, "reported": 0.245})
+        self.assertIsNone(together("2026-02-11", "2025-09-30"))                 # one was there at the end of the quarter a year ago
+        self.assertIsNotNone(together("2025-10-01"))
+        self.assertIsNone(together("2026-02-11", "2026-07-01"))                 # one was bought after that fiscal year, so those figures don't have it
+        self.assertIsNone(together())                                           # nothing was bought
+        self.assertIsNone(qr.own_growth(quarters(revenue=[1, None, 1, 1, 1]), ENDS, growth(1, 1, ("B", 1e6), together=TOGETHER))["together"]["reported"])
+
+    def test_own_growth_in_words(self):
+        q = quarters(revenue=[100e6, 1, 1, 1, 139e6])
+        said = lambda *acquired, **extra: qr.own_growth_named(qr.own_growth(q, ENDS, growth(1, 1, *acquired, **extra)))  # noqa: E731
+        self.assertEqual(said(), "That is +39.0% in the latest quarter, with nothing bought")
+        self.assertEqual(said(("B", 14e6)), "In the latest quarter that is about +25.0%")
+        self.assertEqual(said(("B", "14e6")), "In the latest quarter that is at most +25.0%")
+        self.assertEqual(said(("B", None)), "The latest quarter's +39.0% includes acquisitions, and the company doesn't say how much")
+        self.assertEqual(said(("B", 14e6), together=TOGETHER), "With the bought companies counted in both years, revenue grew +17.4% in the fiscal year to 2026-06-30")
+        self.assertIn("hasn't been looked into yet", qr.own_growth_named(None))
 
     def test_own_growth(self):
         q = quarters(revenue=[100e6, 1, 1, 1, 139e6])
         own = lambda *acquired, **extra: qr.own_growth(q, ENDS, growth(1, 1, *acquired, **extra))  # noqa: E731
         self.assertAlmostEqual(own(("B", 14e6))["own"], 0.25)
         self.assertEqual([own(*a)["open"] for a in ((("B", 1e6),), (("B", "1e6"),), (("B", None),), (("B", 1e6), ("C", None)), ())], [False, True, True, True, False])
-        self.assertAlmostEqual(own(together=TOGETHER)["together"]["rate"], 0.174, 3)
-        self.assertIsNone(own()["together"])
+        partly = growth(1, 1, ("B", 24e6))
+        partly["growth"]["acquired"][0]["ago_usd"] = 10e6                       # it was there for a part of the quarter a year ago
+        self.assertAlmostEqual(qr.own_growth(q, ENDS, partly)["own"], 0.25)
+        self.assertEqual((own()["any"], own(("B", None))["any"]), (False, True))
         self.assertIsNone(qr.own_growth(q, ENDS, None))
 
     def test_more_shares(self):
@@ -107,6 +135,12 @@ class Checks(unittest.TestCase):
         finding = lambda **c: qr.check_shares(quarters(**c), ENDS, None)["finding"]  # noqa: E731
         self.assertNotIn("turn into shares", finding(diluted_shares=[50.4] * 5))
         self.assertIn("aren't given, because the quarter ended with a loss", finding(net_income=[10, 10, 10, 10, -1]))
+        fourth = quarters(shares=[50e6, 1, 1, 60e6, None], average_shares=[50e6, 1, 1, 60e6, 61e6], diluted_shares=[1, 1, 1, 66e6, None])      # a fiscal year ends
+        self.assertIn(" With the notes, options and staff awards that could still turn into shares, it was 66.0M a quarter earlier.", qr.check_shares(fourth, ENDS, None)["finding"])
+        fourth["diluted_shares"]["2026-06-30"] = 60.1e6
+        self.assertNotIn("a quarter earlier", qr.check_shares(fourth, ENDS, None)["finding"])
+        self.assertTrue(qr.check_shares(quarters(), ENDS, growth(1, 1))["follow_up"].startswith("Look for more"))
+        self.assertTrue(qr.check_shares(quarters(), ENDS, growth(1, 1, ("B", 1e6)))["follow_up"].startswith("If the new shares paid for an acquisition"))
         pages = finding(average_shares=[None] * 5)                                                       # a count from weeks later doesn't fit the quarter's revenue
         self.assertIn("on the first page of the report, some weeks after the quarter", pages)
         self.assertNotIn("per share", pages)
@@ -123,12 +157,12 @@ class Checks(unittest.TestCase):
     def test_promised_payments_are_compared_with_costs_and_not_with_cash(self):
         q = {k: {e: v * 1e6 for e, v in x.items()} for k, x in quarters().items()}
         got = qr.check_promises(q, ENDS, promises(828e6, ("2026-12-31", 28e6), ("2027-12-31", 300e6), (None, 500e6)))
-        self.assertEqual("US$828M in signed contracts, against US$352M of costs in the last four quarters. The most in one year: US$300M, in the fiscal year to 2027-12-31. "
-                         "Free cash flow in the last four quarters: US$48M.", got["finding"])
+        self.assertEqual("US$828M in signed contracts, against US$352M of costs in the last four quarters. The most in one year: US$300M, in the fiscal year to 2027-12-31.", got["finding"])
         self.assertIn("not with the cash in the bank", got["why"])
-        self.assertEqual(["| 2026-12-31 | US$28M |", "| 2027-12-31 | US$300M |", "| later | US$500M |"], got["details"][2:5])
-        self.assertEqual("US$828M in signed contracts, against US$352M of costs in the last four quarters. Free cash flow in the last four quarters: US$48M.",
-                         qr.check_promises(q, ENDS, promises(828e6))["finding"])
+        self.assertEqual(["| 2026-12-31 (what is left of it) | US$28M |", "| 2027-12-31 | US$300M |", "| later | US$500M |"], got["details"][2:5])
+        self.assertEqual("US$828M in signed contracts, against US$352M of costs in the last four quarters.", qr.check_promises(q, ENDS, promises(828e6))["finding"])
+        q["operating_cash_flow"] = {e: 1e6 for e in ENDS}
+        self.assertIn(" The company also burned cash in these four quarters: -US$8M of free cash flow.", qr.check_promises(q, ENDS, promises(828e6))["finding"])
         none = qr.check_promises(q, ENDS, promises(0))
         self.assertEqual((none["finding"], none["details"]), ("The filing names no such contracts of note.", [f"Parts. ([source]({SOURCE}))"]))
 
@@ -290,8 +324,9 @@ class Notes(unittest.TestCase):
         bought = lambda **c: change(acquired=[{**good["growth"]["acquired"][0], **c}])  # noqa: E731
         for bad, said in ((growth(3445, 2474), "now must be the full amount"), (growth(3445e6, 2474), "ago must be"), (growth(3e9, 2e9, ("B", 353)), "usd must be the full"),
                           (growth(3e9, 2e9, ("B", -5e6)), "or null"), (growth(3e9, 2e9, ("B", 0)), "or null"), (change(parts=[]), "parts must list"), (change(what=""), "growth: what must"),
-                          (bought(closed="2026-10-01"), "can't be after the quarter"), (growth(3e9, 2e9, ("B", 2e9), ("C", 1.1e9)), "for a longer period"),
-                          (change(together={**TOGETHER, "now": 12312}), "together: now"), (change(together={**TOGETHER, "year_end": "2025-09-01"}), "last full fiscal year"),
+                          (bought(closed="2026-10-01"), "can't be after the quarter"), (bought(ago_usd=353e6), "ago_usd, if any, is smaller"), (bought(ago_usd=-2e6), "is smaller"),
+                          (bought(ago_usd=100), "ago_usd must be the full"), (growth(3e9, 2e9, ("B", 2e9), ("C", 1.1e9)), "for a longer period"),
+                          (change(together={**TOGETHER, "now": 12312}), "together: now"), (change(together={**TOGETHER, "year_end": "2025-10-15"}), "last full fiscal year"),
                           (change(together={**TOGETHER, "year_end": "2026-12-31"}), "last full fiscal year"), (change(together={**TOGETHER, "source": "https://x.y"}), "together: the source")):
             with self.assertRaisesRegex(ValueError, said):
                 self.read(bad)
@@ -304,11 +339,13 @@ class Notes(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, said):
                 self.read(bad)
 
+    LONG = {"revenue": Checks.LONGER["revenue"]}
+
     def against_sec(self, entry, earlier=None, oldest=None):
         with tempfile.TemporaryDirectory() as d:
             path = Path(d, "n.json")
             path.write_text(json.dumps({"quarters": {"2026-03-31": oldest or {}, "2026-06-30": earlier or {}, "2026-09-30": entry or {}}}))
-            qr.check_against_sec(entry, quarters(revenue=[2474e6, 1, 1, 1, 3445e6]), ENDS, path)
+            qr.check_against_sec(entry, self.LONG, sorted(self.LONG["revenue"]), path)
 
     def test_the_parts_must_add_up_to_the_reported_revenue(self):
         self.against_sec(growth(3445e6, 2474e6))
@@ -323,19 +360,27 @@ class Notes(unittest.TestCase):
             g = growth(3445e6, 2474e6, (name, 5e6))
             g["growth"]["acquired"][0]["closed"] = closed
             return g
-        # The quarter a year ago ran from July 1 to September 30, 2025.
-        for day in ("2025-07-02", "2025-09-29", "2026-02-11"):
+        self.assertEqual(qr.counts_from("2026-09-30"), "2025-08-16")                                            # the middle of the quarter a year ago
+        for day in ("2025-08-16", "2025-09-29", "2026-02-11"):
             self.against_sec(bought(day))
             self.against_sec(bought(day), bought(day))
             with self.assertRaisesRegex(ValueError, f"B, bought on {day}, is missing"):
                 self.against_sec(growth(3445e6, 2474e6), bought(day))
             with self.assertRaisesRegex(ValueError, "B, bought on"):
                 self.against_sec(bought(day, "C"), bought(day))
+            self.against_sec(bought(day, "B Software Ltd."), bought(day))                                       # the same company, by a longer name
             with self.assertRaisesRegex(ValueError, "B, bought on"):
                 self.against_sec(growth(3445e6, 2474e6), bought(day), growth(1e9, 1e9))                         # the newest entry before this one counts
-        with self.assertRaisesRegex(ValueError, "it is in both quarters"):
-            self.against_sec(bought("2025-06-20"))
-        self.against_sec(growth(3445e6, 2474e6), bought("2025-06-20"))                                          # a year has passed: it may go
+        with self.assertRaisesRegex(ValueError, "before 2025-08-16, so it is in both quarters"):
+            self.against_sec(bought("2025-08-15"))
+        self.against_sec(growth(3445e6, 2474e6), bought("2025-08-15"))                                          # a year has passed: it may go
+
+    def test_the_figures_with_the_bought_companies_cannot_be_smaller_than_without(self):
+        year = lambda **c: growth(3445e6, 2474e6, ("B", 5e6), together={**TOGETHER, **c})  # noqa: E731
+        self.against_sec(year())
+        for change, said in (({"now": 10486e6, "ago": 12312e6}, "now is US\\$10.49B, less than the US\\$11.48B"), ({"ago": 9000e6}, "ago is US\\$9.00B, less than the US\\$9.22B")):
+            with self.assertRaisesRegex(ValueError, said):
+                self.against_sec(year(**change))
 
 
 class Report(unittest.TestCase):
@@ -347,7 +392,7 @@ class Report(unittest.TestCase):
         self.assertIn("**2 of 8 checks need a closer look: cash behind the profit, customer concentration.**", text)
         self.assertIn(f"([source]({SOURCE}))", text)
         self.assertIn("\n\nLOOK CLOSER means that a fixed rule was triggered", text)
-        self.assertIn("own growth, from the second check above, and not with growth that came with acquisitions", text)
+        self.assertIn("not with growth that came with acquisitions. That is +0.0% in the latest quarter, with nothing bought. Then ask how likely that is to last.", text)
         self.assertNotIn("Not checked:", text)
         self.assertIn("### Does the profit come from the main business?\n\nOK. Operating income US$0M, against US$0M a year ago (+0%).", text)
         self.assertIn("yet.\n\nWhy it matters: Operating income is", text)
@@ -378,7 +423,9 @@ class Report(unittest.TestCase):
             folder = Path(d, "ex")
             (folder / "quarterly").mkdir(parents=True)
             (folder / "watch_config.json").write_text('{"underlying": "EX"}')
-            self.assertTrue(qr.due_line("ex", Path(d), lambda t: FILING).startswith("DUE ex (EX)"))
+            due = qr.due_line("ex", Path(d), lambda t: FILING)
+            self.assertTrue(due.startswith("DUE ex (EX)"))
+            self.assertTrue(due.endswith("completed on 2025-08-16 or later"))
             (folder / "quarterly" / "2026-09-30.md").write_text("x")
             self.assertTrue(qr.due_line("ex", Path(d), lambda t: FILING).startswith("UP TO DATE"))
 

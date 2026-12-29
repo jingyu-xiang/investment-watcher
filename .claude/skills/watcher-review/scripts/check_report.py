@@ -367,7 +367,8 @@ def check_numbers(en: str, folder: Path, cfg: dict, s: Stock, cdr_bars: list[dic
     if r and s.quarter:
         ago = max((x["e"] for x in revenue if 350 <= (day(s.quarter) - day(x["e"])).days <= 380), default=None)
         now, then = one_quarter(revenue, s.quarter), one_quarter(revenue, ago) if ago else None
-        compare("latest quarter's growth", number(r[1], r"Latest quarter: ([+-]\d+)%"), 100 * (now / then - 1) if now and then else None, 1.1, "%")
+        actual = row("does revenue grow")                   # a row of its own since the end of December 2026
+        compare("latest quarter's growth", number(actual[0], r"([+-]?\d+)%") if actual else number(r[1], r"Latest quarter: ([+-]\d+)%"), 100 * (now / then - 1) if now and then else None, 1.1, "%")
         inputs = (json.loads(next(folder.glob("technicals/*_price_level_latest.json")).read_text(encoding="utf-8"))
                   if list(folder.glob("technicals/*_price_level_latest.json")) else {})
         g, setting = inputs.get("growth_inputs"), cfg.get("fundamentals", {})
@@ -497,28 +498,37 @@ def check_growth_shares_promises(en: str, folder: Path, facts: dict) -> None:
         for key, reported in (("now", now), ("ago", then)):
             parts = sum(p[key] for p in g["parts"])
             say("OK" if abs(parts / reported - 1) <= 0.005 else "WRONG", "parts of revenue", f"add up to {parts / 1e6:,.0f}M, reported {reported / 1e6:,.0f}M ({'this quarter' if key == 'now' else 'a year ago'})")
-        bought, unknown = sum(a["usd"] or 0 for a in g["acquired"]), [a["name"] for a in g["acquired"] if a["usd"] is None]
+        bought, unknown = sum((a["usd"] or 0) - a.get("ago_usd", 0) for a in g["acquired"]), [a["name"] for a in g["acquired"] if a["usd"] is None]
         verdict("where the growth comes from", bool(unknown) or bought > 0 and bought >= 0.25 * (now - then), f"{bought / 1e6:,.0f}M of {(now - then) / 1e6:,.0f}M added was bought, not given: {unknown or 'none'}")
-        words = (re.search(r"Latest quarter: [+-]?\d+%(.*?) \|", en) or ["", ""])[1]
-        exact, figure = 100 * ((now - bought) / then - 1), next((int(x) for x in re.findall(r"([+-]?\d+)%", words)), None)
-        partly = bool(unknown) or any(a.get("at_least") for a in g["acquired"])
-        if not g["acquired"]:
-            right, want = words == " on a year earlier", "nothing about acquisitions"
-        elif g.get("together"):
-            t = g["together"]
-            exact = 100 * (t["now"] / t["ago"] - 1)
-            right, want = "like for like" in words and t["year_end"][:4] in words and figure is not None and abs(figure - exact) <= 0.51, f"like for like {exact:+.1f}%"
+        words = (re.search(r"\| How fast does revenue grow\? \|[^|]*\| (.*?) \|", en) or ["", "nothing"])[1]
+        exact, figures = 100 * ((now - bought) / then - 1), [int(x) for x in re.findall(r"([+-]?\d+)%", words)]
+        partly, t = bool(unknown) or any(a.get("at_least") for a in g["acquired"]), g.get("together")
+        near = lambda i, v, up=0.51, down=0.51: len(figures) > i and -down <= figures[i] - v <= up  # noqa: E731
+        # The company's figures for its last fiscal year count while none of what it bought is in the quarter a year ago.
+        whole = {}
+        for key, until in (("now", t["year_end"]), ("ago", (day(t["year_end"]) - dt.timedelta(days=364)).isoformat())) if t else ():
+            total = four_quarters([x for x in flows["revenue"] if day(x["e"]) <= day(until) + dt.timedelta(days=5)], "9999")
+            whole[key] = total[1] if total else None
+        if t and g["acquired"] and all(ago < a["closed"] <= t["year_end"] for a in g["acquired"]) and None not in whole.values():
+            reported, rate = 100 * (whole["now"] / whole["ago"] - 1), 100 * (t["now"] / t["ago"] - 1)
+            right = t["year_end"][:7] in words and near(0, reported) and near(1, rate) and "both years" in words
+            want = f"{reported:+.1f}% as reported and {rate:+.1f}% with the bought companies in both years"
+        elif not g["acquired"]:
+            right, want = words == "Nothing of it was bought", "that nothing was bought"
         elif not bought:
-            right, want = "amount not given" in words, "that the amount isn't given"
+            right, want = "doesn't say how much" in words, "that the amount isn't given"
         elif not partly:
-            right, want = "about" in words and figure is not None and abs(figure - exact) <= 0.51, f"about {exact:+.1f}%"
+            right, want = "about" in words and near(0, exact), f"about {exact:+.1f}%"
         elif math.ceil(exact) < 0:
-            right, want = "down at least" in words and figure is not None and 0 <= -exact - figure < 1, f"down at least {-exact:.1f}%"
+            right, want = "down at least" in words and near(0, -exact, 0, 1), f"down at least {-exact:.1f}%"
         else:
-            right, want = "at most" in words and figure is not None and 0 <= figure - exact < 1, f"at most {exact:+.1f}%"
-        say("OK" if right else "WRONG", "growth without acquisitions", f"report \"{words.strip(' ,')}\", expected {want}")
+            right, want = "at most" in words and near(0, exact, 1, 0), f"at most {exact:+.1f}%"
+        if " of 8 checks" in printed[2]:                    # snapshots from before these checks don't say it
+            say("OK" if right else "WRONG", "growth without acquisitions", f"report \"{words}\", expected {want}")
     else:
         verdict("where the growth comes from", None, "")
+        if "How fast does revenue grow?" in en:
+            say("OK" if "not looked into yet" in en else "WRONG", "growth without acquisitions", "nobody has looked into it, and the report has to say so")
 
     averages = periods(facts, SHARES, "shares")
     cover = [x for x in facts["facts"].get("dei", {}).get("EntityCommonStockSharesOutstanding", {}).get("units", {}).get("shares", []) if x["form"] in ("10-Q", "10-K")]

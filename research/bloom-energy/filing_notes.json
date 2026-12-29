@@ -61,7 +61,7 @@
         "also": "https://www.sec.gov/Archives/edgar/data/1664703/000162828026066931/be-20260930.htm"
       },
       "shares": {
-        "what": "Mostly older convertible notes. In the last quarter of 2025, US$976 million of them were exchanged for US$988 million in cash and 42.4 million shares; in 2026, 7.8 million more shares followed. That debt is gone in return.",
+        "what": "Mostly older convertible notes. In the last quarter of 2025 it paid back US$976 million of them in cash and gave their holders 42.4 million shares on top, while it sold US$2.5 billion of new convertible notes. In 2026, 7.8 million more shares replaced notes.",
         "source": "https://www.sec.gov/Archives/edgar/data/1664703/000162828026006516/be-20251231.htm",
         "also": "https://www.sec.gov/Archives/edgar/data/1664703/000162828026066931/R7.htm"
       },
@@ -85,7 +85,7 @@
             "usd": 1800000000
           }
         ],
-        "what": "Raw materials and parts for its fuel cells, in contracts that run longer than 12 months. At the end of June 2026 the company reported only US$16 million of such commitments. It expects to pay from operating cash flow.",
+        "what": "Raw materials and parts for its fuel cells, in contracts that run longer than 12 months. In June 2026 it reported only US$16 million to be paid after the next 12 months. It expects to pay from operating cash flow.",
         "source": "https://www.sec.gov/Archives/edgar/data/1664703/000162828026066931/be-20260930.htm",
         "also": "https://www.sec.gov/Archives/edgar/data/1664703/000162828026050247/be-20260630.htm"
       }

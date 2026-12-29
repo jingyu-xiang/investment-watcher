@@ -85,8 +85,9 @@
         }
       },
       "shares": {
-        "what": "In the fiscal year to July 2026: 112 million shares to pay for CyberArk, 27 million when old warrants were settled and 13 million to staff, less 7 million bought back.",
-        "source": "https://www.sec.gov/Archives/edgar/data/1327567/000132756726000023/panw-20260731.htm"
+        "what": "112 million shares paid for CyberArk in February 2026. In the fiscal year to July 2026, 13 million more went to staff and 7 million were bought back. Old warrants (rights to buy shares at a fixed price) added 27 million, 20 million of them before November 2025.",
+        "source": "https://www.sec.gov/Archives/edgar/data/1327567/000132756726000023/panw-20260731.htm",
+        "also": "https://www.sec.gov/Archives/edgar/data/1327567/000132756726000033/R6.htm"
       },
       "promises": {
         "total": 7993000000,

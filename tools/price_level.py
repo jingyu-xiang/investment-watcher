@@ -203,7 +203,7 @@ def company_part(cfg: dict, notes_path: Path, price: float, day: str, facts: dic
             "latest_growth": q["revenue"][last] / ago - 1 if ago else None}
     notes = quarterly_report.notes_for(notes_path, last)
     checks, own = quarterly_report.run_checks(q, ends, notes), quarterly_report.own_growth(q, ends, notes)
-    part["own_growth"] = {k: own[k] for k in ("own", "open", "bought", "together")} if own and (own["bought"] or own["open"]) else None
+    part["own_growth"] = {k: own[k] for k in ("any", "own", "open", "bought", "together")} if own else None       # None: nobody has looked yet
     part["checks"] = [{"short": quarterly_report.SHORT[c["name"]], "status": c["status"]} for c in checks]
     try:
         figures = valuation.company_figures(tk, valuation.fetch_fundamentals(tk, facts), price, day)

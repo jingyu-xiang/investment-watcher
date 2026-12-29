@@ -15,7 +15,7 @@ Each snapshot is in English first, then the same in Chinese, and has two parts.
 **1. What the data says.** A script gives one of three verdicts: low ("worth a serious look"), normal or high ("keep watching"). Under it:
 
 - How the price-to-sales ratio ranks in the past 1, 2 and 3 years, and at which prices the verdict would change
-- How fast revenue would have to grow to justify the price, and on what condition, next to the latest quarter's growth, and how much of that is the company's own if it bought others
+- How fast revenue would have to grow to justify the price, and on what condition, and how fast it does grow, with and without the companies it bought
 - The place in the 1-year price range
 - What waiting for a further dip has brought in the past, including the times it never came
 - The owner's watch conditions, with the day each one was met, and SPY and QQQ

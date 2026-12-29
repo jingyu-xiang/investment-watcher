@@ -98,10 +98,10 @@ TEXT = {
         "cad": " ({})", "q_limits": "Where does the verdict change?", "limits": "about {low} and {high}", "limits_means": "Low at the first price or below, high above the second",
         "q_growth": "How fast must revenue grow to justify the price?", "growth": "about {g}% a year for {n} years",
         "growth_if": "If free cash flow goes from {m0}% to {m1}% of revenue{same}. ", "growth_same": "; about {g}% a year if it stays at {m0}%",
-        "growth_means": "Latest quarter: {} on a year earlier",
-        "growth_own": {"together": "Latest quarter: {}, like for like {} (fiscal {})", "unknown": "Latest quarter: {}, part of it bought, amount not given",
-                       "most": "Latest quarter: {}, at most {} without acquisitions", "falling": "Latest quarter: {}, down at least {} without acquisitions",
-                       "about": "Latest quarter: {}, about {} without acquisitions"},
+        "q_own": "How fast does revenue grow?", "own": "{} in the latest quarter, on a year earlier", "own_none": "Nothing of it was bought", "own_unchecked": "May include acquisitions: not looked into yet",
+        "own_unknown": "Includes acquisitions; the company doesn't say how much", "own_most": "Includes acquisitions: at most {} without them, the real figure is lower",
+        "own_falling": "Includes acquisitions: down at least {} without them", "own_about": "Includes acquisitions: about {} without them",
+        "own_together": "Includes acquisitions. In the fiscal year to {month} it grew {reported}, or {rate} with the bought companies counted in both years",
         "q_range": "Where in its 1-year price range?", "range_means": "Lowest {low}, highest {high}",
         "q_dip": "If you wait for a further fall ({}x a typical daily swing)?", "dip": "{level}, {depth}% below the last close",
         "dip_means": "Reached within {n} trading days in {p}% of past cases. Counting the misses, waiting cost {cost}% {side} on average than buying at once",
@@ -156,10 +156,10 @@ TEXT = {
         "cad": "（{}）", "q_limits": "到什么价格结论会变？", "limits": "约 {low} 和 {high}", "limits_means": "跌到第一个价格算偏低，超过第二个算偏高",
         "q_growth": "营收要长多快，才配得上这个价格？", "growth": "每年约 {g}%，连续 {n} 年",
         "growth_if": "前提是自由现金流从营收的 {m0}% 升到 {m1}%{same}。", "growth_same": "；如果一直是 {m0}%，要每年约 {g}%",
-        "growth_means": "最近一季同比 {}",
-        "growth_own": {"together": "最近一季同比 {0}；两年都算上收购的公司，{2} 财年 {1}", "unknown": "最近一季同比 {}；有一部分是收购来的，公司没说多少",
-                       "most": "最近一季同比 {}；不算收购来的最多 {}，实际更低", "falling": "最近一季同比 {}；不算收购来的至少下降 {}",
-                       "about": "最近一季同比 {}；不算收购来的约 {}"},
+        "q_own": "营收实际长多快？", "own": "最近一季同比 {}", "own_none": "里面没有收购来的", "own_unchecked": "可能含收购来的，还没查",
+        "own_unknown": "含收购来的，公司没说有多少", "own_most": "含收购来的；不算的话最多 {}，实际更低",
+        "own_falling": "含收购来的；不算的话至少下降 {}", "own_about": "含收购来的；不算的话约 {}",
+        "own_together": "含收购来的。到 {month} 为止的财年是 {reported}；假设收购的公司两年都在，是 {rate}",
         "q_range": "股价在近 1 年区间的什么位置？", "range_means": "最低 {low}，最高 {high}",
         "q_dip": "如果等它再跌一截（日常波动的 {} 倍）？", "dip": "{level}，比上一个收盘价低 {depth}%",
         "dip_means": "过去有 {p}% 的情况在 {n} 个交易日内跌到过。但算上没等到的，等待比直接买平均{side} {cost}%",
@@ -529,17 +529,23 @@ def cheap_reasons(d: dict, T: dict) -> list[str]:
     return out
 
 
-def own_growth_text(growth: float, own: dict, words: dict) -> str:
-    """The latest growth and what the company says about its own part of it, the best figure there is."""
-    if own["together"]:
-        return words["together"].format(signed(growth), signed(own["together"]["rate"]), own["together"]["year_end"][:4])
+def own_growth_text(own: dict | None, T: dict) -> str:
+    """How much of the latest growth is the company's own, from the best figure there is. Bought growth doesn't show how
+    fast the company itself can grow, so it never stands next to the growth that the price needs without a word."""
+    if own is None:
+        return T["own_unchecked"]
+    if not own["any"]:
+        return T["own_none"]
+    t = own["together"]
+    if t and t["reported"] is not None:
+        return T["own_together"].format(month=t["year_end"][:7], reported=signed(t["reported"]), rate=signed(t["rate"]))
     if not own["bought"]:
-        return words["unknown"].format(signed(growth))
+        return T["own_unknown"]
     if not own["open"]:
-        return words["about"].format(signed(growth), signed(own["own"]))
+        return T["own_about"].format(signed(own["own"]))
     if math.ceil(100 * own["own"]) < 0:
-        return words["falling"].format(signed(growth), f"{math.floor(-100 * own['own'])}%")
-    return words["most"].format(signed(growth), signed(math.ceil(100 * own["own"]) / 100))
+        return T["own_falling"].format(f"{math.floor(-100 * own['own'])}%")
+    return T["own_most"].format(signed(math.ceil(100 * own["own"]) / 100))
 
 
 def data_rows(d: dict, before: dict | None, lang: str) -> list[tuple[str, str, str]]:
@@ -574,13 +580,9 @@ def data_rows(d: dict, before: dict | None, lang: str) -> list[tuple[str, str, s
             m0, m1, same = level["growth_inputs"]["fcf_margin_now"], level["growth_inputs"]["fcf_margin"], level["implied_growth_same_margin"]
             means = T["growth_if"].format(m0=f"{100 * m0:.0f}", m1=f"{100 * m1:.0f}", same="" if same is None or f"{same:.2f}" == f"{g:.2f}"
                                           else T["growth_same"].format(m0=f"{100 * m0:.0f}", g=f"{100 * same:.0f}"))
-        if level.get("latest_growth") is not None:
-            own = level.get("own_growth")
-            if own:         # growth that was bought doesn't show how fast the company itself can grow
-                means += own_growth_text(level["latest_growth"], own, T["growth_own"])
-            else:
-                means += T["growth_means"].format(signed(level["latest_growth"]))
         rows.append((T["q_growth"], T["na"] if g is None else T["growth"].format(g=f"{100 * g:.0f}", n=YEARS), means))
+        if level.get("latest_growth") is not None:
+            rows.append((T["q_own"], T["own"].format(signed(level["latest_growth"])), own_growth_text(level.get("own_growth"), T)))
         r = level["range_52w"]
         rows.append((T["q_range"], T["na"] if r["pos"] is None else f"{100 * r['pos']:.0f}%",
                      T["range_means"].format(low=usd(r["low"]), high=usd(r["high"]))))

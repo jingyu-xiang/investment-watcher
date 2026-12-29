@@ -140,7 +140,7 @@ class Layout(Case):
         self.assertTrue(zh.startswith("# Alpha（AAA）：正常，继续观察（把握低）\n"))
         self.assertIn("By this measure, dearer than on 56% of days in the past 2 years (1 year: 17%, 3 years: 71%, so they don't agree) |", en)
         self.assertIn("about US$93 (C$7.44) and US$245 (C$19.60)", en)              # 16 / 200, the last day both traded
-        self.assertIn("If free cash flow goes from 11% to 20% of revenue; about 35% a year if it stays at 11%. Latest quarter: +138%", en)
+        self.assertIn("If free cash flow goes from 11% to 20% of revenue; about 35% a year if it stays at 11%", en)
         self.assertIn("（日常波动的 2 倍）？ | US$200.00（C$20.00），比上一个收盘价低 10.0% | 过去有 67% 的情况在 20 个交易日内跌到过。"
                       "但算上没等到的，等待比直接买平均贵 4.7% |", zh)                       # the owner's own dip size
         self.assertIn("It doesn't say the price will rise or fall", en)
@@ -256,22 +256,34 @@ class Layout(Case):
         self.assertIn("**Still open, until there is an outcome** (last checked on 2026-12-21, more than a week ago)", en)
         self.assertIn("**还没了结的事，有结果才拿掉**（上次核对是 2026-12-21，已经超过一周）", zh)
 
-    def test_growth_that_was_bought_is_named_next_to_the_growth_that_is_needed(self):
-        own = lambda rate, bought=1e6, open_=False, year=None: {"own": rate, "bought": bought, "open": open_, "together": year and {"year_end": year[0], "rate": year[1]}}  # noqa: E731
+    def test_growth_that_was_bought_is_named_below_the_growth_that_is_needed(self):
+        def own(rate, bought=1e6, open_=False, reported=None, any_=True):
+            return {"any": any_, "own": rate, "bought": bought, "open": open_, "together": reported and {"year_end": "2026-07-31", "rate": 0.174, "reported": reported[0]}}
+        most = ("at most +25% without them, the real figure is lower", "含收购来的；不算的话最多 +25%，实际更低")
         for given, en_text, zh_text in (
-                (None, "+39% on a year earlier |", "最近一季同比 +39% |"),
-                (own(0.2498, open_=True, year=("2026-07-31", 0.174)), "+39%, like for like +17% (fiscal 2026) |", "最近一季同比 +39%；两年都算上收购的公司，2026 财年 +17% |"),
-                (own(0.2498), "+39%, about +25% without acquisitions |", "；不算收购来的约 +25% |"),
-                (own(0.242, open_=True), "+39%, at most +25% without acquisitions |", "；不算收购来的最多 +25%，实际更低 |"),
-                (own(-0.036, open_=True), "+39%, down at least 3% without acquisitions |", "；不算收购来的至少下降 3% |"),
+                (None, "May include acquisitions: not looked into yet", "可能含收购来的，还没查"),
+                (own(0.392, bought=0, any_=False), "Nothing of it was bought", "里面没有收购来的"),
+                (own(0.2498, open_=True, reported=[0.245]), "Includes acquisitions. In the fiscal year to 2026-07 it grew +24%, or +17% with the bought companies counted in both years",
+                 "含收购来的。到 2026-07 为止的财年是 +24%；假设收购的公司两年都在，是 +17%"),
+                (own(0.2498, open_=True, reported=[None]), "Includes acquisitions: " + most[0], most[1]),
+                (own(0.2498), "Includes acquisitions: about +25% without them", "含收购来的；不算的话约 +25%"),
+                (own(0.242, open_=True), "Includes acquisitions: " + most[0], most[1]),
+                (own(-0.036, open_=True), "Includes acquisitions: down at least 3% without them", "含收购来的；不算的话至少下降 3%"),
                 (own(-0.002, open_=True), "at most 0% without", "最多 0%"),
-                (own(-0.034), "about -3% without", "约 -3% |"),
-                (own(0.392, bought=0, open_=True), "+39%, part of it bought, amount not given |", "；有一部分是收购来的，公司没说多少 |")):
+                (own(-0.034), "about -3% without them", "约 -3%"),
+                (own(0.392, bought=0, open_=True), "Includes acquisitions; the company doesn't say how much", "含收购来的，公司没说有多少")):
             self.s.level.update(latest_growth=0.392, own_growth=given)
             self.s.run()
             en, zh = self.halves(self.s.write())
-            self.assertIn(en_text, en)
-            self.assertIn(zh_text, zh)
+            row, row_zh = (next(x for x in half.splitlines() if x.startswith(q)) for half, q in ((en, "| How fast does revenue grow?"), (zh, "| 营收实际长多快？")))
+            self.assertTrue(row.startswith("| How fast does revenue grow? | +39% in the latest quarter, on a year earlier | "))
+            self.assertTrue(row_zh.startswith("| 营收实际长多快？ | 最近一季同比 +39% | "))
+            self.assertIn(en_text, row)
+            self.assertIn(zh_text, row_zh)
+            self.assertIn("justify the price", en.splitlines()[en.splitlines().index(row) - 1])
+        self.s.level.update(latest_growth=None)
+        self.s.run()
+        self.assertNotIn("How fast does revenue grow?", self.s.write())
 
     def test_it_says_when_every_item_was_in_an_earlier_snapshot(self):
         said, said_zh = "Nothing new was found in this run: the items below were in earlier snapshots.\n\n- [", "这次没有找到新的，下面几条之前的快照都写过。\n\n- ["
