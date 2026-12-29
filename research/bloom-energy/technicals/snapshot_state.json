@@ -1,0 +1,16 @@
+{
+ "latest": {
+  "run": "2026-12-29T00:53-05:00",
+  "file": "2026-12-29_0053.md",
+  "date": "2026-12-28",
+  "price": 214.13999938964844,
+  "band": "normal",
+  "conditions": {
+   "be_rsi_below_30": false,
+   "be_drop_10pct": false,
+   "be_cross_above_5d": false,
+   "be_dip_k_sigma": false
+  }
+ },
+ "before": null
+}
