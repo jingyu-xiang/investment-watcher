@@ -24,7 +24,7 @@ Each snapshot is in English first, then the same in Chinese, and has two parts.
 
 **The verdict describes the price; it doesn't predict it.** In a test on 44 stocks, low readings were followed by no better gains than chance gives: [`research/price-level/README.md`](research/price-level/README.md).
 
-News never changes the verdict. The AI model supplies the news, and a script supplies every number.
+News never changes the verdict. The AI model supplies the news, and a script supplies every number about the price and the company's results. Figures in the news and the open matters are quoted from the pages they link to.
 
 ### How the verdict is reached
 
@@ -55,7 +55,7 @@ LOOK CLOSER means a fixed rule was triggered, not that something is wrong. The r
 4. It then checks whether a company has filed a new 10-Q or 10-K. If so, it copies the customer shares, one-off items and revenue guidance from the filing into `filing_notes.json`, with links, and [`tools/quarterly_report.py`](tools/quarterly_report.py) writes the report. Once a week it also updates the coming dates and checks the open matters.
 5. A GitHub Action, [`land-routine-runs.yml`](.github/workflows/land-routine-runs.yml), makes sure every run reaches `main`. A cloud session starts on its own `claude/...` branch, and the model has sometimes pushed there instead. When that happens, the Action adds the run to `main`. It only accepts changes under `research/`, and shows as failed in the Actions tab if it can't add a run.
 
-Because all the numbers come from code, they are repeatable and covered by tests.
+Because the numbers in part 1 and in the quarterly reports come from code, they are repeatable and covered by tests.
 The model handles what needs reading and judgment: finding the news, saying what it means for the business and the thesis, and translating it.
 
 ## Techniques used
