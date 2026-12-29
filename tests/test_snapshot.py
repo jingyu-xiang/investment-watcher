@@ -67,11 +67,12 @@ class Stock:
     def put(path: Path, data) -> None:
         path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
 
-    def run(self, when="2026-12-29T15:31-05:00", price=214.14, met=(), would=(), failed=(), notes=None, status="ok", partial=True):
-        """What one routine run leaves behind."""
+    def run(self, when="2026-12-29T15:31-05:00", price=214.14, met=(), would=(), failed=(), notes=None, status="ok", partial=True, bar=None):
+        """What one routine run leaves behind. bar is the last trading day, if that isn't the day of the run."""
+        bar = bar or when[:10]
         self.put(self.tech / f"{self.ticker}_technicals_latest.json", {
-            "generated_at": when, "last_bar_date": when[:10], "last_bar_is_partial": partial, "last": {"close": price, "chg_pct": 0.8},
-            "chart": [{"d": "2026-12-24", "c": 200.0}, {"d": when[:10], "c": price}]})
+            "generated_at": when, "last_bar_date": bar, "last_bar_is_partial": partial, "last": {"close": price, "chg_pct": 0.8},
+            "chart": [{"d": "2026-12-24", "c": 200.0}, {"d": bar, "c": price}]})
         self.put(self.tech / f"{self.ticker}_TO_technicals_latest.json", {"last": {"close": 16.0}, "last_bar_date": "2026-12-24",
                                                                               "chart": [{"d": "2026-12-24", "c": 16.0}]})
         self.put(self.tech / f"{self.ticker}_price_level_latest.json", self.level)
@@ -147,7 +148,7 @@ class Layout(Case):
         self.assertIn("SPY -0.2%, QQQ -0.2%", en)
         self.assertIn("1 of 4 checks need a closer look: cash behind the profit; not checked yet: customer concentration "
                       "([report](../quarterly/2026-09-30.md))", en)
-        self.assertIn("No important news found.", en)
+        self.assertIn("No important news found from the past 14 days.", en)
         self.assertIn("**Still open:** not looked into yet", en)                 # no file
         self.assertIn("**还没了结的事：** 还没有查过", zh)
 
@@ -172,6 +173,10 @@ class Layout(Case):
                       "- **一场官司**（2026-11-25 起）：一名前经理在起诉公司。对公司意味着：可能要赔钱。怎样算有结果：法院判决。"
                       "（2026-11-26 的报道：[Reuters](https://example.com/suit_(1%29)）\n\n", zh)
         self.assertLess(en.index("No important news"), en.index("Still open"))
+        self.s.matters(dict(SUIT, means_en="it may have to pay.", ends_zh="法院判决。", also={"source": "AP", "url": "https://example.com/more"}))
+        en, zh = self.halves(self.s.write())
+        self.assertIn("it may have to pay. Settled when the court rules. ([Reuters](https://example.com/suit_(1%29), 2026-11-26; also [AP](https://example.com/more))\n", en)
+        self.assertIn("怎样算有结果：法院判决。（2026-11-26 的报道：[Reuters](https://example.com/suit_(1%29)，另见 [AP](https://example.com/more)）\n", zh)
 
     def test_thesis_points_name_the_open_matters_that_bear_on_them(self):
         self.s.matters(SUIT, dict(SUIT, id="second", title_en="A permit", title_zh="一张许可"), dict(SUIT, id="over", title_en="Over", ended=ENDED))
@@ -192,9 +197,11 @@ class Layout(Case):
         self.s.run(when="2026-12-30T09:33-05:00")
         en, zh = self.halves(self.s.write())
         line = "- **Settled on 2026-12-01: A lawsuit.** The case was dismissed. ([Reuters](https://example.com/end))\n"
-        self.assertIn("(last checked on 2026-12-29)\n\n" + line, en)
+        self.assertIn("**Still open:** nothing known (last checked on 2026-12-29)\n\n" + line, en)      # nothing else is open
         self.assertIn("- **2026-12-01 有结果了：一场官司。**法院驳回了起诉。（[Reuters](https://example.com/end)）\n", zh)
-        self.assertNotIn("related", en)
+        self.assertIn("2. Cash follows: not touched by the news above; settled and related: A lawsuit\n", en)
+        self.assertIn("2. 现金跟上：上面的新闻没有涉及；有关的事刚有结果：一场官司\n", zh)
+        self.assertNotIn("still open and related", en)
         self.assertEqual(self.s.write().count("Settled on"), 1)               # the same run once more
         self.s.matters(checked="2026-12-30")
         self.s.run(when="2026-12-30T12:33-05:00")
@@ -215,7 +222,7 @@ class Layout(Case):
             self.s.run(when=when)
             text = self.s.write()
             self.assertIn("**Still open:** nothing known (last checked on 2026-12-29)", text)
-            self.assertIn("**还没了结的事：** 目前没有已知的（上次核对是 2026-12-29）", text)
+            self.assertIn("**还没了结的事：** 目前没有发现（上次核对是 2026-12-29）", text)
 
     def test_an_open_matter_cannot_vanish(self):
         self.s.matters(SUIT)
@@ -249,17 +256,29 @@ class Layout(Case):
         self.assertIn("**Still open, until there is an outcome** (last checked on 2026-12-21, more than a week ago)", en)
         self.assertIn("**还没了结的事，有结果才拿掉**（上次核对是 2026-12-21，已经超过一周）", zh)
 
-    def test_older_news_does_not_pass_for_news_of_the_day(self):
-        old = dict(NEWS, date="2026-12-17")
-        self.s.run(notes={"news": [dict(NEWS, date="2026-12-16"), old]})
+    def test_it_says_when_every_item_was_in_an_earlier_snapshot(self):
+        said, said_zh = "Nothing new was found in this run: the items below were in earlier snapshots.\n\n- [", "这次没有找到新的，下面几条之前的快照都写过。\n\n- ["
+        evening, morning = dict(NEWS, date="2026-12-29"), "2026-12-30T09:33-05:00"
+        self.s.run(when=morning, notes={"news": [evening]})
+        for _ in range(2):                                                    # last night's news is new this morning, also when written twice
+            self.assertNotIn("Nothing new", self.s.write())
+        self.assertIn(" ｜ 12-29 的消息：AAA 拿到大订单", self.s.call("--notify"))
+        self.s.run(when="2026-12-30T12:33-05:00", notes={"news": [evening]})
         en, zh = self.halves(self.s.write())
-        self.assertIn("No new important news found for 2026-12-29; the newest item below is from 2026-12-17.\n\n- [Supports] 2026-12-16", en)
-        self.assertIn("2026-12-29 没有找到新的重要新闻，下面最新的一条是 2026-12-17 的。\n\n- [支持] 2026-12-16", zh)
-        self.assertIn(" ｜ 12-17 的消息：AAA 拿到大订单", self.s.call("--notify") + " ")
-        self.s.run(notes={"news": [old, NEWS]})
-        self.assertNotIn("No new important", self.s.write())
-        self.s.run(notes={"news": [old], "news_unavailable": True})           # then the search failed, which is said instead
-        self.assertNotIn("No new important", self.s.write())
+        self.assertIn(said, en)
+        self.assertIn(said_zh, zh)
+        other = dict(NEWS, date="2026-12-20", url="https://example.com/b", material=False)
+        self.s.run(when="2026-12-30T14:33-05:00", notes={"news": [evening, other]})
+        self.assertNotIn("Nothing new", self.s.write())                       # one of them is new, though it is older
+        self.s.run(when="2026-12-30T15:33-05:00", notes={"news": [evening, other], "news_unavailable": True})
+        self.assertNotIn("Nothing new", self.s.write())                       # the search failed, which is said instead
+        self.s.run(when="2026-12-30T15:45-05:00", notes={"news": []})
+        self.assertNotIn("Nothing new", self.s.write())
+
+    def test_the_day_of_a_headline_is_compared_with_the_trading_day(self):
+        self.s.run(when="2026-12-30T00:53-05:00", bar="2026-12-29", partial=False, notes={"news": [NEWS]})
+        self.s.write()
+        self.assertIn(" ｜ AAA 拿到大订单", self.s.call("--notify"))              # after midnight the message is still about the 29th
 
     def test_dates_not_checked_for_a_week_say_so(self):
         self.assertNotIn("dates last checked", self.s.write())
@@ -404,7 +423,7 @@ class Notes(Case):
                              ({"title_zh": "长" * 25}, "title_zh must be one line of at most 24"), ({"en": "a" * 220 + "."}, "at most 220"), ({"zh": "长" * 90 + "。"}, "at most 90"),
                              ({"means_en": ""}, "means_en is missing"), ({"means_zh": "长" * 51}, "at most 50"), ({"ends_en": ""}, "ends_en is missing"),
                              ({"ends_zh": "长" * 31}, "at most 30"), ({"url": "http://x.y"}, "url must be"), ({"source": ""}, "source must be"),
-                             ({"thesis": [3]}, "thesis must list points of thesis.json (1, 2)"), ({"thesis": 2}, "thesis must list"), ({"ended": "yes"}, "expected shape"),
+                             ({"thesis": [3]}, "thesis must list points of thesis.json (1, 2)"), ({"thesis": 2}, "thesis must list"), ({"ended": "yes"}, "expected shape"), ({"also": {"source": "AP"}}, "also: url"),
                              ({"ended": dict(ENDED, date="2026-11-24")}, "before it began"), ({"ended": dict(ENDED, url=None)}, "ended: url"),
                              ({"ended": dict(ENDED, zh="")}, "ended: zh is missing"), ({"ended": dict(ENDED, en="No full stop")}, "ended: en must end")):
             self.s.matters(dict(SUIT, **change))

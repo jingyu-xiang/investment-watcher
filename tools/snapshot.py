@@ -37,7 +37,8 @@ research/<slug>/open_matters.json, which the routine checks once a week:
 since is the day of the event that left it open, latest the day of the newest report on it, means
 what it could do to the company, ends what would settle it, thesis the points of thesis.json it bears
 on. A matter stays in the snapshots until it has an outcome: then it gets "ended": {"date", "en", "zh",
-"source", "url"}, and the snapshots show the outcome for two weeks. One that was in the last snapshot
+"source", "url"}, and the snapshots show the outcome for two weeks. "also": {"source", "url"} is a
+second page, for older facts that the newest report doesn't repeat. One that was in the last snapshot
 can't just disappear from the file.
 """
 from __future__ import annotations
@@ -107,14 +108,14 @@ TEXT = {
         "q_market": "Market on the day",
         "meaning": "The verdict compares the price with the stock's own past. It doesn't say the price will rise or fall: in a "
                    "[test on 44 stocks](../../price-level/README.md), low readings did no better than chance.",
-        "part2": "## 2. Beyond the data", "news": "**News, and what it means for the company's business**", "no_news": "No important news found.",
-        "nothing_new": "No new important news found for {today}; the newest item below is from {newest}.",
+        "part2": "## 2. Beyond the data", "news": "**News, and what it means for the company's business**", "no_news": "No important news found from the past 14 days.",
+        "nothing_new": "Nothing new was found in this run: the items below were in earlier snapshots.",
         "news_unavailable": "The news search didn't work in this run, so there may be news missing here.",
         "effect": {"supports": "Supports", "against": "Against", "neutral": "Neutral"}, "item": "- [{effect}] {date}: {text} ([{source}]({url}))",
         "matters": "**Still open, until there is an outcome** (last checked on {checked}{old})", "matters_old": ", more than a week ago",
         "matters_none": "**Still open:** nothing known (last checked on {checked}{old})", "matters_unchecked": "**Still open:** not looked into yet",
-        "matter": "- **{title}** (since {since}): {text} For the company: {means}. Settled when {ends}. ([{source}]({url}), {latest})",
-        "settled": "- **Settled on {date}: {title}.** {text} ([{source}]({url}))", "related": "; still open and related: {}",
+        "matter": "- **{title}** (since {since}): {text} For the company: {means}. Settled when {ends}. ([{source}]({url}), {latest}{also})",
+        "settled": "- **Settled on {date}: {title}.** {text} ([{source}]({url}))", "related": "; still open and related: {}", "decided": "; settled and related: {}", "also": "; also [{source}]({url})",
         "report": "**Latest quarterly report (to {end}):** {n} of {total} checks need a closer look{names}{link}",
         "report_clear": "**Latest quarterly report (to {end}):** none of the {total} checks needs a closer look{names}{link}", "report_link": " ([report]({}))",
         "report_unchecked": "; not checked yet: {}", "report_missing": "**Latest quarterly report:** the company's figures couldn't be downloaded in this run",
@@ -161,14 +162,14 @@ TEXT = {
         "cond_now": "如果按现价收盘，还会满足：{}",
         "q_market": "当天大盘",
         "meaning": "结论只说明现在的价格相对自己过去贵不贵，不预测涨跌：[44 只股票的检验](../../price-level/README.md)里，“偏低”之后的表现和碰运气差不多。",
-        "part2": "## 2. 数据以外", "news": "**新闻，以及对公司业务的影响**", "no_news": "没有找到重要新闻。",
-        "nothing_new": "{today} 没有找到新的重要新闻，下面最新的一条是 {newest} 的。",
+        "part2": "## 2. 数据以外", "news": "**新闻，以及对公司业务的影响**", "no_news": "没有找到近 14 天的重要新闻。",
+        "nothing_new": "这次没有找到新的，下面几条之前的快照都写过。",
         "news_unavailable": "这次新闻搜索没有成功，这里可能漏了新闻。",
         "effect": {"supports": "支持", "against": "不利", "neutral": "中性"}, "item": "- [{effect}] {date}：{text}（[{source}]({url})）",
         "matters": "**还没了结的事，有结果才拿掉**（上次核对是 {checked}{old}）", "matters_old": "，已经超过一周",
-        "matters_none": "**还没了结的事：** 目前没有已知的（上次核对是 {checked}{old}）", "matters_unchecked": "**还没了结的事：** 还没有查过",
-        "matter": "- **{title}**（{since} 起）：{text}对公司意味着：{means}。怎样算有结果：{ends}。（{latest} 的报道：[{source}]({url})）",
-        "settled": "- **{date} 有结果了：{title}。**{text}（[{source}]({url})）", "related": "；有关的事还没了结：{}",
+        "matters_none": "**还没了结的事：** 目前没有发现（上次核对是 {checked}{old}）", "matters_unchecked": "**还没了结的事：** 还没有查过",
+        "matter": "- **{title}**（{since} 起）：{text}对公司意味着：{means}。怎样算有结果：{ends}。（{latest} 的报道：[{source}]({url}){also}）",
+        "settled": "- **{date} 有结果了：{title}。**{text}（[{source}]({url})）", "related": "；有关的事还没了结：{}", "decided": "；有关的事刚有结果：{}", "also": "，另见 [{source}]({url})",
         "report": "**最近的季度报告（截至 {end}）：** {total} 项检查里有 {n} 项要细看{names}{link}",
         "report_clear": "**最近的季度报告（截至 {end}）：** {total} 项检查都没有触发提醒{names}{link}", "report_link": "（[报告]({})）",
         "report_unchecked": "；还没检查：{}", "report_missing": "**最近的季度报告：** 这次没有下载到公司的数据",
@@ -299,6 +300,8 @@ def load_matters(folder: Path, today: str, thesis: dict | None) -> tuple[list[di
                     check_text(m, where, (lang if name == "text" else f"{name}_{lang}",), limit)
             check_sentence(m, where)
             check_source(m, where)
+            if "also" in m:
+                check_source(m["also"], f"{where}, also")
             if not isinstance(m["thesis"], list) or not (thesis or {}).get("broken") and set(m["thesis"]) - points:
                 raise ValueError(f"{where}: thesis must list points of thesis.json ({', '.join(map(str, sorted(points))) or 'none'}), or be empty")
             if "ended" in m:
@@ -585,7 +588,7 @@ def data_rows(d: dict, before: dict | None, lang: str) -> list[tuple[str, str, s
     return rows
 
 
-def thesis_lines(d: dict, notes: dict, matters: list[dict], lang: str) -> list[str]:
+def thesis_lines(d: dict, notes: dict, matters: list[dict], settled: dict[str, str], lang: str) -> list[str]:
     T, thesis = TEXT[lang], d["thesis"]
     if not thesis:
         return []
@@ -601,9 +604,9 @@ def thesis_lines(d: dict, notes: dict, matters: list[dict], lang: str) -> list[s
             state = T["point_supports"].format(date=n["date"], why=n[lang])
         else:
             state = T["point_against"].format(date=n["date"], why=n[lang], broken=p[f"broken_if_{lang}"])
-        related = [m[f"title_{lang}"] for m in matters if int(p["id"]) in m["thesis"]]
-        if related:
-            state += T["related"].format(T["join"].join(related))
+        for key, rows in (("related", still_open(matters)), ("decided", [m for m in matters if m["id"] in settled])):
+            titles = [m[f"title_{lang}"] for m in rows if int(p["id"]) in m["thesis"]]
+            state += T[key].format(T["join"].join(titles)) if titles else ""
         out.append(T["point"].format(id=p["id"], text=p[lang], state=state))
     return out
 
@@ -616,14 +619,14 @@ def matter_lines(matters: tuple[list[dict], str | None], settled: dict[str, str]
     link = lambda x: {"source": x["source"].strip(), "url": x["url"].replace(")", "%29")}  # noqa: E731
     lines = [T["settled"].format(date=m["ended"]["date"], title=m[f"title_{lang}"], text=m["ended"][lang].strip(), **link(m["ended"]))
              for m in rows if m["id"] in settled]
-    lines += [T["matter"].format(title=m[f"title_{lang}"], since=m["since"], text=m[lang].strip(), means=m[f"means_{lang}"].strip().rstrip(".。"),
+    lines += [T["matter"].format(also=T["also"].format(**link(m["also"])) if "also" in m else "", title=m[f"title_{lang}"], since=m["since"], text=m[lang].strip(), means=m[f"means_{lang}"].strip().rstrip(".。"),
                                  ends=m[f"ends_{lang}"].strip().rstrip(".。"), latest=m["latest"], **link(m)) for m in still_open(rows)]
     old = T["matters_old"] if too_old(dt.date.fromisoformat(checked), today) else ""
-    return ["", T["matters" if lines else "matters_none"].format(checked=checked, old=old)] + ([""] + lines if lines else [])
+    return ["", T["matters" if still_open(rows) else "matters_none"].format(checked=checked, old=old)] + ([""] + lines if lines else [])
 
 
 def render(d: dict, notes: dict, dates: tuple[list[dict], str | None], matters: tuple[list[dict], str | None], settled: dict[str, str],
-           before: dict | None, lang: str) -> list[str]:
+           nothing_new: bool, before: dict | None, lang: str) -> list[str]:
     """One language of the snapshot. Both languages go through here, so they can't drift apart."""
     T = TEXT[lang]
     band, marks = verdict(d)
@@ -646,9 +649,8 @@ def render(d: dict, notes: dict, dates: tuple[list[dict], str | None], matters: 
     out += ["", T["meaning"]]
 
     out += ["", T["part2"], "", T["news"], ""]
-    newest = max((n["date"] for n in notes["news"]), default=d["date"])
-    if newest < d["date"] and not notes.get("news_unavailable"):
-        out += [T["nothing_new"].format(today=d["date"], newest=newest), ""]
+    if nothing_new:
+        out += [T["nothing_new"], ""]
     out += [T["item"].format(effect=T["effect"][n["effect"]], date=n["date"], text=n[lang].strip(), source=n["source"].strip(), url=n["url"].replace(")", "%29"))
             for n in notes["news"]]
     if not notes["news"]:
@@ -666,7 +668,7 @@ def render(d: dict, notes: dict, dates: tuple[list[dict], str | None], matters: 
                                        link=T["report_link"].format(d["report"]) if d["report"] else "")]
     elif not level or level["problem"] == "no company data":
         out += ["", T["report_missing"]]
-    out += thesis_lines(d, notes, still_open(matters[0]), lang)
+    out += thesis_lines(d, notes, matters[0], settled, lang)
     dates, old = dates
     if dates:
         out += ["", T["dates"].format(T["dates_join"].join(
@@ -704,8 +706,9 @@ def alerts_state(d: dict) -> dict:
 
 
 def new_stories(d: dict, notes: dict, state: dict) -> list[dict]:
+    """What no earlier run had. An event of last night is new this morning, so its date doesn't tell."""
     told = {n["url"] for n in state["news"] if n["run"] != d["run_id"]}
-    return [n for n in notes["news"] if n.get("material") and story(n["url"]) not in told]
+    return [n for n in notes["news"] if story(n["url"]) not in told]
 
 
 def remember_news(d: dict, items: list[dict], state: dict) -> None:
@@ -754,20 +757,24 @@ def write_snapshot(d: dict, notes: dict, dates: tuple[list[dict], str | None], m
                          "Put it back; when it has an outcome, add \"ended\" to it")
     snaps = d["folder"] / "snapshots"
     path = snaps / saved["latest"]["file"] if again else snapshot_path(snaps, d["when"])
-    lines = render(d, notes, dates, matters, settled, before, "en") + ["", "---", ""] + render(d, notes, dates, matters, settled, before, "zh")
+    state = alerts_state(d)
+    new = new_stories(d, notes, state)
+    nothing_new = bool(notes["news"]) and not new and not notes.get("news_unavailable")
+    lines = render(d, notes, dates, matters, settled, nothing_new, before, "en") + ["", "---", ""] + \
+        render(d, notes, dates, matters, settled, nothing_new, before, "zh")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
     band, marks = verdict(d)
     met = d["conditions"]["met"] if d["conditions"] else None
     on, old = [i for i, yes in (met or {}).items() if yes], (before or {}).get("conditions")
-    new = [i for i in on if not old.get(i)] if old is not None else []
+    just_met = [i for i in on if not old.get(i)] if old is not None else []
     moved = before and before["band"] and band and before["band"] != band
     save(tech / "snapshot_state.json", {"latest": {"run": d["run_id"], "file": path.name, "date": d["date"],
                                                    "time": f"{d['when']:%H:%M}" if d["partial"] else None, "price": d["price"],
                                                    "band": band, "conditions": met, "open_matters": [m["id"] for m in still_open(matters[0])], "settled": settled},
                                         "before": before})
-    state, T = alerts_state(d), TEXT["zh"]
+    T = TEXT["zh"]
     marks = [T[m] for m in marks] + ([T["cheap_mark"]] if cheap_reasons(d, T) else [])
     save(out / "message.json", {
         "kind": "snapshot", "ticker": d["ticker"],
@@ -775,9 +782,9 @@ def write_snapshot(d: dict, notes: dict, dates: tuple[list[dict], str | None], m
         "price": f"${d['price']:,.2f}", "chg": "" if d["chg"] is None else signed(d["chg"], 1),
         "rank": rank_zh(d["level"]["pct"]["2y"] if band else None),
         "moved": T["moved"].format(T["band"][before["band"]], T["band"][band]) if moved else "",
-        "new": condition_names(d, new, "zh", dated=True), "conditions": condition_names(d, [i for i in on if i not in new], "zh", dated=True),
+        "new": condition_names(d, just_met, "zh", dated=True), "conditions": condition_names(d, [i for i in on if i not in just_met], "zh", dated=True),
         "would": condition_names(d, would_be_met(d), "zh"),
-        "news": [headline(d, n) for n in new_stories(d, notes, state)]})
+        "news": [headline(d, n) for n in new if n.get("material")]})
     remember_news(d, notes["news"], state)
     save(tech / "alerts_state.json", state)
     return path, lines[0][2:]

@@ -8,10 +8,10 @@
       "latest": "2026-12-21",
       "title_en": "Gas pipeline for Project Jupiter",
       "title_zh": "Project Jupiter 的天然气管道",
-      "en": "It will supply the Bloom fuel cells at this Oracle data center. Regulators approved it on December 17, but a day later its start was put off for the second time, to May 17, 2027.",
-      "zh": "它给甲骨文这个数据中心里的 Bloom 燃料电池供气。监管机构 12 月 17 日批准了，但第二天启用时间又第二次推迟，改到 2027 年 5 月 17 日。",
-      "means_en": "Bloom can book a sale only once a system is delivered, so a delay may push revenue back",
-      "means_zh": "Bloom 交付设备后才能记营收，管道推迟可能让这部分营收也推后",
+      "en": "Its start was put off for the second time, to May 17, 2027, a day after regulators had approved it. It will supply the Bloom fuel cells at this Oracle data center.",
+      "zh": "管道启用第二次推迟，改到 2027 年 5 月 17 日；就在前一天，监管机构刚批准了它。它要给甲骨文这个数据中心里的 Bloom 燃料电池供气。",
+      "means_en": "it books a sale only once a system is delivered, so sales may come later; its CEO said 2026 doesn't hinge on one project",
+      "means_zh": "设备交付后才能记营收，这部分可能推后；CEO 说过 2026 年预期不靠单个项目",
       "ends_en": "the pipeline goes into service, or won't be built",
       "ends_zh": "管道启用，或者不建了",
       "thesis": [
@@ -25,27 +25,31 @@
       "since": "2026-11-06",
       "latest": "2026-11-06",
       "title_en": "Air permit for Project Jupiter",
-      "title_zh": "Project Jupiter 的空气许可",
-      "en": "The hearing planned for December 7 was called off, and there is no new date. The power plant with Bloom's fuel cells at this data center needs the permit from New Mexico.",
-      "zh": "原定 12 月 7 日的听证会取消了，还没有新日期。这个数据中心用 Bloom 燃料电池的发电厂，需要新墨西哥州发的许可。",
-      "means_en": "one of its largest projects can't run until the permit is there",
-      "means_zh": "这是 Bloom 最大的项目之一，拿不到许可就不能发电",
+      "title_zh": "Project Jupiter 的空气排放许可",
+      "en": "New Mexico's hearing on December 7 was called off without a new date; earlier ones had been moved too. Oracle's data center needs this permit for its power plant of Bloom fuel cells.",
+      "zh": "新墨西哥州原定 12 月 7 日的听证会取消了，还没有新日期，之前也改过期。甲骨文的这个数据中心要用 Bloom 的燃料电池发电，得先拿到许可。",
+      "means_en": "the fuel cells there can't run without the permit",
+      "means_zh": "没有许可，那里的燃料电池就不能发电",
       "ends_en": "the state grants or refuses the permit",
       "ends_zh": "州政府批准或拒绝许可",
       "thesis": [
         1
       ],
       "source": "Albuquerque Journal",
-      "url": "https://www.abqjournal.com/news/project-jupiter-air-permit-faces-new-delay/3157572"
+      "url": "https://www.abqjournal.com/news/project-jupiter-air-permit-faces-new-delay/3157572",
+      "also": {
+        "source": "Source New Mexico",
+        "url": "https://sourcenm.com/2026/07/31/hearing-for-project-jupiter-data-centers-air-quality-permit-application-rescheduled-to-september/"
+      }
     },
     {
       "id": "scandium-lawsuits",
       "since": "2026-07-30",
       "latest": "2026-12-07",
-      "title_en": "Shareholder lawsuits over scandium",
-      "title_zh": "股东为钪供应起诉",
-      "en": "Shareholders sued in July and again on December 4. They say Bloom hid how much it depends on China for scandium, a key material. Bloom has said that its supply doesn't depend on China. No court has ruled.",
-      "zh": "7 月和 12 月 4 日先后有股东起诉，说 Bloom 隐瞒了关键材料钪对中国的依赖。Bloom 说过供应不依赖中国。法院还没有判断。",
+      "title_en": "Shareholder lawsuits over the source of its scandium",
+      "title_zh": "股东就钪的来源起诉公司",
+      "en": "Shareholders have sued several times since July, most recently on December 4. They say Bloom hid how much it depends on China for scandium, a key material. Bloom has said it doesn't. No court has ruled.",
+      "zh": "7 月以来股东起诉了好几次，最近一次在 12 月 4 日，都说 Bloom 隐瞒了关键材料钪对中国的依赖。Bloom 说过不依赖中国。法院还没有判断。",
       "means_en": "if it is true, Chinese export limits could slow production; damages are possible too",
       "means_zh": "如果属实，中国限制出口就可能影响生产，公司还可能要赔偿",
       "ends_en": "a court rules, the cases are dismissed, or they are settled",
@@ -54,7 +58,11 @@
         4
       ],
       "source": "InvestmentNews",
-      "url": "https://www.investmentnews.com/regulation-legal-compliance/shareholder-sues-bloom-energy-over-alleged-hidden-china-scandium-pipeline/269347"
+      "url": "https://www.investmentnews.com/regulation-legal-compliance/shareholder-sues-bloom-energy-over-alleged-hidden-china-scandium-pipeline/269347",
+      "also": {
+        "source": "OpenClassActions",
+        "url": "https://openclassactions.com/lawsuits/bloom-energy-securities-class-action.php"
+      }
     },
     {
       "id": "spacex-starbase-order",
@@ -64,8 +72,8 @@
       "title_zh": "SpaceX 可能的订单",
       "en": "SpaceX asked Texas for a permit to run about 4.3 gigawatts of Bloom fuel cells at its Starbase site. It is only an application: neither company has announced an order.",
       "zh": "SpaceX 向得州申请许可，想在 Starbase 基地使用约 4.3 吉瓦的 Bloom 燃料电池。这只是申请，两家公司都没有宣布订单。",
-      "means_en": "an order that size would be about 86% of what Bloom plans to be able to make in a year",
-      "means_zh": "这么大的订单约等于 Bloom 计划年产能的 86%",
+      "means_en": "it would add a large customer; the amount is 86% of the 5 gigawatts a year that its factories could eventually make",
+      "means_zh": "成了会多一个大客户；数量约等于 Bloom 工厂将来最高年产能（5 吉瓦）的 86%",
       "ends_en": "an order is announced, or the plan is dropped",
       "ends_zh": "宣布订单，或者放弃计划",
       "thesis": [

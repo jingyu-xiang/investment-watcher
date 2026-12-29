@@ -497,12 +497,6 @@ def check_freshness(en: str, path: Path, folder: Path, s: Stock, submissions: di
             say("OK" if 0 <= age <= 14 else "STALE", "news event", f"{d}, {age} days old")
         except ValueError:
             say("WRONG", "news event", f"no date: {d[:60]}")
-    dates = re.findall(r"^- \[\w+\] (\d{4}-\d{2}-\d{2}): ", en, re.M)
-    if dates and max(dates) < s.today:
-        say("OK" if f"No new important news found for {s.today}; the newest item below is from {max(dates)}." in en or "didn't work in this run" in en
-            else "WRONG", "no news from the day itself", f"the newest is from {max(dates)}")
-    for d in re.findall(r"^\d+\. .*\*\*(?:supported|weakened)\*\* by the news of (\S+),", en, re.M):
-        say("OK" if d in dates else "WRONG", "thesis reason", f"rests on the news of {d}")
     for d in re.findall(r"(?:^|; )(\d{4}-\d{2}(?:-\d{2})?),", coming[1] if coming else ""):
         say("OK" if d >= written.date().isoformat()[:len(d)] else "STALE", "coming date", d)
     calendar = folder / "dates.json"
@@ -513,11 +507,28 @@ def check_freshness(en: str, path: Path, folder: Path, s: Stock, submissions: di
 
 
 MATTER = {"en": r"^- \*\*(?P<title>.+?)\*\* \(since (?P<since>\S+)\): (?P<text>.+) For the company: (?P<means>.+)\. Settled when (?P<ends>.+)\. "
-                r"\(\[(?P<source>[^\]]+)\]\((?P<url>\S+)\), (?P<latest>\S+)\)$",
+                r"\(\[(?P<source>[^\]]+)\]\((?P<url>\S+)\), (?P<latest>[\d-]+)(?:; also \[(?P<also>[^\]]+)\]\((?P<also_url>\S+)\))?\)$",
           "zh": r"^- \*\*(?P<title>.+?)\*\*（(?P<since>\S+) 起）：(?P<text>.+)对公司意味着：(?P<means>.+)。怎样算有结果：(?P<ends>.+)。"
-                r"（(?P<latest>\S+) 的报道：\[(?P<source>[^\]]+)\]\((?P<url>\S+)\)）$"}
+                r"（(?P<latest>\S+) 的报道：\[(?P<source>[^\]]+)\]\((?P<url>[^\s，]+)\)(?:，另见 \[(?P<also>[^\]]+)\]\((?P<also_url>\S+)\))?）$"}
 SETTLED = {"en": r"^- \*\*Settled on (?P<date>\S+): (?P<title>.+?)\.\*\* (?P<text>.+) \(\[(?P<source>[^\]]+)\]\((?P<url>\S+)\)\)$",
            "zh": r"^- \*\*(?P<date>\S+) 有结果了：(?P<title>.+?)。\*\*(?P<text>.+)（\[(?P<source>[^\]]+)\]\((?P<url>\S+)\)）$"}
+
+RELATED = {"en": ("; still open and related: ", "; settled and related: ", ", "), "zh": ("；有关的事还没了结：", "；有关的事刚有结果：", "、")}
+
+
+def check_news(en: str, path: Path) -> None:
+    """Whether "nothing new" is said when it is so, and whether each reason on the thesis has its news item."""
+    items = re.findall(r"^- \[\w+\] (\d{4}-\d{2}-\d{2}): .*\]\((https://[^\s)]+)\)\)$", en, re.M)
+    earlier = [p.read_text(encoding="utf-8") for p in sorted(path.parent.glob("*.md")) if p.name < path.name]
+    said = "Nothing new was found in this run" in en
+    unseen = [url for _, url in items if not any(url in t for t in earlier)]
+    repeated = items and earlier and all(url in earlier[-1] for _, url in items) and "didn't work in this run" not in en
+    if said or repeated:
+        say("WRONG" if said and (unseen or not items) or repeated and not said else "OK", "nothing new",
+            f"said, but no earlier snapshot has {', '.join(unseen) or 'any item'}" if said and (unseen or not items) else
+            "not said, though the last snapshot has every item" if not said else "every item was in an earlier snapshot")
+    for d in re.findall(r"^\d+\. .*\*\*(?:supported|weakened)\*\* by the news of (\S+),", en, re.M):
+        say("OK" if d in {x for x, _ in items} else "WRONG", "thesis reason", f"rests on the news of {d}")
 
 
 def check_matters(en: str, zh: str, path: Path, folder: Path) -> None:
@@ -539,6 +550,11 @@ def check_matters(en: str, zh: str, path: Path, folder: Path) -> None:
         earlier = (path.parent / names[names.index(path.name) - 1]).read_text(encoding="utf-8").split("\n---\n")[0]
         now = {r["title"] for r in found["en"] + ended["en"]}
         lost = [m["title"] for m in re.finditer(MATTER["en"], earlier, re.M) if m["title"] not in now]
+        first = {}                                                            # an outcome is shown for two weeks from its first snapshot on
+        for name in names[:names.index(path.name)]:
+            for m in re.finditer(SETTLED["en"], (path.parent / name).read_text(encoding="utf-8"), re.M):
+                first.setdefault(m["title"], day(name[:10]))
+        lost += [f"{title} (outcome)" for title, since in first.items() if title not in now and (day(path.stem[:10]) - since).days <= 14]
         say("WRONG" if lost else "OK", "open matters of the last snapshot", f"gone without an outcome: {', '.join(lost)}" if lost else "all still there or settled")
     source = folder / "open_matters.json"
     if not source.exists() or path.name != names[-1]:
@@ -548,7 +564,8 @@ def check_matters(en: str, zh: str, path: Path, folder: Path) -> None:
     link = lambda x: {"source": x["source"].strip(), "url": x["url"].replace(")", "%29")}  # noqa: E731
     for lang in halves:
         expected = [{"title": m[f"title_{lang}"], "since": m["since"], "text": m[lang].strip(), "means": strip(m[f"means_{lang}"]), "ends": strip(m[f"ends_{lang}"]),
-                     "latest": m["latest"], **link(m)} for m in data["matters"] if not m.get("ended")]
+                     "latest": m["latest"], **link(m), "also": m["also"]["source"].strip() if "also" in m else None,
+                     "also_url": m["also"]["url"].replace(")", "%29") if "also" in m else None} for m in data["matters"] if not m.get("ended")]
         differ = [f"{e['title']} ({', '.join(k for k in e if not f or f[k] != e[k])})" for e in expected
                   for f in [next((f for f in found[lang] if f["title"] == e["title"]), None)] if f != e]
         extra = [f["title"] for f in found[lang] if f["title"] not in {e["title"] for e in expected}]
@@ -558,9 +575,15 @@ def check_matters(en: str, zh: str, path: Path, folder: Path) -> None:
         say("WRONG" if differ or extra else "OK", f"open matters against the file, {lang}", f"not the same: {', '.join(differ + extra)}" if differ or extra else f"{len(expected)} open")
         for point in (json.loads((folder / "thesis.json").read_text(encoding="utf-8"))["points"] if (folder / "thesis.json").exists() else []):
             line = next((x for x in halves[lang].splitlines() if x.startswith(f"{point['id']}. {point[lang]}")), "")
-            missing = [m[f"title_{lang}"] for m in data["matters"] if not m.get("ended") and point["id"] in m["thesis"] and m[f"title_{lang}"] not in line]
-            if missing:
-                say("WRONG", f"thesis point {point['id']}, {lang}", f"doesn't name the open {', '.join(missing)}")
+            outcomes_shown = {e["title"] for e in ended[lang]}
+            tail = ""
+            for lead, rows in ((RELATED[lang][0], [m for m in data["matters"] if not m.get("ended")]),
+                               (RELATED[lang][1], [m for m in data["matters"] if m.get("ended") and m[f"title_{lang}"] in outcomes_shown])):
+                titles = [m[f"title_{lang}"] for m in rows if point["id"] in m["thesis"]]
+                tail += lead + RELATED[lang][2].join(titles) if titles else ""
+            printed = min((line.find(lead) for lead in RELATED[lang][:2] if lead in line), default=len(line))
+            if line[printed:] != tail:
+                say("WRONG", f"thesis point {point['id']}, {lang}", f"should end with \"{tail}\", ends with \"{line[printed:]}\"")
     say("OK" if f"last checked on {data['checked']}" in en and data["checked"] in zh else "WRONG", "open_matters.json", f"last checked {data['checked']}")
     age = (day(path.stem[:10]) - day(data["checked"])).days
     if age > 7:
@@ -627,11 +650,13 @@ def check_message(message: str, ticker: str, en: str, zh: str) -> None:
         say("OK" if f"than on {rank[1]}% of days" in en else "WRONG", "message rank", rank[0])
     today = re.search(r"^\d{4}-\d{2}-\d{2}", en, re.M)[0]
     events = re.findall(r"^- \[\w+\] (\d{4}-\d{2}-\d{2}): ", en, re.M)
+    left = [d[5:] if d < today else "" for d in events]                         # one headline per item, with its day unless it is today's
     for story in (p for p in message.split(" ｜ ") if ticker in p and p != mine):
         dated = re.match(r"(\d\d-\d\d) 的消息：", story)
-        ok = any(d[5:] == dated[1] and d < today for d in events) if dated else any(d >= today for d in events)
-        say("OK" if ok else "WRONG", "message news", f"\"{story}\": " + ("its day is that of an item above" if ok and dated else "from the day itself" if ok
-                                                                        else "no such item in the snapshot, or old news without its day"))
+        ok = (dated[1] if dated else "") in left
+        say("OK" if ok else "WRONG", "message news", f"\"{story}\"" + ("" if ok else ": no item of that day in the snapshot, or old news without its day"))
+        if ok:
+            left.remove(dated[1] if dated else "")
 
 
 def check(path: Path, message: str | None) -> None:
@@ -661,6 +686,7 @@ def check(path: Path, message: str | None) -> None:
         check_numbers(en, folder, cfg, s, other.result()[0] if other else None, facts.result(), days)
         check_profit_source(en, folder, facts.result())
         check_freshness(en, path, folder, s, filings.result(), days)
+        check_news(en, path)
         check_matters(en, zh, path, folder)
         check_text(en, zh)
         links.result()
