@@ -1,8 +1,10 @@
 # investment-watcher
 
+> **Not financial advice.** This is a personal project. Nothing here says whether to buy or sell, and the watch conditions and investment theses are the owner's own.
+> An AI model finds and summarizes the news, and prices come from a free, unofficial source, so anything here can be wrong or out of date. Check the original source before relying on it.
+
 This repo keeps an automated watch on a short list of US stocks and their Canadian versions, the CAD-hedged CDRs on the TSX.
 Four times each weekday, a scheduled Claude Code routine writes a snapshot for each stock and sends one phone message: is the price low, normal or high compared with its own past two years, and what is in the news.
-Nothing here says whether to buy or sell.
 
 The stocks are listed in [`watchlist.json`](watchlist.json): now Bloom Energy (BE) and Palo Alto Networks (PANW). Each one has its own folder under [`research/`](research/).
 
@@ -147,4 +149,3 @@ The `watcher-review` skill in `.claude/skills/` tells Claude how to review a cha
 - The AI model copies the customer shares and one-off items from the filings, and it may miss a one-off. Check them against the linked page before relying on them.
 - The limits behind LOOK CLOSER are rules of thumb. They haven't been tested against later share prices.
 - The chances are measured on past prices and may not hold in the future.
-- Nothing here is financial advice. The conditions are the owner's own rules.
