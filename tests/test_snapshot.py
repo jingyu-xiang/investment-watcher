@@ -15,6 +15,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
+import quarterly_report  # noqa: E402
 import snapshot as sn  # noqa: E402
 
 NAMES = {"rsi": {"short": "RSI<30", "short_zh": "RSI 低于 30", "value": "28.4", "session": "2026-12-28", "live": False},
@@ -108,6 +109,9 @@ class Case(unittest.TestCase):
 
 
 class Layout(Case):
+    def test_every_check_of_the_quarterly_report_has_a_chinese_name(self):
+        self.assertEqual(set(sn.TEXT["zh"]["checks"]), set(quarterly_report.SHORT.values()))
+
     def test_both_languages_have_the_same_lines_and_numbers(self):
         news = dict(NEWS, en="An order of 50 MW.", zh="一笔 50 MW 的订单。")
         for band in ("normal", "low"):

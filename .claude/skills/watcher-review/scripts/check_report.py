@@ -433,6 +433,43 @@ def check_numbers(en: str, folder: Path, cfg: dict, s: Stock, cdr_bars: list[dic
             compare(f"{symbol} day change", number(r[0], symbol + r" ([+-][\d.]+)%"), None if s.open else found, 0.06, "%")
 
 
+def check_profit_source(en: str, folder: Path, facts: dict) -> None:
+    """Whether the report should ask to look closer at where the profit comes from: other items of 25% of operating
+    income, a tax rate outside 0 to 40%, or a noted one-off in operating income; each from 2% of revenue."""
+    printed = re.search(r"Latest quarterly report \(to ([\d-]+)\):\*\* (.*)", en)
+    if not printed:
+        return
+    tags = {"revenue": ("Revenues", "RevenueFromContractWithCustomerExcludingAssessedTax", "RevenueFromContractWithCustomerIncludingAssessedTax"),
+            "operating": ("OperatingIncomeLoss",), "tax": ("IncomeTaxExpenseBenefit",),
+            "net": ("NetIncomeLoss", "NetIncomeLossAvailableToCommonStockholdersBasic", "ProfitLoss")}
+    rows = {k: periods(facts, t) for k, t in tags.items()}
+    end = printed[1]
+    ago = next((x["e"] for x in rows["revenue"] if 350 <= (day(end) - day(x["e"])).days <= 380), None)
+    quarters = {e: {k: one_quarter(r, e) for k, r in rows.items()} for e in (end, ago) if e}
+    now = quarters[end]
+    if None in now.values():
+        say("NOT CHECKED", "where the profit comes from", "the SEC data lacks a figure for the quarter")
+        return
+    notes = folder / "filing_notes.json"
+    noted = json.loads(notes.read_text(encoding="utf-8"))["quarters"].get(end, {}).get("one_offs") or [] if notes.exists() else []
+    expected, detail = False, []
+    for e, x in quarters.items():
+        if None in x.values():
+            continue
+        floor = 0.02 * max(x["revenue"], now["revenue"])
+        earned = abs(x["operating"]) if e == end else max(abs(x["operating"]), abs(now["operating"]))
+        before_tax = x["net"] + x["tax"]
+        elsewhere = before_tax - x["operating"]
+        odd_rate = not 0 <= x["tax"] / before_tax <= 0.4 if before_tax > 0 else x["tax"] != 0
+        expected |= abs(elsewhere) >= max(0.25 * earned, floor)
+        expected |= odd_rate and abs(x["tax"] - 0.21 * before_tax) >= floor
+        expected |= any(i["line"] == "operating" and i["quarter"] == e and abs(i["usd"]) >= floor for i in noted)
+        detail.append(f"{e}: operating {x['operating'] / 1e6:,.0f}M, elsewhere {elsewhere / 1e6:,.0f}M, tax {x['tax'] / 1e6:,.0f}M, profit {x['net'] / 1e6:,.0f}M")
+    shown = "where the profit comes from" in printed[2].split("; not checked")[0]
+    say("OK" if shown == expected else "WRONG", "where the profit comes from",
+        f"report {'asks' if shown else 'does not ask'} to look closer, recomputed {'yes' if expected else 'no'} ({'; '.join(detail)})")
+
+
 def check_freshness(en: str, path: Path, folder: Path, s: Stock, submissions: dict, market: dict) -> None:
     written = dt.datetime.strptime(path.stem[:15], "%Y-%m-%d_%H%M")
     sessions = [b["d"] for b in next(iter(market.values()))]
@@ -554,6 +591,7 @@ def check(path: Path, message: str | None) -> None:
         s = Stock(*own.result(), facts.result(), today, price, is_open)
         days = {b: f.result()[0] for b, f in market.items()}
         check_numbers(en, folder, cfg, s, other.result()[0] if other else None, facts.result(), days)
+        check_profit_source(en, folder, facts.result())
         check_freshness(en, path, folder, s, filings.result(), days)
         check_text(en, zh)
         links.result()

@@ -33,6 +33,7 @@ CONCEPTS: dict[str, tuple[str, tuple[str, ...]]] = {
     "revenue": ("flow", ("Revenues", "RevenueFromContractWithCustomerExcludingAssessedTax",
                          "RevenueFromContractWithCustomerIncludingAssessedTax", "SalesRevenueNet")),  # the last one: until 2018
     "operating_income": ("flow", ("OperatingIncomeLoss",)),
+    "income_tax": ("flow", ("IncomeTaxExpenseBenefit",)),
     "net_income": ("flow", ("NetIncomeLoss", "NetIncomeLossAvailableToCommonStockholdersBasic", "ProfitLoss")),
     "operating_cash_flow": ("flow", ("NetCashProvidedByUsedInOperatingActivities",)),
     "capex": ("flow", ("PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets")),
