@@ -94,6 +94,27 @@ def evaluate(cond: dict, t: dict, others: dict | None = None) -> dict:
                 if partial:
                     out["detail"] += f"; live {money(live['c'], cur)}"
 
+    elif kind == "close_crosses_above_sma":
+        # Met only for the session that closed above its average after the one before closed at or below its own
+        # (the same rule as crossed_above() in tools/entry_backtest.py).
+        k, n = f"s{cond['sma']}", cond["sma"]
+        if done.get(k) is None or before.get(k) is None:
+            out["met"] = False
+            out["detail"] = f"{n}-day average not available yet"
+        else:
+            above, was_above = done["c"] > done[k], before["c"] > before[k]
+            out["met"] = above and not was_above
+            out["detail"] = (f"{done['d']} closed {'above' if above else 'at or below'} its {n}-day avg "
+                             f"({money(done['c'], cur)} vs {money(done[k], cur)}), {before['d']} closed "
+                             f"{'above' if was_above else 'at or below'} ({money(before['c'], cur)} vs {money(before[k], cur)})")
+            need = (t.get("close_needed_to_finish_above") or {}).get("levels", {}).get(f"SMA{n}")
+            if above:
+                out["detail"] += " | can be met again after a close at or below the average"
+            elif need:
+                out["detail"] += f" | met by a close above {money(need, cur)} {'today' if partial else 'next session'}"
+                if partial:
+                    out["detail"] += f"; live {money(live['c'], cur)}"
+
     elif kind == "price_at_or_below":
         latest = live if partial else done
         out["met"] = latest["l"] <= cond["value"]

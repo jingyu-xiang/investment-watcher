@@ -117,7 +117,7 @@ def signal_thresholds(cfg: dict | None) -> tuple[float, float, int]:
             rsi = float(c["value"])
         elif c["type"] == "day_change_at_or_below":
             drop = float(c["value"])
-        elif c["type"] == "close_above_sma":
+        elif c["type"] in ("close_above_sma", "close_crosses_above_sma"):
             sma = int(c["sma"])
     return rsi, drop, sma
 
@@ -302,6 +302,10 @@ def condition_report(bars, cfg: dict) -> str:
             ups = sum(1 for s in span if crossed_above(C, sma, s))
             out.append(f"- {name}: closed above it on {pct_of(above)} of sessions; closed back above it about "
                        f"{ups / (len(span) / 21):.1f} times a month")
+        elif kind == "close_crosses_above_sma":
+            sma = rolling_mean(C, int(c["sma"]))
+            met = [crossed_above(C, sma, s) for s in span]
+            out.append(f"- {name}: met on {pct_of(met)} of sessions (about {sum(met) / (len(span) / 21):.1f} times a month)")
         elif kind == "dip_below_prev_close":
             rr = reset_stats(bars, sig, float(c["k"]), (10, 20, 60))
             within = " / ".join(f"{rr['within'][w]:.0f}%" for w in ("10", "20", "60"))

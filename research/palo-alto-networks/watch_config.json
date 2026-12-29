@@ -14,11 +14,11 @@
     "material": ["earnings or guidance (fiscal year ends July 31)", "acquisitions, their closing and integration (for example CyberArk)", "analyst rating or target changes", "executive changes", "major cyberattacks or product vulnerabilities involving Palo Alto Networks", "big moves in cybersecurity or AI-software stocks (CrowdStrike, Zscaler, Fortinet) that clearly moved PANW"]
   },
   "fundamentals": {"peers": ["CRWD", "FTNT", "ZS", "NET", "OKTA", "S"], "fcf_margins": [0.30, 0.35, 0.40], "discount_rates": [0.08, 0.10, 0.12]},
-  "conditions_note": "The owner's own conditions. Copied on 2026-11-09 from the owner's BE conditions (the owner asked for the same metrics on PANW); the same day the owner lowered the one-day drop from BE's 10% to 5%, because a 10% drop is rare for PANW, whose typical daily move is about half of BE's (see research/palo-alto-networks/entry-levels/README.md). To change the dip size, change only the number in \"k\" below. Report whether each is met; never turn them into a buy/sell recommendation. Evaluated by tools/conditions.py.",
+  "conditions_note": "The owner's own conditions. Copied on 2026-11-09 from the owner's BE conditions (the owner asked for the same metrics on PANW); the same day the owner lowered the one-day drop from BE's 10% to 5%, because a 10% drop is rare for PANW, whose typical daily move is about half of BE's (see research/palo-alto-networks/entry-levels/README.md). To change the dip size, change only the number in \"k\" below. Report whether each is met; never turn them into a buy/sell recommendation. Evaluated by tools/conditions.py. On 2026-12-28 the owner changed the 5-day-average condition: it used to be met whenever the last close was above the average, and is now met only for the session that closes above it after one that closed at or below it.",
   "conditions": [
     {"id": "panw_rsi_below_30", "label": "PANW RSI(14) below 30", "short": "RSI<30", "type": "rsi_below", "ticker": "PANW", "value": 30},
     {"id": "panw_drop_5pct", "label": "PANW one-day drop of 5% or more", "short": "5% drop day", "type": "day_change_at_or_below", "ticker": "PANW", "value": -5},
-    {"id": "panw_close_above_5d", "label": "PANW closes back above its 5-day average", "short": "close above 5d avg", "type": "close_above_sma", "ticker": "PANW", "sma": 5},
+    {"id": "panw_cross_above_5d", "label": "PANW closes back above its 5-day average", "short": "back above 5d avg", "type": "close_crosses_above_sma", "ticker": "PANW", "sma": 5},
     {"id": "panw_dip_k_sigma", "label": "PANW trades {k} typical daily moves (1-sigma) below the previous close", "short": "{k}-sigma dip", "type": "dip_below_prev_close", "ticker": "PANW", "k": 1.5, "cdr_ticker": "PANW.TO"}
   ]
 }
