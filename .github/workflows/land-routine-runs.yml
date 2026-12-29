@@ -1,0 +1,33 @@
+# Makes sure every routine run reaches main.
+# A cloud session starts on its own claude/affectionate-goodall-... branch, and the
+# AI model sometimes pushes its snapshots there instead of to main. This runs after
+# every push to such a branch and adds the run to main if it isn't there yet.
+# tools/land_run.py decides; it only accepts changes under research/.
+name: Add routine runs to main
+
+on:
+  push:
+    branches: ["claude/affectionate-goodall-*"]
+
+permissions:
+  contents: write
+
+# One at a time and in order, so two runs never race for main.
+concurrency:
+  group: land-routine-runs
+  cancel-in-progress: false
+
+jobs:
+  land:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Add the run to main if it is missing
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python3 -I tools/land_run.py --commit "$GITHUB_SHA"
