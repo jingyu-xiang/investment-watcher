@@ -53,8 +53,7 @@ LOOK CLOSER means a fixed rule was triggered, not that something is wrong. The r
 2. It runs [`tools/run_watch.py`](tools/run_watch.py) once. That script runs the Python tools for every stock in the watchlist, in order. They download prices from Yahoo Finance and company figures from the SEC, and calculate every number.
 3. The AI model running the routine searches the news and writes what it found, in both languages, to a small notes file. [`tools/snapshot.py`](tools/snapshot.py) checks the notes, writes the snapshots and the phone message, and keeps the state that the next run compares with. The model commits the result.
 4. It then checks whether a company has filed a new 10-Q or 10-K. If so, it copies the customer shares, one-off items and revenue guidance from the filing into `filing_notes.json`, with links, and [`tools/quarterly_report.py`](tools/quarterly_report.py) writes the report. Once a week it also updates the coming dates and checks the open matters.
-5. A GitHub Action, [`prune-snapshots.yml`](.github/workflows/prune-snapshots.yml), runs after each of those commits and deletes the oldest snapshots, so each stock's folder keeps only its newest 30, which is about seven trading days. Deleted snapshots can still be found in the git history.
-6. Another Action, [`land-routine-runs.yml`](.github/workflows/land-routine-runs.yml), makes sure every run reaches `main`. A cloud session starts on its own `claude/...` branch, and the model has sometimes pushed there instead. When that happens, the Action adds the run to `main`. It only accepts changes under `research/`, and shows as failed in the Actions tab if it can't add a run.
+5. A GitHub Action, [`land-routine-runs.yml`](.github/workflows/land-routine-runs.yml), makes sure every run reaches `main`. A cloud session starts on its own `claude/...` branch, and the model has sometimes pushed there instead. When that happens, the Action adds the run to `main`. It only accepts changes under `research/`, and shows as failed in the Actions tab if it can't add a run.
 
 Because all the numbers come from code, they are repeatable and covered by tests.
 The model handles what needs reading and judgment: finding the news, saying what it means for the business and the thesis, and translating it.
@@ -92,7 +91,7 @@ Used for the dip in the snapshots, and in research:
 | `research/<stock>/thesis.json` | Why the owner is interested, and what would prove each reason wrong. Only the owner changes it |
 | `research/<stock>/dates.json` | Coming dates with sources, updated once a week |
 | `research/<stock>/open_matters.json` | What has begun and has no outcome yet, with what would settle it. Checked once a week; settled ones stay in the file with their outcome |
-| `research/<stock>/snapshots/` | One file per run, the newest 30 |
+| `research/<stock>/snapshots/` | One file per run, all of them kept. Until the end of December 2026 the oldest were deleted; those are in the git history |
 | `research/<stock>/technicals/` | Latest data, the state that the next run compares with, and what was already sent |
 | `research/price-level/` | What the low, normal and high verdicts mean, and the test that shows they don't predict |
 | `research/<stock>/entry-levels/` | Dip-level research and backtest results |
@@ -115,7 +114,6 @@ Each stock's dip size is the `"k"` value in its `watch_config.json`; the conditi
 The other conditions are in the `conditions` list of the same file; `short` and `short_zh` are their names in the snapshots.
 Edit `thesis.json` freely, and set its `"status"` to `"final"` when you're happy with it; until then the snapshots call it a draft.
 To pause a stock, set `"enabled": false` for it in `watchlist.json`.
-How many snapshots each stock keeps is `"snapshots_to_keep"` in `watchlist.json`; the Action applies a new value as soon as the change reaches `main`.
 The schedule and the model are set on the routine's settings page at claude.ai/code/routines.
 
 ## Running the tools yourself
@@ -133,7 +131,6 @@ python3 -I tools/quarterly_report.py --write bloom-energy --print
 python3 -I tools/sec_facts.py --ticker BE
 python3 -I tools/price_level.py --config research/bloom-energy/watch_config.json
 python3 -I tools/price_level_backtest.py
-python3 -I tools/prune_snapshots.py --dry-run
 python3 -m unittest discover -s tests
 ```
 
