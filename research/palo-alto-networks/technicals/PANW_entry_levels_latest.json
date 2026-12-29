@@ -1,19 +1,19 @@
 {
  "ticker": "PANW",
- "generated_at": "2026-12-29T00:53-05:00",
- "market_open_now": false,
+ "generated_at": "2026-12-29T09:33-05:00",
+ "market_open_now": true,
  "reference": {
   "date": "2026-12-28",
   "close": 500.1099853515625,
-  "why": "last completed session"
+  "why": "last completed session (today's bar is still partial)"
  },
- "live_price": null,
+ "live_price": 501.355,
  "sigma_1d_pct": 3.4973735101013577,
  "sigma_lookback_sessions": 252,
  "cdr": {
   "symbol": "PANW.TO",
-  "price": 58.3,
-  "ratio_cdr_per_be": 0.11637887576887908
+  "price": 58.42,
+  "ratio_cdr_per_be": 0.11652430536702688
  },
  "history_span": {
   "from": "2013-07-24",
@@ -25,7 +25,7 @@
    "is_user_condition": false,
    "depth_pct": 1.7486867550506788,
    "be_level": 491.36462827703383,
-   "cdr_level": 57.184463031474365,
+   "cdr_level": 57.255921991908735,
    "model_touch_pct": {
     "10": 87.32649751556175,
     "20": 91.01950707044226,
@@ -67,7 +67,7 @@
    "is_user_condition": false,
    "depth_pct": 3.4973735101013577,
    "be_level": 482.6192712025052,
-   "cdr_level": 56.16668820694331,
+   "cdr_level": 56.23687533361268,
    "model_touch_pct": {
     "10": 74.75360207828862,
     "20": 81.99489711350867,
@@ -109,7 +109,7 @@
    "is_user_condition": true,
    "depth_pct": 5.246060265152037,
    "be_level": 473.8739141279765,
-   "cdr_level": 55.148913382412246,
+   "cdr_level": 55.2178286753166,
    "model_touch_pct": {
     "10": 62.609053395198885,
     "20": 73.04489111221442,
@@ -158,7 +158,7 @@
    "is_user_condition": false,
    "depth_pct": 6.994747020202715,
    "be_level": 465.1285570534478,
-   "cdr_level": 54.13113855788119,
+   "cdr_level": 54.198782017020534,
    "model_touch_pct": {
     "10": 51.20405607787849,
     "20": 64.29170026566871,
@@ -200,7 +200,7 @@
    "is_user_condition": false,
    "depth_pct": 10.492120530304074,
    "be_level": 447.63784290439054,
-   "cdr_level": 52.095588908819074,
+   "cdr_level": 52.16068870042841,
    "model_touch_pct": {
     "10": 31.623149983712995,
     "20": 47.851989722204635,
