@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Valuation context from Yahoo Finance fundamentals: size, peer multiples and a reverse DCF.
+"""Valuation context: size, peer multiples and a reverse DCF.
 
 This gives context, not a price target or a rating.
 
@@ -11,6 +11,13 @@ This gives context, not a price target or a rating.
   today's level to the steady-state level over --ramp years; growth after year
   N is --terminal-growth.
 
+Where the figures come from: revenue, profit and cash flow from the companies' own
+SEC reports (tools/sec_facts.py); debt, cash and the share count from Yahoo
+Finance, which counts them the same way for every company, or from the SEC if Yahoo
+has none for that quarter; prices from Yahoo. Operating income also falls back to
+Yahoo, because some companies (Eaton) don't tag it. Companies that report to the
+SEC only once a year (Check Point) are skipped.
+
 Standard library only. Run from the project root, for example:
   python3 -I tools/valuation.py --ticker BE --peers VRT,ETN,GEV,PLUG,FCEL \
       --base-revenue 4.5e9 --base-label "2026 guidance midpoint" --fcf-margins 0.15,0.20,0.25
@@ -20,15 +27,19 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import os
+import sys
 import time
 import urllib.parse
 import urllib.request
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import sec_facts  # noqa: E402
+
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/124.0 Safari/537.36")
-TYPES = ("quarterlyTotalRevenue", "quarterlyOperatingIncome", "quarterlyFreeCashFlow",
-         "quarterlyOrdinarySharesNumber", "quarterlyDilutedAverageShares", "quarterlyTotalDebt",
-         "quarterlyCashCashEquivalentsAndShortTermInvestments")
+YAHOO_TYPES = ("quarterlyOperatingIncome", "quarterlyTotalDebt", "quarterlyCashCashEquivalentsAndShortTermInvestments",
+               "quarterlyOrdinarySharesNumber")
 
 
 # ----------------------------------------------------------------- data
@@ -39,17 +50,50 @@ def _get(url: str) -> dict:
         return json.load(resp)
 
 
-def fetch_fundamentals(ticker: str) -> dict[str, list[tuple[str, float]]]:
-    """{type: [(as-of date, value), ...]} oldest first, quarters of roughly the last three years."""
+def fetch_yahoo(ticker: str) -> dict[str, dict[str, float]]:
+    """{type: {quarter end: value}} for YAHOO_TYPES, quarters of roughly the last three years."""
     p2 = int(time.time())
     p1 = p2 - 3 * 366 * 86400
     url = ("https://query1.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/"
-           f"{urllib.parse.quote(ticker)}?symbol={urllib.parse.quote(ticker)}&type={','.join(TYPES)}&period1={p1}&period2={p2}")
-    out: dict[str, list[tuple[str, float]]] = {}
+           f"{urllib.parse.quote(ticker)}?symbol={urllib.parse.quote(ticker)}&type={','.join(YAHOO_TYPES)}&period1={p1}&period2={p2}")
+    out: dict[str, dict[str, float]] = {}
     for r in _get(url)["timeseries"]["result"]:
         ty = r["meta"]["type"][0]
-        out[ty] = sorted((v["asOfDate"], float(v["reportedValue"]["raw"])) for v in r.get(ty, []) if v)
+        out[ty] = {v["asOfDate"]: float(v["reportedValue"]["raw"]) for v in r.get(ty, []) if v}
     return out
+
+
+def combine(q: dict[str, dict[str, float]], yahoo: dict[str, dict[str, float]]) -> dict[str, list[tuple[str, float]]]:
+    """The series company_figures() needs, oldest first, from SEC quarters (sec_facts.quarterly) and Yahoo's."""
+    ends = sec_facts.quarter_ends(q)
+    series = lambda values: sorted((e, v) for e, v in values.items() if e in ends)  # noqa: E731
+    debt, cash = dict(yahoo.get("quarterlyTotalDebt", {})), dict(yahoo.get("quarterlyCashCashEquivalentsAndShortTermInvestments", {}))
+    for e in ends:
+        parts = [q["long_term_debt"].get(e), q["current_debt"].get(e)]
+        if e not in debt and any(v is not None for v in parts):
+            debt[e] = sum(v or 0 for v in parts)
+        if e not in cash and e in q["cash"]:
+            cash[e] = q["cash"][e] + q["short_term_investments"].get(e, 0)
+    shares, yahoo_shares, newest = {}, yahoo.get("quarterlyOrdinarySharesNumber", {}), None
+    for e in ends:  # a 10-K has no fourth-quarter share average, so the one before it is carried over
+        newest = yahoo_shares.get(e) or q["shares"].get(e) or newest
+        if newest:
+            shares[e] = newest
+    return {
+        "revenue": series(q["revenue"]),
+        "operating_income": series({**yahoo.get("quarterlyOperatingIncome", {}), **q["operating_income"]}),
+        "free_cash_flow": series({e: v - q["capex"][e] for e, v in q["operating_cash_flow"].items() if e in q["capex"]}),
+        "shares": series(shares), "diluted_shares": series(q["diluted_shares"]),
+        "debt": series(debt), "cash": series(cash),
+    }
+
+
+def fetch_fundamentals(ticker: str, facts: dict | None = None) -> dict[str, list[tuple[str, float]]]:
+    try:
+        yahoo = fetch_yahoo(ticker)
+    except Exception:  # the SEC figures are enough without it
+        yahoo = {}
+    return combine(sec_facts.quarterly(facts or sec_facts.fetch_company_facts(ticker)), yahoo)
 
 
 def fetch_price(ticker: str) -> tuple[float, str]:
@@ -62,22 +106,31 @@ def fetch_price(ticker: str) -> tuple[float, str]:
 # ------------------------------------------------------------- figures
 
 def company_figures(ticker: str, f: dict, price: float, price_date: str) -> dict:
-    rev = f.get("quarterlyTotalRevenue", [])
-    if len(rev) < 4:
-        raise ValueError(f"{ticker}: fewer than 4 quarters of revenue")
-    last4 = lambda key: [v for _, v in f.get(key, [])[-4:]] if len(f.get(key, [])) >= 4 else None  # noqa: E731
-    latest = lambda key: f[key][-1][1] if f.get(key) else 0.0  # noqa: E731
+    rev = f.get("revenue", [])
+    if len(rev) < 4 or not sec_facts.consecutive([d for d, _ in rev[-4:]]):
+        raise ValueError(f"{ticker}: fewer than 4 quarters of revenue in a row")
+    last = rev[-1][0]
+
+    def last4(key: str) -> list[float] | None:
+        """The same four quarters as revenue, or None if one is missing."""
+        have = dict(f.get(key, []))
+        return [have[d] for d, _ in rev[-4:]] if all(d in have for d, _ in rev[-4:]) else None
+
+    def balance(key: str) -> float | None:
+        return dict(f.get(key, [])).get(last)
     ttm = sum(v for _, v in rev[-4:])
-    oi, fcf = last4("quarterlyOperatingIncome"), last4("quarterlyFreeCashFlow")
-    shares = latest("quarterlyOrdinarySharesNumber")
-    debt, cash = latest("quarterlyTotalDebt"), latest("quarterlyCashCashEquivalentsAndShortTermInvestments")
+    oi, fcf = last4("operating_income"), last4("free_cash_flow")
+    shares, debt, cash = balance("shares"), balance("debt"), balance("cash")
+    if not shares:
+        raise ValueError(f"{ticker}: no share count")
     mcap = price * shares
+    year_ago = dict(rev).get(sec_facts.year_before(last, [d for d, _ in rev]))
     return {
-        "ticker": ticker, "price": price, "price_date": price_date, "last_quarter": rev[-1][0],
-        "shares": shares, "diluted_shares": latest("quarterlyDilutedAverageShares") or None,
-        "market_cap": mcap, "debt": debt, "cash": cash, "ev": mcap + debt - cash,
+        "ticker": ticker, "price": price, "price_date": price_date, "last_quarter": last,
+        "shares": shares, "diluted_shares": balance("diluted_shares"),
+        "market_cap": mcap, "debt": debt, "cash": cash, "ev": mcap + (debt or 0) - (cash or 0),
         "ttm_revenue": ttm, "latest_q_revenue": rev[-1][1],
-        "latest_q_growth": rev[-1][1] / rev[-5][1] - 1 if len(rev) >= 5 and rev[-5][1] else None,
+        "latest_q_growth": rev[-1][1] / year_ago - 1 if year_ago else None,
         "ttm_op_margin": sum(oi) / ttm if oi else None,
         "ttm_fcf": sum(fcf) if fcf else None, "ttm_fcf_margin": sum(fcf) / ttm if fcf else None,
     }
