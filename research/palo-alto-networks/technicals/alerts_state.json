@@ -1,12 +1,16 @@
 {
- "date": "2026-12-29",
- "sent": {},
  "news": [
   {
    "url": "https://www.moomoo.com/news/post/1008535929/dual-drivers-of-ai-agents-and-post-quantum-migration-propel",
    "date": "2026-12-29",
    "run": "2026-12-29T00:53-05:00",
    "zh": "Yorkville Ives 分析师 Dan Ives 维持对 Palo Alto Networks 的“跑赢大盘”评级和目标价不变，理由是 AI 智能体和后量子加密迁移带来的安全需求。这是分析师的看法，不是公司发生的事。"
+  },
+  {
+   "url": "https://www.calcalistech.com/ctechnews/article/s8pir2qhs",
+   "date": "2026-12-29",
+   "run": "2026-12-29T09:54-05:00",
+   "zh": "以色列媒体报道，Koi Security 三位创始人中的两位（CEO Amit Assaraf 和产品负责人 Itay Kruk）本月离开了 Palo Alto Networks，距离收购完成只有八个月。第三位创始人留任，Koi 的产品已并入 Cortex 部门。"
   }
  ]
 }

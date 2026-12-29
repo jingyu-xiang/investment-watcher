@@ -1,5 +1,19 @@
 {
  "latest": {
+  "run": "2026-12-29T09:54-05:00",
+  "file": "2026-12-29_0954.md",
+  "date": "2026-12-29",
+  "time": "09:54",
+  "price": 504.9649963378906,
+  "band": "high",
+  "conditions": {
+   "panw_rsi_below_30": false,
+   "panw_drop_5pct": false,
+   "panw_cross_above_5d": false,
+   "panw_dip_k_sigma": false
+  }
+ },
+ "before": {
   "run": "2026-12-29T00:53-05:00",
   "file": "2026-12-29_0053.md",
   "date": "2026-12-28",
@@ -11,6 +25,5 @@
    "panw_cross_above_5d": false,
    "panw_dip_k_sigma": false
   }
- },
- "before": null
+ }
 }
