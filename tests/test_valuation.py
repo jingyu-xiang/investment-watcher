@@ -27,16 +27,40 @@ class ReverseDCF(unittest.TestCase):
     def test_out_of_range_returns_none(self):
         self.assertIsNone(va.implied_growth(1e15, 1e9, 0.1, 0.1, 0.11, 0.03))
 
+    ENDS = ["2025-09-30", "2025-12-31", "2026-03-31", "2026-06-30", "2026-09-30"]
+
+    def sec(self, **changes):
+        """SEC quarters as sec_facts.quarterly() returns them."""
+        base = {"revenue": [100, 110, 120, 130, 200], "operating_income": [0, 10, 10, 10, 20], "operating_cash_flow": [2, 7, 7, 7, 30],
+                "capex": [2, 2, 2, 2, 5], "shares": [9, None, 9, 9, 9], "diluted_shares": [11, None, 11, 11, 11],
+                "long_term_debt": [250] * 5, "current_debt": [50] * 5, "cash": [80] * 5, "short_term_investments": [20] * 5}
+        return {k: {e: v for e, v in zip(self.ENDS, vals) if v is not None} for k, vals in {**base, **changes}.items()}
+
     def test_company_figures(self):
-        q = lambda vals: [(f"2026-0{i + 1}-30", v) for i, v in enumerate(vals)]  # noqa: E731
-        f = {"quarterlyTotalRevenue": q([100, 110, 120, 130, 200]), "quarterlyOperatingIncome": q([0, 10, 10, 10, 20]),
-             "quarterlyFreeCashFlow": q([0, 5, 5, 5, 25]), "quarterlyOrdinarySharesNumber": q([10]),
-             "quarterlyTotalDebt": q([300]), "quarterlyCashCashEquivalentsAndShortTermInvestments": q([100])}
-        c = va.company_figures("XYZ", f, price=50.0, price_date="2026-11-06")
+        yahoo = {"quarterlyOrdinarySharesNumber": {"2026-09-30": 10}}
+        c = va.company_figures("XYZ", va.combine(self.sec(), yahoo), price=50.0, price_date="2026-11-06")
         self.assertEqual((c["market_cap"], c["ev"], c["ttm_revenue"]), (500.0, 700.0, 560))
         self.assertAlmostEqual(c["latest_q_growth"], 1.0)
         self.assertAlmostEqual(c["ttm_op_margin"], 50 / 560)
         self.assertAlmostEqual(c["ttm_fcf_margin"], 40 / 560)
+
+    def test_yahoo_debt_and_cash_win_only_for_the_same_quarter(self):
+        yahoo = {"quarterlyTotalDebt": {"2026-09-30": 333}, "quarterlyCashCashEquivalentsAndShortTermInvestments": {"2026-06-30": 999}}
+        c = va.company_figures("XYZ", va.combine(self.sec(), yahoo), 50.0, "2026-11-06")
+        self.assertEqual((c["debt"], c["cash"]), (333, 100))
+
+    def test_works_without_yahoo_and_carries_shares_over_a_10k_quarter(self):
+        year_end = {k: {e: v for e, v in vals.items() if e <= "2025-12-31"} for k, vals in self.sec().items()}
+        f = va.combine(year_end, {})
+        self.assertEqual(f["shares"], [("2025-09-30", 9), ("2025-12-31", 9)])
+
+    def test_a_gap_in_the_quarters_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "in a row"):
+            va.company_figures("XYZ", va.combine(self.sec(revenue=[100, 110, 120, None, 200]), {}), 50.0, "2026-11-06")
+
+    def test_a_missing_quarter_of_profit_gives_no_margin(self):
+        c = va.company_figures("XYZ", va.combine(self.sec(operating_income=[0, 10, None, 10, 20]), {}), 50.0, "2026-11-06")
+        self.assertIsNone(c["ttm_op_margin"])
 
 
 if __name__ == "__main__":

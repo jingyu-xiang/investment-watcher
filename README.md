@@ -14,12 +14,23 @@ The stocks are listed in [`watchlist.json`](watchlist.json): now Bloom Energy (B
 - SPY and QQQ for market context, and material news with links
 - What changed since the previous check
 
+## What a quarterly report contains
+
+Snapshots follow the price. The quarterly report looks at the company behind it, once per 10-Q or 10-K, and is saved in `research/<stock>/quarterly/`:
+
+- Four checks, each marked OK or LOOK CLOSER, with the numbers and why they matter: does profit turn into cash, is there cash left after investment and stock pay, is the company waiting longer to be paid, and does revenue depend on a few customers
+- The last five quarters side by side
+- Valuation next to similar companies, and how fast revenue would have to grow for today's price to make sense
+
+LOOK CLOSER means a fixed rule was triggered, not that something is wrong. The rules are constants at the top of [`tools/quarterly_report.py`](tools/quarterly_report.py).
+
 ## How it works
 
 1. The routine runs on weekdays at 10:30, 12:30, 14:30 and 15:30 Toronto time and follows [`ROUTINE_PROMPT.md`](ROUTINE_PROMPT.md). The 15:30 run adds the next-session odds, leaving time to react before the 16:00 close.
 2. It runs [`tools/run_watch.py`](tools/run_watch.py) once. That script runs the Python tools for every stock in the watchlist, in order, and they download daily prices from Yahoo Finance and calculate every number.
 3. The AI model running the routine searches the news, writes each snapshot from the tools' output, and commits them.
-4. A GitHub Action, [`prune-snapshots.yml`](.github/workflows/prune-snapshots.yml), runs after each of those commits and deletes the oldest snapshots, so each stock's folder keeps only its newest 30. Deleted snapshots can still be found in the git history.
+4. After saving the snapshots, it checks whether a company has filed a new 10-Q or 10-K. If so, it copies the customer shares and revenue guidance from the filing into `filing_notes.json`, with links, and [`tools/quarterly_report.py`](tools/quarterly_report.py) writes the report.
+5. A GitHub Action, [`prune-snapshots.yml`](.github/workflows/prune-snapshots.yml), runs after each of those commits and deletes the oldest snapshots, so each stock's folder keeps only its newest 30. Deleted snapshots can still be found in the git history.
 
 Because all the numbers come from code, they are repeatable and covered by tests.
 The model handles what needs reading and judgment: finding the news and writing it up.
@@ -49,14 +60,17 @@ The model handles what needs reading and judgment: finding the news and writing 
 | `research/<stock>/snapshots/` | One file per check, the newest 30 |
 | `research/<stock>/technicals/` | Latest data and the state that the next check compares against |
 | `research/<stock>/entry-levels/` | Dip-level research and backtest results |
-| `research/<stock>/catalysts.md`, `valuation.md` | Upcoming events and valuation context |
+| `research/<stock>/quarterly/` | One report per quarterly filing |
+| `research/<stock>/filing_notes.json` | Customer shares and revenue guidance copied from each filing, with links |
+| `research/<stock>/catalysts.md`, `valuation.md` | Upcoming events and the first valuation, from November 2026; the quarterly reports have newer figures |
 
 ## Adding a stock
 
 1. Create `research/<stock>/watch_config.json`, using an existing one as the pattern: the US ticker, the CDR's Yahoo symbol, the conditions and the news topics.
 2. Run the research tools and save their output in the new folder:
    `tools/entry_backtest.py --ticker <TICKER> --calibration --config <its config>` for the backtest and the condition history, and `tools/valuation.py --ticker <TICKER> --peers <similar companies>` for the valuation tables.
-3. Add the stock to `watchlist.json`. The next routine run covers it.
+3. For the quarterly report, add the company's SEC number (CIK) and those of its peers to `tools/sec_ciks.json`, and the peers, cash-flow margins and discount rates under `"fundamentals"` in its `watch_config.json`.
+4. Add the stock to `watchlist.json`. The next routine run covers it.
 
 ## Changing settings
 
@@ -76,6 +90,9 @@ python3 -I tools/entry_levels.py --ticker BE --cdr BE.TO --config research/bloom
 python3 -I tools/entry_backtest.py --ticker BE --calibration --config research/bloom-energy/watch_config.json
 python3 -I tools/valuation.py --ticker BE --peers VRT,ETN,GEV
 python3 -I tools/next_session.py --ticker BE --price-cad 15.20 --intraday --config research/bloom-energy/watch_config.json
+python3 -I tools/quarterly_report.py --due
+python3 -I tools/quarterly_report.py --write bloom-energy --print
+python3 -I tools/sec_facts.py --ticker BE
 python3 -I tools/prune_snapshots.py --dry-run
 python3 -m unittest discover -s tests
 ```
@@ -84,6 +101,8 @@ python3 -m unittest discover -s tests
 
 ## Limits
 
-- Prices and company figures come from Yahoo Finance's public data, which isn't an official API and can change without notice.
+- Prices, debt, cash and share counts come from Yahoo Finance's public data, which isn't an official API and can change without notice. In December 2026 it stopped returning revenue, so revenue, profit and cash flow now come from the SEC.
+- The AI model copies the customer shares from the filings. Check them against the linked page before relying on them.
+- The limits behind LOOK CLOSER are rules of thumb. They haven't been tested against later share prices.
 - The chances are measured on past prices and may not hold in the future.
 - Nothing here is financial advice. The conditions are the owner's own rules.
