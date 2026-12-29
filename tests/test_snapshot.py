@@ -29,6 +29,9 @@ LEVEL = {"ticker": "AAA", "date": "2026-12-29", "ps": 16.5, "pct": {"1y": 0.17, 
          "quarter_end": "2026-09-30", "sec_date": "2026-12-29"}
 NEWS = {"date": "2026-12-29", "effect": "supports", "en": "A large order came in.", "zh": "来了一笔大订单。", "source": "Reuters",
         "url": "https://example.com/a?utm_source=x", "material": True, "push_zh": "AAA 拿到大订单"}
+SUIT = {"id": "big-lawsuit", "since": "2026-11-25", "latest": "2026-11-26", "en": "A former manager is suing.", "zh": "一名前经理在起诉公司。",
+        "ends_en": "the court rules", "ends_zh": "法院判决", "source": "Reuters", "url": "https://example.com/suit"}
+ENDED = {"date": "2026-12-28", "en": "The case was dismissed.", "zh": "法院驳回了起诉。", "source": "Reuters", "url": "https://example.com/end"}
 
 
 class Stock:
@@ -55,6 +58,9 @@ class Stock:
              "history": {"20": {"fill_pct": 67.2, "avg_cost_vs_close_pct": 4.7}}} for k in (1.0, 1.5, 2.0)]})
         self.level = copy.deepcopy(LEVEL)
         self.run()
+
+    def matters(self, *entries, checked="2026-12-29") -> None:
+        self.put(self.folder / "open_matters.json", {"checked": checked, "matters": list(entries)})
 
     @staticmethod
     def put(path: Path, data) -> None:
@@ -153,6 +159,56 @@ class Layout(Case):
             self.assertEqual([len(x or "") for x in sn.load_dates(Path(d), "2026-12-29")], [1, 0])      # the month isn't over
             self.assertEqual(sn.load_dates(Path(d), "2027-01-01"), ([], "2026-12-22"))
 
+    def test_open_matters_stay_until_they_have_an_outcome(self):
+        self.assertNotIn("Still open", self.s.write())                        # no file: no section
+        self.s.matters(SUIT, dict(SUIT, id="old-case", en="Long over.", ended=ENDED))
+        self.s.run(when="2026-12-30T09:33-05:00", notes={"news": [NEWS]})
+        en, zh = self.halves(self.s.write())
+        self.assertIn("\n\n**Still open, until there is an outcome**\n\n- Since 2026-11-25: A former manager is suing. Settled when the court rules. "
+                      "(latest report 2026-11-26, [Reuters](https://example.com/suit))\n\n**Latest quarterly report", en)
+        self.assertIn("\n\n**还没了结的事，有结果才拿掉**\n\n- 2026-11-25 起：一名前经理在起诉公司。怎样算有结果：法院判决。"
+                      "（最近的报道 2026-11-26，[Reuters](https://example.com/suit)）\n\n", zh)
+        self.assertNotIn("Long over", en)
+        self.assertLess(en.index("A large order"), en.index("Still open"))
+        self.s.matters(dict(SUIT, ended=ENDED))
+        self.s.run(when="2026-12-30T12:33-05:00")
+        self.assertNotIn("Still open", self.s.write())
+        self.s.matters()                                                      # settled before the last snapshot: it may go
+        self.s.run(when="2026-12-30T14:33-05:00")
+        self.s.write()
+
+    def test_an_open_matter_cannot_vanish(self):
+        self.s.matters(SUIT)
+        self.s.write()
+        self.s.matters()
+        for _ in range(2):                                                    # refused as often as it is tried
+            self.s.run(when="2026-12-30T09:33-05:00")
+            with self.assertRaises(SystemExit) as stop:
+                self.s.write()
+            self.assertIn("big-lawsuit was open in the last snapshot and is missing now", str(stop.exception))
+        self.assertEqual(self.s.snapshots(), ["2026-12-29_1531.md"])
+        self.s.matters(SUIT)
+        self.s.write()
+        self.s.matters()                                                      # nor when the same run is written again
+        with self.assertRaises(SystemExit):
+            self.s.write()
+
+    def test_a_matter_added_by_mistake_can_be_taken_out_in_the_same_run(self):
+        self.s.write()
+        self.s.run(when="2026-12-30T09:33-05:00")
+        self.s.matters(SUIT)
+        self.assertIn("Still open", self.s.write())
+        self.s.matters()
+        self.assertNotIn("Still open", self.s.write())
+
+    def test_open_matters_not_checked_for_a_week_say_so(self):
+        self.s.matters(SUIT, checked="2026-12-22")
+        self.assertNotIn("last checked", self.s.write())
+        self.s.matters(SUIT, checked="2026-12-21")
+        en, zh = self.halves(self.s.write())
+        self.assertIn("**Still open, until there is an outcome** (last checked on 2026-12-21)", en)
+        self.assertIn("**还没了结的事，有结果才拿掉**（上次核对是 2026-12-21）", zh)
+
     def test_dates_not_checked_for_a_week_say_so(self):
         self.assertNotIn("last checked", self.s.write())
         self.s.run(when="2027-01-06T15:31-05:00")
@@ -217,7 +273,7 @@ class Layout(Case):
         self.s.run(notes={"news": [], "thesis": [note]})
         en, zh = self.halves(self.s.write())
         self.assertIn("**Investment thesis (draft)**", en)
-        self.assertIn("1. Demand grows: not touched by today's news", en)
+        self.assertIn("1. Demand grows: not touched by the news above", en)
         self.assertIn("2. Cash follows: **weakened**, payments are late (wrong if it does not)", en)
         self.assertIn("2. 现金跟上：**受到冲击**，收款推迟（推翻条件：没有跟上）", zh)
         thesis = json.loads((self.s.folder / "thesis.json").read_text(encoding="utf-8"))
@@ -273,7 +329,7 @@ class Notes(Case):
     def test_bad_notes_are_refused_and_nothing_is_written(self):
         for change, said in (({"effect": "good"}, "news 1: effect"), ({"url": "http://example.com"}, "news 1: url"),
                              ({"zh": ""}, "news 1: zh is missing"), ({"zh": "English"}, "must be in Chinese"),
-                             ({"date": None}, "news 1: date"), ({"date": "2026-12-30"}, "in the future"), ({"date": "2026-12-23"}, "more than 5 days ago"),
+                             ({"date": None}, "news 1: date"), ({"date": "2026-12-30"}, "in the future"), ({"date": "2026-12-14"}, "more than 14 days ago"),
                              ({"en": "a\nb"}, "one line"), ({"push_zh": None}, "push_zh is missing"),
                              ({"push_zh": "长" * 41}, "at most 40"), ({"source": "a](b"}, "source")):
             self.bad({"news": [dict(NEWS, **change)]}, said)
@@ -283,6 +339,33 @@ class Notes(Case):
         point = {"id": 1, "effect": "supports", "en": "a", "zh": "好"}
         self.bad({"news": [], "thesis": [dict(point, id=9)]}, "thesis 1: id")
         self.bad({"news": [], "thesis": [point, point]}, "thesis 2: id")
+
+    def test_news_of_the_past_14_days_is_accepted(self):
+        self.s.run(notes={"news": [dict(NEWS, date="2026-12-15")]})
+        self.assertIn("[Supports] 2026-12-15", self.s.write())
+
+    def test_bad_open_matters_are_refused(self):
+        for change, said in (({"id": "Big suit"}, "id must be short"), ({"since": "2026-11"}, "since must be a day"), ({"latest": None}, "latest must be a day"),
+                             ({"latest": "2026-12-30"}, "in the future"), ({"since": "2026-11-27"}, "older than since"), ({"zh": "English"}, "must be in Chinese"),
+                             ({"ends_en": ""}, "ends_en is missing"), ({"ends_zh": "长" * 121}, "at most 120"), ({"url": "http://x.y"}, "url must be"),
+                             ({"source": ""}, "source must be"), ({"ended": "yes"}, "expected shape"), ({"ended": dict(ENDED, date="2026-11-01")}, "before it began"),
+                             ({"ended": dict(ENDED, url=None)}, "ended: url"), ({"ended": dict(ENDED, zh="")}, "ended: zh is missing")):
+            self.s.matters(dict(SUIT, **change))
+            self.bad({"news": []}, said)
+        self.s.matters(SUIT, SUIT)
+        self.bad({"news": []}, "used once")
+        many = [dict(SUIT, id=f"case-{i}") for i in range(6)]
+        self.s.matters(*many)
+        self.bad({"news": []}, "at most 5 open matters, got 6")
+        self.s.matters(*many[:5], dict(many[5], ended=ENDED))                 # settled ones don't count
+        self.s.run()
+        self.assertEqual(self.s.write().count("- Since "), 5)
+
+    def test_unreadable_open_matters(self):
+        for text in ("[", "[]", '{"matters": []}', '{"checked": "2026-12-32", "matters": []}', '{"checked": "2026-12-30", "matters": []}',
+                     '{"checked": "2026-12-29", "matters": [1]}'):
+            (self.s.folder / "open_matters.json").write_text(text)
+            self.bad({"news": []}, "open_matters.json")
 
     def test_bad_dates_and_missing_notes(self):
         Stock.put(self.s.folder / "dates.json", {"checked": "2026-12-29", "dates": [{"date": "2027-02", "confirmed": True, "en": "a", "zh": "甲", "source": "https://x.y"}]})
@@ -336,16 +419,17 @@ class WhatIsNew(Case):
         self.s.level.update(band=None, pct={"1y": None, "2y": None, "3y": None}, problem="short history", low_below=None, high_above=None)
         self.assertNotIn("变为", self.message("15:33"))                                                # no verdict is not a change of verdict
 
-    def test_a_story_is_sent_once_a_week(self):
+    def test_a_story_is_sent_once_while_it_can_be_in_the_news(self):
         again = dict(NEWS, url="https://EXAMPLE.com/a/")
         later = lambda day, **kw: {"news": [dict(NEWS, date=day, **kw)]}  # noqa: E731
         self.assertTrue(self.message(notes={"news": [NEWS]}).endswith(" ｜ AAA 拿到大订单"))
         self.s.run(when="2026-12-30T12:31-05:00", notes={"news": [again]})
         self.assertIn("A large order came in.", self.s.write())                 # still in the snapshot
         self.assertNotIn("大订单", self.s.call("--notify"))                      # but not in the message again
-        self.assertNotIn("大订单", self.message(day="2027-01-06", notes=later("2027-01-06")))       # 7 days later
-        self.assertIn("大订单", self.message(day="2027-01-07", notes=later("2027-01-07")))
-        self.assertNotIn("大订单", self.message(day="2027-01-08", notes=later("2027-01-08", url="https://example.com/b", material=False)))
+        self.assertNotIn("大订单", self.message(day="2027-01-12", notes={"news": [NEWS]}))            # its last day in the news
+        self.assertNotIn("大订单", self.message(day="2027-01-13", notes=later("2027-01-13")))       # 14 days after it was sent
+        self.assertIn("大订单", self.message(day="2027-01-14", notes=later("2027-01-14")))
+        self.assertNotIn("大订单", self.message(day="2027-01-15", notes=later("2027-01-15", url="https://example.com/b", material=False)))
 
 
 class Message(Case):

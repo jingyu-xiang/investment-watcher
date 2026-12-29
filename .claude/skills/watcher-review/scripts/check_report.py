@@ -494,7 +494,7 @@ def check_freshness(en: str, path: Path, folder: Path, s: Stock, submissions: di
     for d in re.findall(r"^- \[\w+\] (.*?): ", en, re.M):
         try:
             age = (written.date() - day(d)).days
-            say("OK" if 0 <= age <= 5 else "STALE", "news event", f"{d}, {age} days old")
+            say("OK" if 0 <= age <= 14 else "STALE", "news event", f"{d}, {age} days old")
         except ValueError:
             say("WRONG", "news event", f"no date: {d[:60]}")
     for d in re.findall(r"(?:^|; )(\d{4}-\d{2}(?:-\d{2})?),", coming[1] if coming else ""):
@@ -506,6 +506,28 @@ def check_freshness(en: str, path: Path, folder: Path, s: Stock, submissions: di
         say("OK" if age <= 7 else "STALE", "dates.json", f"last checked {checked}")
 
 
+def check_matters(en: str, zh: str, path: Path, folder: Path) -> None:
+    """The open matters: dates that make sense, both languages alike, and in the newest snapshot, every open one and no other."""
+    written = path.stem[:10]
+    lines = re.findall(r"^- Since (\S+): .*\(latest report (\S+), \[[^\]]+\]\((\S+)\)\)$", en, re.M)
+    others = re.findall(r"^- (\S+) 起：.*（最近的报道 (\S+?)，\[[^\]]+\]\((\S+)\)）$", zh, re.M)
+    if lines or others:
+        say("OK" if lines == others else "WRONG", "open matters", f"{len(lines)} in English, {len(others)} in Chinese, dates and links {'the same' if lines == others else 'differ'}")
+    for since, latest, _ in lines:
+        try:
+            say("OK" if day(since) <= day(latest) <= day(written) else "WRONG", "open matter", f"since {since}, latest report {latest}")
+        except ValueError:
+            say("WRONG", "open matter", f"not a day: {since} or {latest}")
+    source = folder / "open_matters.json"
+    if not source.exists() or path.name != max(p.name for p in path.parent.glob("*.md")):
+        return
+    data = json.loads(source.read_text(encoding="utf-8"))
+    expected = sorted(m["url"].replace(")", "%29") for m in data["matters"] if not m.get("ended"))
+    say("OK" if sorted(x[2] for x in lines) == expected else "WRONG", "open matters against the file", f"{len(lines)} shown, {len(expected)} open in {source.name}")
+    age = (day(written) - day(data["checked"])).days
+    say("OK" if age <= 7 or f"last checked on {data['checked']}" in en else "WRONG", "open_matters.json", f"last checked {data['checked']}")
+
+
 def check_text(en: str, zh: str) -> None:
     count = lambda t: sorted(re.findall(r"\d[\d,.]*\d|\d", re.sub(r"\]\([^)]*\)", "]", t)))  # noqa: E731
     a, b = en.splitlines(), zh.splitlines()
@@ -513,7 +535,7 @@ def check_text(en: str, zh: str) -> None:
     for x, y in zip(a, b):
         if count(x) != count(y):
             # Text a person or model wrote can say "Q4" and "第 4 季", or "$14.5 billion" and "145 亿".
-            own_words = x.startswith(("- [", "**Coming up")) or re.match(r"\d+\. ", x)
+            own_words = x.startswith(("- [", "- Since ", "**Coming up")) or re.match(r"\d+\. ", x)
             say("ODD" if own_words else "WRONG", "different numbers in the two languages", " / ".join(re.sub(r"\]\([^)]*\)", "]", t)[:200] for t in (x, y)))
     bands = [next((v for k, v in words.items() if k in t.splitlines()[0]), "?") for words, t in ((WORDS, en), (WORDS_ZH, zh))]
     say("OK" if bands[0] == bands[1] else "WRONG", "same verdict in both languages", f"{bands[0]} and {bands[1]}")
@@ -593,6 +615,7 @@ def check(path: Path, message: str | None) -> None:
         check_numbers(en, folder, cfg, s, other.result()[0] if other else None, facts.result(), days)
         check_profit_source(en, folder, facts.result())
         check_freshness(en, path, folder, s, filings.result(), days)
+        check_matters(en, zh, path, folder)
         check_text(en, zh)
         links.result()
     if message is not None:

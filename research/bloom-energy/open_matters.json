@@ -1,0 +1,39 @@
+{
+  "note": "Things that have begun and have no outcome yet. The snapshots show them until they are settled; the routine checks them in the first run of each week. since is the day of the event that left it open, latest the day of the newest report on it. When there is an outcome, the entry gets \"ended\" and stays here. Never delete one.",
+  "checked": "2026-12-29",
+  "matters": [
+    {
+      "id": "project-jupiter-air-permit",
+      "since": "2026-11-06",
+      "latest": "2026-11-06",
+      "en": "Oracle's Project Jupiter data center is to run on Bloom fuel cells, but the power plant still needs an air permit from New Mexico. The hearing planned for December 7 was called off, and there is no new date.",
+      "zh": "甲骨文的 Project Jupiter 数据中心打算用 Bloom 的燃料电池供电，但电厂还缺新墨西哥州的空气质量许可。原定 12 月 7 日的听证会取消了，新日期还没定。",
+      "ends_en": "the state grants or refuses the permit",
+      "ends_zh": "州政府批准或拒绝许可",
+      "source": "Albuquerque Journal",
+      "url": "https://www.abqjournal.com/news/project-jupiter-air-permit-faces-new-delay/3157572"
+    },
+    {
+      "id": "project-jupiter-gas-pipeline",
+      "since": "2026-12-18",
+      "latest": "2026-12-21",
+      "en": "The gas pipeline for the same data center was delayed a second time, now to May 17, 2027. The fuel cells there run on natural gas.",
+      "zh": "给同一个数据中心供气的管道第二次推迟，现在预计 2027 年 5 月 17 日投入使用。那里的燃料电池要用天然气。",
+      "ends_en": "the pipeline goes into service or is given up",
+      "ends_zh": "管道投入使用，或者被放弃",
+      "source": "Pipeline & Gas Journal",
+      "url": "https://pgjonline.com/news/2026/december/may-17-2027-green-chile-lateral-to-project-jupiter-data-center-delayed-again-filing-shows"
+    },
+    {
+      "id": "spacex-starbase-order",
+      "since": "2026-11-13",
+      "latest": "2026-12-27",
+      "en": "SpaceX asked Texas for a permit to run about 4.3 gigawatts of Bloom fuel cells at its Starbase site. It is only an application: neither company has announced an order.",
+      "zh": "SpaceX 向得州申请许可，想在 Starbase 基地使用约 4.3 吉瓦的 Bloom 燃料电池。这只是申请，两家公司都没有宣布订单。",
+      "ends_en": "an order is announced or the plan is dropped",
+      "ends_zh": "宣布订单，或者放弃计划",
+      "source": "Yahoo Finance",
+      "url": "https://finance.yahoo.com/markets/stocks/articles/spacex-13-gw-compute-plan-172024195.html"
+    }
+  ]
+}

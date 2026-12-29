@@ -17,7 +17,7 @@ The notes file is <out>/<slug>/notes.json:
   {"news": [{"date": "2026-12-28", "effect": "supports", "en": "...", "zh": "...",
              "source": "Reuters", "url": "https://...", "material": true, "push_zh": "..."}],
    "thesis": [{"id": 2, "effect": "against", "en": "...", "zh": "..."}]}
-date is the day the event happened, not the article's; events older than 5 days are
+date is the day the event happened, not the article's; events older than 14 days are
 refused. effect is supports, against or neutral, always about the company's business. material
 marks news worth a phone message; it needs push_zh, a headline of at most 40
 characters. At most 4 news items. Add "news_unavailable": true when the search failed,
@@ -25,7 +25,16 @@ so that the snapshot doesn't claim there was no news.
 
 Every run sends the verdicts. There are several a day, so the message also says what is
 new since the last snapshot: a changed verdict, a watch condition that has just been met,
-and material news. No story is sent twice within a week (alerts_state.json).
+and material news. No story is sent twice while it can still be in the news (alerts_state.json).
+
+News drops out after 14 days, but a lawsuit or an unfinished purchase doesn't. Those are in
+research/<slug>/open_matters.json, which the routine checks once a week:
+  {"checked": "2026-12-29",
+   "matters": [{"id": "big-lawsuit", "since": "2026-11-25", "latest": "2026-11-26", "en": "...", "zh": "...",
+                "ends_en": "the court rules", "ends_zh": "...", "source": "Reuters", "url": "https://..."}]}
+since is the day of the event that left it open, latest the day of the newest report on it. A matter
+stays in the snapshots until it has an outcome: then it gets "ended": {"date", "en", "zh", "source",
+"url"}. One that was open in the last snapshot can't just disappear from the file.
 """
 from __future__ import annotations
 
@@ -50,9 +59,10 @@ NOTIFY_MAX = 200       # characters in the phone message
 PUSH_ZH_MAX = 40
 TEXT_MAX = 300
 MAX_NEWS = 4
-NEWS_DAYS = 7          # a story is not sent again within this many days
-NEWS_MAX_AGE = 5       # days since the event: covers a long weekend
-DATES_MAX_AGE = 7      # days since dates.json was checked before the snapshot says so
+NEWS_MAX_AGE = 14      # days since the event. A story isn't sent again for as long, or it would come back while still in the news
+MAX_MATTERS = 5        # open matters per stock: more would bury the ones that count
+ENDS_MAX = 120
+CHECK_MAX_AGE = 7      # days since dates.json or open_matters.json was checked before the snapshot says so
 DIP_WINDOW = "20"      # trading days, one of the windows in tools/entry_levels.py
 DEFAULT_DIP = 1.5      # the dip shown when the owner has no dip condition
 EFFECTS = ("supports", "against", "neutral")
@@ -96,10 +106,12 @@ TEXT = {
         "part2": "## 2. Beyond the data", "news": "**News, and what it means for the company's business**", "no_news": "No important news in the past 24 hours.",
         "news_unavailable": "The news search didn't work in this run, so there may be news missing here.",
         "effect": {"supports": "Supports", "against": "Against", "neutral": "Neutral"}, "item": "- [{effect}] {date}: {text} ([{source}]({url}))",
+        "matters": "**Still open, until there is an outcome**{old}", "matters_old": " (last checked on {})",
+        "matter": "- Since {since}: {text} Settled when {ends}. (latest report {latest}, [{source}]({url}))",
         "report": "**Latest quarterly report (to {end}):** {n} of {total} checks need a closer look{names}{link}",
         "report_clear": "**Latest quarterly report (to {end}):** none of the {total} checks needs a closer look{names}{link}", "report_link": " ([report]({}))",
         "report_unchecked": "; not checked yet: {}", "report_missing": "**Latest quarterly report:** the company's figures couldn't be downloaded in this run",
-        "thesis": "**Investment thesis{draft}**", "draft": " (draft)", "point": "{id}. {text}: {state}", "unchanged": "not touched by today's news",
+        "thesis": "**Investment thesis{draft}**", "draft": " (draft)", "point": "{id}. {text}: {state}", "unchanged": "not touched by the news above",
         "unsearched": "can't tell, the news search didn't work",
         "point_supports": "**supported**, {}", "point_against": "**weakened**, {why} (wrong if {broken})",
         "thesis_broken": "**Investment thesis:** thesis.json can't be read",
@@ -145,10 +157,12 @@ TEXT = {
         "part2": "## 2. 数据以外", "news": "**新闻，以及对公司业务的影响**", "no_news": "过去 24 小时没有重要新闻。",
         "news_unavailable": "这次新闻搜索没有成功，这里可能漏了新闻。",
         "effect": {"supports": "支持", "against": "不利", "neutral": "中性"}, "item": "- [{effect}] {date}：{text}（[{source}]({url})）",
+        "matters": "**还没了结的事，有结果才拿掉**{old}", "matters_old": "（上次核对是 {}）",
+        "matter": "- {since} 起：{text}怎样算有结果：{ends}。（最近的报道 {latest}，[{source}]({url})）",
         "report": "**最近的季度报告（截至 {end}）：** {total} 项检查里有 {n} 项要细看{names}{link}",
         "report_clear": "**最近的季度报告（截至 {end}）：** {total} 项检查都没有触发提醒{names}{link}", "report_link": "（[报告]({})）",
         "report_unchecked": "；还没检查：{}", "report_missing": "**最近的季度报告：** 这次没有下载到公司的数据",
-        "thesis": "**投资论点{draft}**", "draft": "（草稿）", "point": "{id}. {text}：{state}", "unchanged": "今天的新闻没有涉及",
+        "thesis": "**投资论点{draft}**", "draft": "（草稿）", "point": "{id}. {text}：{state}", "unchanged": "上面的新闻没有涉及",
         "unsearched": "新闻没查到，无法判断",
         "point_supports": "**得到支持**，{}", "point_against": "**受到冲击**，{why}（推翻条件：{broken}）",
         "thesis_broken": "**投资论点：** 读不了 thesis.json",
@@ -246,7 +260,47 @@ def load_dates(folder: Path, today: str) -> tuple[list[dict], str | None]:
     except (TypeError, AttributeError) as exc:
         raise ValueError(f"{path.as_posix()}: not in the expected shape ({exc!r})") from exc
     coming = sorted((d for d in rows if d["date"] >= today[:len(d["date"])]), key=lambda d: (d["date"] + "-99")[:10])[:2]
-    return coming, checked.isoformat() if (dt.date.fromisoformat(today) - checked).days > DATES_MAX_AGE else None
+    return coming, checked.isoformat() if too_old(checked, today) else None
+
+
+def too_old(checked: dt.date, today: str) -> bool:
+    return (dt.date.fromisoformat(today) - checked).days > CHECK_MAX_AGE
+
+
+def load_matters(folder: Path, today: str) -> tuple[list[dict], str | None]:
+    """Every matter in open_matters.json, ended or not, and the day the file was last checked if that is too long ago."""
+    path = folder / "open_matters.json"
+    if not path.exists():
+        return [], None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        rows, checked = data["matters"], past_day(data["checked"], f"{path.as_posix()}: checked", today)
+        ids = [m["id"] for m in rows]
+        for m in rows:
+            where = f"{path.as_posix()}, {m['id']}"
+            if not re.fullmatch(r"[a-z0-9-]{3,40}", m["id"]) or ids.count(m["id"]) > 1:
+                raise ValueError(f"{where}: id must be short, in lower case with hyphens, and used once")
+            since, latest = (past_day(m.get(k), f"{where}: {k}", today) for k in ("since", "latest"))
+            if latest < since:
+                raise ValueError(f"{where}: the latest report can't be older than since")
+            check_text(m, where)
+            check_text(m, where, ("ends_en", "ends_zh"), ENDS_MAX)
+            check_source(m, where)
+            if "ended" in m:
+                if past_day(m["ended"].get("date"), f"{where}: the date in ended", today) < since:
+                    raise ValueError(f"{where}: it can't have ended before it began")
+                check_text(m["ended"], f"{where}, ended")
+                check_source(m["ended"], f"{where}, ended")
+    except (KeyError, TypeError, AttributeError, json.JSONDecodeError) as exc:
+        raise ValueError(f"{path.as_posix()}: not in the expected shape ({exc!r})") from exc
+    if len(still_open(rows)) > MAX_MATTERS:
+        raise ValueError(f"{path.as_posix()}: at most {MAX_MATTERS} open matters, got {len(still_open(rows))}; leave out the new one "
+                         "that matters least")
+    return rows, checked.isoformat() if too_old(checked, today) else None
+
+
+def still_open(matters: list[dict]) -> list[dict]:
+    return [m for m in matters if "ended" not in m]
 
 
 def gather(slug: str, research: Path, out_root: Path, data_dir: str) -> dict:
@@ -303,6 +357,22 @@ def check_url(url, where: str, name: str = "url") -> None:
         raise ValueError(f"{where}: {name} must be an https address")
 
 
+def check_source(item: dict, where: str) -> None:
+    check_url(item.get("url"), where)
+    if not isinstance(item.get("source"), str) or not re.fullmatch(r"[^\[\]\n]{1,60}", item["source"]):
+        raise ValueError(f"{where}: source must be the publisher's name")
+
+
+def past_day(value, where: str, today: str) -> dt.date:
+    try:
+        day = dt.date.fromisoformat(value)
+    except (TypeError, ValueError):
+        raise ValueError(f"{where} must be a day, YYYY-MM-DD") from None
+    if value > today:
+        raise ValueError(f"{where}: {value} is in the future")
+    return day
+
+
 def check_day(value, where: str, today: dt.date) -> None:
     """News needs the day the event happened. An old event in a new article would otherwise read as today's news."""
     try:
@@ -342,9 +412,7 @@ def check_notes(notes, thesis: dict | None, today: dt.date) -> dict:
                 seen.add(item["id"])
                 continue
             check_day(item.get("date"), where, today)
-            check_url(item.get("url"), where)
-            if not isinstance(item.get("source"), str) or not re.fullmatch(r"[^\[\]\n]{1,60}", item["source"]):
-                raise ValueError(f"{where}: source must be the publisher's name")
+            check_source(item, where)
             if item.get("material"):
                 check_text(item, where, ("push_zh",), PUSH_ZH_MAX)
     return notes
@@ -497,7 +565,8 @@ def thesis_lines(d: dict, notes: dict, lang: str) -> list[str]:
     return out
 
 
-def render(d: dict, notes: dict, dates: tuple[list[dict], str | None], before: dict | None, lang: str) -> list[str]:
+def render(d: dict, notes: dict, dates: tuple[list[dict], str | None], matters: tuple[list[dict], str | None], before: dict | None,
+           lang: str) -> list[str]:
     """One language of the snapshot. Both languages go through here, so they can't drift apart."""
     T = TEXT[lang]
     band, marks = verdict(d)
@@ -526,6 +595,11 @@ def render(d: dict, notes: dict, dates: tuple[list[dict], str | None], before: d
         out.append(T["news_unavailable"] if notes.get("news_unavailable") else T["no_news"])
     elif notes.get("news_unavailable"):
         out += ["", T["news_unavailable"]]
+    matters, old = matters
+    if still_open(matters):
+        out += ["", T["matters"].format(old=T["matters_old"].format(old) if old else ""), ""]
+        out += [T["matter"].format(since=m["since"], text=m[lang].strip(), ends=m[f"ends_{lang}"].strip().rstrip(".。"), latest=m["latest"],
+                                   source=m["source"].strip(), url=m["url"].replace(")", "%29")) for m in still_open(matters)]
 
     level = d["level"]
     if level and level.get("checks"):
@@ -566,10 +640,10 @@ def story(url: str) -> str:
 
 
 def alerts_state(d: dict) -> dict:
-    """The stories of the past week that the owner has already seen. Each remembers its run, so that doing the same
+    """The stories that the owner has already seen and that can still be in the news. Each remembers its run, so that doing the same
     run's step twice gives the same message."""
     state = read_json(d["folder"] / "technicals" / "alerts_state.json") or {}
-    first = (d["when"].date() - dt.timedelta(days=NEWS_DAYS)).isoformat()
+    first = (d["when"].date() - dt.timedelta(days=NEWS_MAX_AGE)).isoformat()
     return {"news": [n for n in state.get("news", []) if n["date"] >= first]}
 
 
@@ -607,15 +681,20 @@ def price_then(before: dict, d: dict) -> float:
     return price
 
 
-def write_snapshot(d: dict, notes: dict, dates: tuple[list[dict], str | None], out: Path) -> tuple[Path, str]:
+def write_snapshot(d: dict, notes: dict, dates: tuple[list[dict], str | None], matters: tuple[list[dict], str | None],
+                   out: Path) -> tuple[Path, str]:
     """Write the snapshot, remember it for the next comparison, and leave the stock's part of the phone message."""
     tech = d["folder"] / "technicals"
     saved = read_json(tech / "snapshot_state.json") or {}
     again = (saved.get("latest") or {}).get("run") == d["run_id"]       # the same run, written a second time
     before = saved.get("before") if again else saved.get("latest")
+    gone = sorted(set((before or {}).get("open_matters", [])) - {m["id"] for m in matters[0]})
+    if gone:
+        raise ValueError(f"{(d['folder'] / 'open_matters.json').as_posix()}: {', '.join(gone)} was open in the last snapshot and is missing now. "
+                         "Put it back; when it has an outcome, add \"ended\" to it")
     snaps = d["folder"] / "snapshots"
     path = snaps / saved["latest"]["file"] if again else snapshot_path(snaps, d["when"])
-    lines = render(d, notes, dates, before, "en") + ["", "---", ""] + render(d, notes, dates, before, "zh")
+    lines = render(d, notes, dates, matters, before, "en") + ["", "---", ""] + render(d, notes, dates, matters, before, "zh")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
@@ -626,7 +705,8 @@ def write_snapshot(d: dict, notes: dict, dates: tuple[list[dict], str | None], o
     moved = before and before["band"] and band and before["band"] != band
     save(tech / "snapshot_state.json", {"latest": {"run": d["run_id"], "file": path.name, "date": d["date"],
                                                    "time": f"{d['when']:%H:%M}" if d["partial"] else None, "price": d["price"],
-                                                   "band": band, "conditions": met}, "before": before})
+                                                   "band": band, "conditions": met, "open_matters": [m["id"] for m in still_open(matters[0])]},
+                                        "before": before})
     state, T = alerts_state(d), TEXT["zh"]
     marks = [T[m] for m in marks] + ([T["cheap_mark"]] if cheap_reasons(d, T) else [])
     save(out / "message.json", {
@@ -717,10 +797,10 @@ def main() -> None:
     d = gather(slug, Path(a.research_dir), out_root, a.data_dir)
     notes = read_notes(Path(a.notes) if a.notes else out_root / slug / "notes.json", d["thesis"], d["when"].date())
     try:
-        dates = load_dates(d["folder"], d["when"].date().isoformat())
+        today = d["when"].date().isoformat()
+        path, title = write_snapshot(d, notes, load_dates(d["folder"], today), load_matters(d["folder"], today), out_root / slug)
     except ValueError as exc:
         raise SystemExit(f"nothing was written: {exc}") from exc
-    path, title = write_snapshot(d, notes, dates, out_root / slug)
     print(f"Wrote {path.as_posix()}\n{title}")
 
 
