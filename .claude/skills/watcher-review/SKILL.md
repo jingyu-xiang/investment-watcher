@@ -31,7 +31,7 @@ For a change:
 ```bash
 python3 -m unittest discover -s tests
 python3 -I .claude/skills/watcher-review/scripts/rehearse.py --out <work>
-python3 -I .claude/skills/watcher-review/scripts/check_report.py <the snapshots it lists> --message <work>/message-full.txt > <work>/check.txt
+python3 -I .claude/skills/watcher-review/scripts/check_report.py <the snapshots it lists> --message <work>/message.txt > <work>/check.txt
 ```
 
 `rehearse.py` runs the working tree on live data in throwaway copies, so the reviewers read what the owner would get. It also writes the low verdict and the no-data case, which today's prices may not produce.

@@ -9,10 +9,9 @@ the news and says which thesis points it touches, in a notes file. It can't chan
 the verdict. Each snapshot is in English first, then the same in Chinese.
 
 After tools/run_watch.py, from the project root:
-  --write <slug>    full run (15:30): check the notes, write the snapshot
-  --alerts <slug>   check run: is there anything the owner should hear about now?
+  --write <slug>    check the notes, write the stock's snapshot
   --notify          the one phone message for this run, all stocks together, or
-                    NOTHING TO SEND
+                    NOTHING TO SEND when the market is closed
 
 The notes file is <out>/<slug>/notes.json:
   {"news": [{"date": "2026-12-28", "effect": "supports", "en": "...", "zh": "...",
@@ -24,9 +23,9 @@ marks news worth a phone message; it needs push_zh, a headline of at most 40
 characters. At most 4 news items. Add "news_unavailable": true when the search failed,
 so that the snapshot doesn't claim there was no news.
 
-A check run sends a message when a watch condition goes from not met to met, when the
-verdict differs from the last snapshot's, or when there is material news. Nothing is
-sent twice on the same day, and no story twice within a week (alerts_state.json).
+Every run sends the verdicts. There are several a day, so the message also says what is
+new since the last snapshot: a changed verdict, a watch condition that has just been met,
+and material news. No story is sent twice within a week (alerts_state.json).
 """
 from __future__ import annotations
 
@@ -545,7 +544,8 @@ def render(d: dict, notes: dict, dates: tuple[list[dict], str | None], before: d
             for x in dates), old=T["dates_old"].format(old) if old else "")]
     if before:
         change = T["same"] if before["band"] == band else T["moved"].format(T["band"][before["band"]], T["band"][band])
-        out += ["", T["since"].format(date=before["date"], verdict=change, chg=signed(d["price"] / price_then(before, d) - 1, 1))]
+        then = f"{before['date']} {before['time']}" if before.get("time") else before["date"]
+        out += ["", T["since"].format(date=then, verdict=change, chg=signed(d["price"] / price_then(before, d) - 1, 1))]
     else:
         out += ["", T["first"]]
     return out + ["", T["end"]]
@@ -566,13 +566,11 @@ def story(url: str) -> str:
 
 
 def alerts_state(d: dict) -> dict:
-    """What was already sent: today's alerts, and the stories of the past week. Each entry remembers its run, so that
-    doing the same run's step twice gives the same message."""
+    """The stories of the past week that the owner has already seen. Each remembers its run, so that doing the same
+    run's step twice gives the same message."""
     state = read_json(d["folder"] / "technicals" / "alerts_state.json") or {}
-    today = d["when"].date()
-    first = (today - dt.timedelta(days=NEWS_DAYS)).isoformat()
-    return {"date": today.isoformat(), "sent": state.get("sent", {}) if state.get("date") == today.isoformat() else {},
-            "news": [n for n in state.get("news", []) if n["date"] >= first]}
+    first = (d["when"].date() - dt.timedelta(days=NEWS_DAYS)).isoformat()
+    return {"news": [n for n in state.get("news", []) if n["date"] >= first]}
 
 
 def new_stories(d: dict, notes: dict, state: dict) -> list[dict]:
@@ -623,16 +621,21 @@ def write_snapshot(d: dict, notes: dict, dates: tuple[list[dict], str | None], o
 
     band, marks = verdict(d)
     met = d["conditions"]["met"] if d["conditions"] else None
-    save(tech / "snapshot_state.json", {"latest": {"run": d["run_id"], "file": path.name, "date": d["date"], "price": d["price"],
+    on, old = [i for i, yes in (met or {}).items() if yes], (before or {}).get("conditions")
+    new = [i for i in on if not old.get(i)] if old is not None else []
+    moved = before and before["band"] and band and before["band"] != band
+    save(tech / "snapshot_state.json", {"latest": {"run": d["run_id"], "file": path.name, "date": d["date"],
+                                                   "time": f"{d['when']:%H:%M}" if d["partial"] else None, "price": d["price"],
                                                    "band": band, "conditions": met}, "before": before})
     state, T = alerts_state(d), TEXT["zh"]
     marks = [T[m] for m in marks] + ([T["cheap_mark"]] if cheap_reasons(d, T) else [])
     save(out / "message.json", {
-        "kind": "full", "ticker": d["ticker"],
+        "kind": "snapshot", "ticker": d["ticker"],
         "verdict": T["verdict"][band] + (T["marks"].format(T["mark_join"].join(marks)) if marks else ""),
         "price": f"${d['price']:,.2f}", "chg": "" if d["chg"] is None else signed(d["chg"], 1),
         "rank": rank_zh(d["level"]["pct"]["2y"] if band else None),
-        "conditions": condition_names(d, [i for i, on in met.items() if on], "zh", dated=True) if met else [],
+        "moved": T["moved"].format(T["band"][before["band"]], T["band"][band]) if moved else "",
+        "new": condition_names(d, new, "zh", dated=True), "conditions": condition_names(d, [i for i in on if i not in new], "zh", dated=True),
         "would": condition_names(d, would_be_met(d), "zh"),
         "news": [headline(d, n) for n in new_stories(d, notes, state)]})
     remember_news(d, notes["news"], state)
@@ -640,40 +643,12 @@ def write_snapshot(d: dict, notes: dict, dates: tuple[list[dict], str | None], o
     return path, lines[0][2:]
 
 
-def find_alerts(d: dict, notes: dict, out: Path) -> list[str]:
-    """What happened since the last check that the owner should hear about, in Chinese."""
-    tech, T = d["folder"] / "technicals", TEXT["zh"]
-    state, items = alerts_state(d), []
-
-    def fresh(key: str) -> bool:
-        if state["sent"].setdefault(key, d["run_id"]) != d["run_id"]:
-            return False                                                # sent by an earlier run today
-        return True
-    if d["conditions"]:
-        for c in d["conditions"]["changed"]:
-            if c["met"] and fresh(f"condition {c['id']}"):
-                n = d["conditions"]["names"][c["id"]]
-                items.append(condition_names(d, [c["id"]], "zh", dated=True)[0].removesuffix("）") + (f" {n['value'].replace('US$', '$')}）" if n["value"] else "）"))
-    last, (band, _) = (read_json(tech / "snapshot_state.json") or {}).get("latest"), verdict(d)
-    if last and last["band"] and band and band != last["band"] and fresh(f"verdict {band}"):
-        items.append(T["moved"].format(T["band"][last["band"]], T["band"][band]))
-    stories = new_stories(d, notes, state)
-    items += [n["push_zh"].strip() for n in stories]
-    remember_news(d, stories, state)
-    save(tech / "alerts_state.json", state)
-    if items:
-        save(out / "message.json", {"kind": "alert", "ticker": d["ticker"], "items": items})
-    else:
-        (out / "message.json").unlink(missing_ok=True)
-    return items
-
-
 SEP = " ｜ "
 
 
 def compose(messages: list[dict], limit: int = NOTIFY_MAX) -> str | None:
-    """One line for all stocks. When it is too long, it drops the news first, then the rank, the day's change and the
-    price; the verdicts stay."""
+    """One line for all stocks. When it is too long, it drops the news first, then the rank, the day's change, the
+    price and the conditions; the verdicts stay, and so does a change of verdict."""
     if not messages:
         return None
     news = [n for m in messages for n in m.get("news", [])]
@@ -681,12 +656,16 @@ def compose(messages: list[dict], limit: int = NOTIFY_MAX) -> str | None:
     def line(stories: int, rank=True, chg=True, price=True, conditions=True) -> str:
         parts = []
         for m in messages:
-            if m["kind"] != "full":
-                parts.append(f"{m['ticker']} {m['text']}" if m["kind"] == "problem" else f"{m['ticker']} 提醒：{'，'.join(m['items'])}")
+            if m["kind"] == "problem":
+                parts.append(f"{m['ticker']} {m['text']}")
                 continue
             head = " ".join(x for x in (m["ticker"], m["verdict"], m["price"] if price else "", m["chg"] if chg else "") if x)
             head = head.replace("） ", "）")
-            tail = [m["rank"]] if rank and m["rank"] else []
+            tail = [m["moved"]] if m["moved"] else []
+            if rank and m["rank"]:
+                tail.append(m["rank"])
+            if conditions and m["new"]:
+                tail.append("刚满足条件：" + "、".join(m["new"]))
             if conditions and m["conditions"]:
                 tail.append("满足条件：" + "、".join(m["conditions"]))
             if conditions and m["would"]:
@@ -699,7 +678,7 @@ def compose(messages: list[dict], limit: int = NOTIFY_MAX) -> str | None:
 
 
 def collect(slugs: list[str], out_root: Path) -> list[dict]:
-    """This run's messages, in watchlist order. A full run also says when a stock has no snapshot."""
+    """This run's messages, in watchlist order. A stock without a snapshot is named, except when the market is closed."""
     out = []
     for slug in slugs:
         run, message = read_json(out_root / slug / "run.json"), read_json(out_root / slug / "message.json")
@@ -707,9 +686,9 @@ def collect(slugs: list[str], out_root: Path) -> list[dict]:
             continue
         if message:
             out.append(message)
-        elif run["full"]:
+        else:
             failed = run["status"] == "data failed"
-            out.append({"kind": "problem", "ticker": run["ticker"], "text": "今天没取到股价，没有快照" if failed else "今天的快照没写成"})
+            out.append({"kind": "problem", "ticker": run["ticker"], "text": "这次没取到股价，没有快照" if failed else "这次的快照没写成"})
     return out
 
 
@@ -718,8 +697,7 @@ def collect(slugs: list[str], out_root: Path) -> list[dict]:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     what = ap.add_mutually_exclusive_group(required=True)
-    what.add_argument("--write", metavar="SLUG", help="write one stock's snapshot (full run)")
-    what.add_argument("--alerts", metavar="SLUG", help="look for something to report on one stock (check run)")
+    what.add_argument("--write", metavar="SLUG", help="write one stock's snapshot")
     what.add_argument("--notify", action="store_true", help="print the phone message for this run")
     ap.add_argument("--out", default="/tmp/watch", help="the folder given to tools/run_watch.py")
     ap.add_argument("--notes", default=None, help="default: <out>/<slug>/notes.json")
@@ -735,21 +713,15 @@ def main() -> None:
         print(compose(collect(slugs, out_root)) or "NOTHING TO SEND")
         return
 
-    slug = a.write or a.alerts
+    slug = a.write
     d = gather(slug, Path(a.research_dir), out_root, a.data_dir)
-    if d["run"]["full"] != bool(a.write):
-        raise SystemExit(f"{slug}: this is a {'full run, use --write' if d['run']['full'] else 'check run, use --alerts; only the full run writes snapshots'}")
     notes = read_notes(Path(a.notes) if a.notes else out_root / slug / "notes.json", d["thesis"], d["when"].date())
-    if a.write:
-        try:
-            dates = load_dates(d["folder"], d["when"].date().isoformat())
-        except ValueError as exc:
-            raise SystemExit(f"nothing was written: {exc}") from exc
-        path, title = write_snapshot(d, notes, dates, out_root / slug)
-        print(f"Wrote {path.as_posix()}\n{title}")
-    else:
-        items = find_alerts(d, notes, out_root / slug)
-        print(f"{slug}: " + ("to report: " + "; ".join(items) if items else "nothing to report"))
+    try:
+        dates = load_dates(d["folder"], d["when"].date().isoformat())
+    except ValueError as exc:
+        raise SystemExit(f"nothing was written: {exc}") from exc
+    path, title = write_snapshot(d, notes, dates, out_root / slug)
+    print(f"Wrote {path.as_posix()}\n{title}")
 
 
 if __name__ == "__main__":

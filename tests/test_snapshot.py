@@ -59,18 +59,18 @@ class Stock:
     def put(path: Path, data) -> None:
         path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
 
-    def run(self, when="2026-12-29T15:31-05:00", full=True, price=214.14, met=(), would=(), changed=(), failed=(), notes=None, status="ok"):
+    def run(self, when="2026-12-29T15:31-05:00", price=214.14, met=(), would=(), failed=(), notes=None, status="ok", partial=True):
         """What one routine run leaves behind."""
         self.put(self.tech / f"{self.ticker}_technicals_latest.json", {
-            "generated_at": when, "last_bar_date": when[:10], "last_bar_is_partial": True, "last": {"close": price, "chg_pct": 0.8},
+            "generated_at": when, "last_bar_date": when[:10], "last_bar_is_partial": partial, "last": {"close": price, "chg_pct": 0.8},
             "chart": [{"d": "2026-12-24", "c": 200.0}, {"d": when[:10], "c": price}]})
         self.put(self.tech / f"{self.ticker}_TO_technicals_latest.json", {"last": {"close": 16.0}, "last_bar_date": "2026-12-24",
                                                                               "chart": [{"d": "2026-12-24", "c": 16.0}]})
         self.put(self.tech / f"{self.ticker}_price_level_latest.json", self.level)
         self.put(self.tech / "conditions_state.json", {
-            "met": {i: i in met for i in NAMES}, "names": {i: dict(n, if_closed_now=i in met or i in would) for i, n in NAMES.items()}, "changed": [{"id": i, "met": i in met} for i in changed]})
+            "met": {i: i in met for i in NAMES}, "names": {i: dict(n, if_closed_now=i in met or i in would) for i, n in NAMES.items()}})
         self.put(self.out / "run.json", {
-            "slug": self.slug, "ticker": self.ticker, "cdr": f"{self.ticker}.TO", "status": status, "full": full,
+            "slug": self.slug, "ticker": self.ticker, "cdr": f"{self.ticker}.TO", "status": status,
             "steps": {s: int(s in failed) for s in ("underlying", "cdr", "levels", "conditions", "price_level")}})
         (self.out / "message.json").unlink(missing_ok=True)
         self.put(self.out / "notes.json", notes or {"news": []})
@@ -225,16 +225,26 @@ class Layout(Case):
 
 
 class Comparison(Case):
-    def test_with_the_last_snapshot_not_the_last_check(self):
+    def test_with_the_last_snapshot(self):
         self.assertIn("the first one in this format", self.s.write())
-        self.s.run(when="2026-12-30T10:31-05:00", full=False, price=300.0)
-        self.s.call("--alerts", "alpha")
         self.s.level.update(band="high")
-        self.s.run(when="2026-12-30T15:31-05:00", price=235.554, met=("rsi",))
+        self.s.run(when="2026-12-29T15:55-05:00", price=235.554, met=("rsi",))
         en, zh = self.halves(self.s.write())
-        self.assertIn("**Since the last snapshot (2026-12-29):** verdict changed from normal to high, price +10.0%", en)
-        self.assertIn("结论从正常变为偏高，价格 +10.0%", zh)
+        self.assertIn("**Since the last snapshot (2026-12-29 15:31):** verdict changed from normal to high, price +10.0%", en)
+        self.assertIn("**和上一份快照（2026-12-29 15:31）相比：** 结论从正常变为偏高，价格 +10.0%", zh)
         self.assertIn("| 1 of 2 met: RSI<30 (12-28 close) | Newly met: RSI<30. Not met yet: 10% drop day |", en)
+
+    def test_a_snapshot_made_after_the_close_or_in_the_old_state_has_no_time(self):
+        self.s.run(partial=False)
+        self.s.write()
+        self.s.run(when="2026-12-30T09:33-05:00")
+        self.assertIn("**Since the last snapshot (2026-12-29):** same verdict", self.s.write())
+        path = self.s.tech / "snapshot_state.json"
+        state = json.loads(path.read_text(encoding="utf-8"))
+        del state["latest"]["time"]
+        Stock.put(path, state)
+        self.s.run(when="2026-12-30T12:33-05:00")
+        self.assertIn("**Since the last snapshot (2026-12-30):** same verdict", self.s.write())
 
     def test_writing_the_same_run_twice_replaces_the_file(self):
         self.s.write()
@@ -290,51 +300,53 @@ class Notes(Case):
         self.assertIn("1. Demand grows: can't tell, the news search didn't work", text)
 
 
-class Alerts(Case):
-    def check(self, time="10:31", day="2026-12-30", **kw):
-        self.s.run(when=f"{day}T{time}-05:00", full=False, **kw)
-        return self.s.call("--alerts", "alpha").removeprefix("alpha: "), self.s.call("--notify")
+class WhatIsNew(Case):
+    """Several runs a day send much the same message, so it has to name what changed."""
 
-    def test_check_runs_never_write_a_snapshot(self):
-        self.assertEqual(self.check(), ("nothing to report", "NOTHING TO SEND"))
-        with self.assertRaises(SystemExit):
-            self.s.call("--write", "alpha")
-        self.assertEqual(self.s.snapshots(), [])
-        self.s.run()
-        with self.assertRaises(SystemExit):
-            self.s.call("--alerts", "alpha")
-
-    def test_a_newly_met_condition_is_sent_once_a_day(self):
-        self.assertEqual(self.check(met=("rsi",), changed=("rsi",))[1], "AAA 提醒：RSI 低于 30（12-28 收盘 28.4）")
-        self.assertEqual(self.check("12:31", changed=("rsi",))[1], "NOTHING TO SEND")               # no longer met
-        self.assertEqual(self.check("14:31", met=("rsi",), changed=("rsi",))[1], "NOTHING TO SEND")
-        self.assertEqual(self.check(day="2026-12-31", met=("rsi",), changed=("rsi",))[1], "AAA 提醒：RSI 低于 30（12-28 收盘 28.4）")
-
-    def test_a_changed_verdict_is_sent_once_a_day(self):
+    def message(self, time="10:31", day="2026-12-30", **kw):
+        self.s.run(when=f"{day}T{time}-05:00", **kw)
         self.s.write()
+        return self.s.call("--notify")
+
+    def test_every_run_writes_a_snapshot_and_sends_a_message(self):
+        same = "AAA 正常，继续观察（把握低）$214.14 +0.8%，比两年里 56% 的日子贵"
+        self.assertEqual([self.message(t) for t in ("09:33", "12:33", "14:33", "15:33")], [same] * 4)
+        self.assertEqual(self.s.snapshots(), [f"2026-12-30_{t}.md" for t in ("0933", "1233", "1433", "1533")])
+
+    def test_a_condition_is_called_new_once(self):
+        self.assertIn("，满足条件：RSI 低于 30（12-28 收盘）", self.message("09:33", met=("rsi",)))      # nothing to compare with yet
+        line = self.message("12:33", met=("rsi", "drop"))
+        self.assertIn("，刚满足条件：单日跌 10% 以上（12-28 收盘），满足条件：RSI 低于 30（12-28 收盘）", line)
+        self.assertEqual(line.count("单日跌"), 1)                                                       # not listed twice
+        self.assertNotIn("刚满足", self.message("14:33", met=("rsi", "drop")))
+        self.assertNotIn("满足条件", self.message("15:33"))
+        self.assertIn("刚满足条件：RSI 低于 30", self.message("09:33", "2026-12-31", met=("rsi",)))
+        self.message("12:33", "2026-12-31", failed=("conditions",))
+        self.assertNotIn("刚满足", self.message("14:33", "2026-12-31", met=("rsi",)))                 # unknown before is not new
+
+    def test_a_changed_verdict_is_named_once(self):
+        self.assertNotIn("变为", self.message("09:33"))
         self.s.level["band"] = "high"
-        self.assertEqual(self.check()[1], "AAA 提醒：结论从正常变为偏高")
-        self.s.level["band"] = "normal"
-        self.assertEqual(self.check("12:31")[1], "NOTHING TO SEND")
-        self.s.level["band"] = "high"
-        self.assertEqual(self.check("14:31")[1], "NOTHING TO SEND")
+        self.assertIn("$214.14 +0.8%，结论从正常变为偏高，比两年里", self.message("12:33"))
+        self.assertNotIn("变为", self.message("14:33"))
+        self.s.level.update(band=None, pct={"1y": None, "2y": None, "3y": None}, problem="short history", low_below=None, high_above=None)
+        self.assertNotIn("变为", self.message("15:33"))                                                # no verdict is not a change of verdict
 
     def test_a_story_is_sent_once_a_week(self):
         again = dict(NEWS, url="https://EXAMPLE.com/a/")
         later = lambda day, **kw: {"news": [dict(NEWS, date=day, **kw)]}  # noqa: E731
-        self.assertEqual(self.check(notes={"news": [NEWS]})[1], "AAA 提醒：AAA 拿到大订单")
-        self.assertEqual(self.check("12:31", notes={"news": [again]})[1], "NOTHING TO SEND")
-        self.s.run(when="2026-12-30T15:31-05:00", notes={"news": [again]})
+        self.assertTrue(self.message(notes={"news": [NEWS]}).endswith(" ｜ AAA 拿到大订单"))
+        self.s.run(when="2026-12-30T12:31-05:00", notes={"news": [again]})
         self.assertIn("A large order came in.", self.s.write())                 # still in the snapshot
         self.assertNotIn("大订单", self.s.call("--notify"))                      # but not in the message again
-        self.assertEqual(self.check(day="2027-01-06", notes=later("2027-01-06"))[1], "NOTHING TO SEND")     # 7 days later
-        self.assertEqual(self.check(day="2027-01-07", notes=later("2027-01-07"))[1], "AAA 提醒：AAA 拿到大订单")
-        self.assertEqual(self.check(day="2027-01-08", notes=later("2027-01-08", url="https://example.com/b", material=False))[1], "NOTHING TO SEND")
+        self.assertNotIn("大订单", self.message(day="2027-01-06", notes=later("2027-01-06")))       # 7 days later
+        self.assertIn("大订单", self.message(day="2027-01-07", notes=later("2027-01-07")))
+        self.assertNotIn("大订单", self.message(day="2027-01-08", notes=later("2027-01-08", url="https://example.com/b", material=False)))
 
 
 class Message(Case):
-    FULL = {"kind": "full", "ticker": "AAA", "verdict": "正常，继续观察（把握低）", "price": "$214.14", "chg": "+0.8%",
-            "rank": "比两年里 56% 的日子贵", "conditions": [], "would": [], "news": []}
+    ONE = {"kind": "snapshot", "ticker": "AAA", "verdict": "正常，继续观察（把握低）", "price": "$214.14", "chg": "+0.8%",
+            "rank": "比两年里 56% 的日子贵", "moved": "", "new": [], "conditions": [], "would": [], "news": []}
 
     def test_one_line_for_all_stocks(self):
         beta = Stock(self.root, "beta", "BBB")
@@ -347,22 +359,21 @@ class Message(Case):
                          "AAA 正常，继续观察（把握低）$214.14 +0.8%，比两年里 56% 的日子贵 ｜ "
                          "BBB 偏高，继续观察 $500.11 +0.8%，两年里最贵，满足条件：单日跌 10% 以上（12-28 收盘） ｜ AAA 拿到大订单")
 
-    def test_a_stock_without_a_snapshot_is_mentioned_only_in_the_full_run(self):
+    def test_a_stock_without_a_snapshot_is_named_unless_the_market_is_closed(self):
         beta = Stock(self.root, "beta", "BBB")
         self.s.write()
-        self.assertTrue(self.s.call("--notify").endswith(" ｜ BBB 今天的快照没写成"))
+        self.assertTrue(self.s.call("--notify").endswith(" ｜ BBB 这次的快照没写成"))
         beta.run(status="data failed")
-        self.assertTrue(self.s.call("--notify").endswith(" ｜ BBB 今天没取到股价，没有快照"))
+        self.assertTrue(self.s.call("--notify").endswith(" ｜ BBB 这次没取到股价，没有快照"))
         beta.run(status="market closed today")
         self.assertNotIn("BBB", self.s.call("--notify"))
-        self.s.run(full=False)
-        beta.run(full=False, status="data failed")
+        self.s.run(status="market closed today")
         self.assertEqual(self.s.call("--notify"), "NOTHING TO SEND")
 
     def test_a_long_message_is_shortened_in_order(self):
         kept = []
         for n in range(1, 11):
-            stocks = [dict(self.FULL, ticker=f"AA{i}", news=["新闻" * 10] if i == 0 else [], conditions=["RSI 低于 30"] if i == 0 else [])
+            stocks = [dict(self.ONE, ticker=f"AA{i}", news=["新闻" * 10] if i == 0 else [], conditions=["RSI 低于 30"] if i == 0 else [])
                       for i in range(n)]
             line = sn.compose(stocks)
             self.assertLessEqual(len(line), sn.NOTIFY_MAX)
@@ -374,8 +385,14 @@ class Message(Case):
         for row in kept:                                            # and it goes in this order
             self.assertEqual(list(row), sorted(row))
 
-    def test_alerts_too_long_are_cut(self):
-        line = sn.compose([{"kind": "alert", "ticker": "AAA", "items": ["长" * 40] * 6}])
+    def test_a_changed_verdict_is_never_dropped(self):
+        stocks = [dict(self.ONE, ticker=f"AA{i}", moved="结论从正常变为偏低", new=["RSI 低于 30"]) for i in range(5)]
+        line = sn.compose(stocks)
+        self.assertLessEqual(len(line), sn.NOTIFY_MAX)
+        self.assertEqual((line.count("结论从正常变为偏低"), "刚满足" in line), (5, False))
+
+    def test_messages_too_long_are_cut(self):
+        line = sn.compose([{"kind": "problem", "ticker": "AAA", "text": "长" * 240}])
         self.assertEqual((len(line), line[-1]), (sn.NOTIFY_MAX, "…"))
         self.assertIsNone(sn.compose([]))
 

@@ -1,8 +1,7 @@
 # investment-watcher
 
 This repo keeps an automated watch on a short list of US stocks and their Canadian versions, the CAD-hedged CDRs on the TSX.
-Once each weekday, half an hour before the close, a scheduled Claude Code routine writes a snapshot for each stock: is the price low, normal or high compared with its own past two years, and what is in the news.
-Three earlier runs each day only check, and send a phone message if something happened.
+Four times each weekday, a scheduled Claude Code routine writes a snapshot for each stock and sends one phone message: is the price low, normal or high compared with its own past two years, and what is in the news.
 Nothing here says whether to buy or sell.
 
 The stocks are listed in [`watchlist.json`](watchlist.json): now Bloom Energy (BE) and Palo Alto Networks (PANW). Each one has its own folder under [`research/`](research/).
@@ -34,7 +33,7 @@ News never changes the verdict. The AI model supplies the news, and a script sup
 
 ## Phone messages
 
-At most one per run, in Chinese, for all stocks together. On trading days the 15:30 run always sends the verdicts. The earlier runs send one only when a watch condition goes from not met to met, when the verdict differs from the last snapshot, or when there is material news. The same thing isn't sent twice in a day, and the same story not twice in a week.
+One per run on trading days, in Chinese, for all stocks together, with each stock's verdict, price and change on the day. What is new since the last snapshot is named: a changed verdict, a watch condition that has just been met, and material news. The same story isn't sent twice in a week.
 
 ## What a quarterly report contains
 
@@ -48,11 +47,11 @@ LOOK CLOSER means a fixed rule was triggered, not that something is wrong. The r
 
 ## How it works
 
-1. The routine runs on weekdays at 9:30, 12:30, 14:30 and 15:30 Toronto time and follows [`ROUTINE_PROMPT.md`](ROUTINE_PROMPT.md). The first three are checks. The one at 9:30 comes right after the open, because most watch conditions look at the last completed close and so are known by then. The 15:30 run writes the snapshots, leaving time to react before the 16:00 close.
+1. The routine runs on weekdays at 9:30, 12:30, 14:30 and 15:30 Toronto time and follows [`ROUTINE_PROMPT.md`](ROUTINE_PROMPT.md). Every run writes the snapshots and sends the message. The one at 9:30 comes right after the open, because most watch conditions look at the last completed close and so are known by then. The one at 15:30 leaves time to react before the 16:00 close.
 2. It runs [`tools/run_watch.py`](tools/run_watch.py) once. That script runs the Python tools for every stock in the watchlist, in order. They download prices from Yahoo Finance and company figures from the SEC, and calculate every number.
 3. The AI model running the routine searches the news and writes what it found, in both languages, to a small notes file. [`tools/snapshot.py`](tools/snapshot.py) checks the notes, writes the snapshots and the phone message, and keeps the state that the next run compares with. The model commits the result.
-4. In the 15:30 run it then checks whether a company has filed a new 10-Q or 10-K. If so, it copies the customer shares and revenue guidance from the filing into `filing_notes.json`, with links, and [`tools/quarterly_report.py`](tools/quarterly_report.py) writes the report. Once a week it also updates the coming dates.
-5. A GitHub Action, [`prune-snapshots.yml`](.github/workflows/prune-snapshots.yml), runs after each of those commits and deletes the oldest snapshots, so each stock's folder keeps only its newest 30. Deleted snapshots can still be found in the git history.
+4. It then checks whether a company has filed a new 10-Q or 10-K. If so, it copies the customer shares and revenue guidance from the filing into `filing_notes.json`, with links, and [`tools/quarterly_report.py`](tools/quarterly_report.py) writes the report. Once a week it also updates the coming dates.
+5. A GitHub Action, [`prune-snapshots.yml`](.github/workflows/prune-snapshots.yml), runs after each of those commits and deletes the oldest snapshots, so each stock's folder keeps only its newest 30, which is about seven trading days. Deleted snapshots can still be found in the git history.
 6. Another Action, [`land-routine-runs.yml`](.github/workflows/land-routine-runs.yml), makes sure every run reaches `main`. A cloud session starts on its own `claude/...` branch, and the model has sometimes pushed there instead. When that happens, the Action adds the run to `main`. It only accepts changes under `research/`, and shows as failed in the Actions tab if it can't add a run.
 
 Because all the numbers come from code, they are repeatable and covered by tests.
@@ -89,7 +88,7 @@ Used for the dip in the snapshots, and in research:
 | `research/<stock>/watch_config.json` | Tickers, notes, the owner's conditions and news topics for one stock |
 | `research/<stock>/thesis.json` | Why the owner is interested, and what would prove each reason wrong. Only the owner changes it |
 | `research/<stock>/dates.json` | Coming dates with sources, updated once a week |
-| `research/<stock>/snapshots/` | One file per trading day, the newest 30 |
+| `research/<stock>/snapshots/` | One file per run, the newest 30 |
 | `research/<stock>/technicals/` | Latest data, the state that the next run compares with, and what was already sent |
 | `research/price-level/` | What the low, normal and high verdicts mean, and the test that shows they don't predict |
 | `research/<stock>/entry-levels/` | Dip-level research and backtest results |
@@ -143,7 +142,7 @@ The `watcher-review` skill in `.claude/skills/` tells Claude how to review a cha
 - Prices, debt, cash and share counts come from Yahoo Finance's public data, which isn't an official API and can change without notice. In December 2026 it stopped returning revenue, so revenue, profit and cash flow now come from the SEC.
 - The verdict compares a stock only with itself. It says nothing about whether the company is any good, and "low" doesn't mean the price will rise.
 - It says nothing about when to buy or sell. The test found no sign that it predicts gains.
-- Most news sites block the cloud session, so the model often works from search results and hasn't opened the article. Follow the link before relying on an item.
+- The cloud session can only open sites that its environment's network settings allow, and some news sites refuse programs altogether. The model then works from search results and hasn't opened the article. Follow the link before relying on an item.
 - The AI model copies the customer shares from the filings. Check them against the linked page before relying on them.
 - The limits behind LOOK CLOSER are rules of thumb. They haven't been tested against later share prices.
 - The chances are measured on past prices and may not hold in the future.

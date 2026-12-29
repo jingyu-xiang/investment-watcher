@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
 """Run the watch as it stands in the working tree, in throwaway copies, and collect what it would have produced.
 
-Nothing in the repository changes. It copies the tracked and new files, does one check run
-and one full run on live data, side by side, and fills in stand-in news that uses every
-part of the layout. It also writes the snapshots that today's data doesn't happen to
-produce: a low verdict with its warning, and one without enough data.
+Nothing in the repository changes. It copies the tracked and new files, does one run on
+live data, and fills in stand-in news that uses every part of the layout. Then it writes the
+snapshots again as the next run of the day would, after a changed verdict. It also writes the
+snapshots that today's data doesn't happen to produce: a low verdict with its warning, and
+one without enough data.
 
 From the repository root (about 20 seconds):
   python3 -I .claude/skills/watcher-review/scripts/rehearse.py --out <an empty folder>
 
 It leaves in <out>:
-  full/     the copy after the full run; real snapshots are in full/research/<slug>/snapshots/
-  check/    the copy after the check run
-  <slug>.md, message-full.txt, message-check.txt    what the owner would see
+  copy/     the copy after both runs; its snapshots are in copy/research/<slug>/snapshots/
+  <slug>.md, message.txt            what the owner would see after the first run
+  <slug>-next.md, message-next.txt  and after the next one
   low.md, no-data.md    layouts with invented numbers: judge the wording, not the figures
   log.txt   everything the tools printed
 """
@@ -25,7 +26,6 @@ import os
 import shutil
 import subprocess
 import sys
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ITEM = {"date": dt.date.today().isoformat(), "source": "Stand-in", "url": "https://example.com/stand-in"}
@@ -45,8 +45,8 @@ def copy_repo(repo: Path, target: Path) -> None:
 
 
 class Copy:
-    def __init__(self, repo: Path, out: Path, kind: str):
-        self.kind, self.root, self.run_dir, self.log = kind, out / kind, out / f"run-{kind}", []
+    def __init__(self, repo: Path, out: Path):
+        self.root, self.run_dir, self.log = out / "copy", out / "run", []
         copy_repo(repo, self.root)
         self.slugs = [s["slug"] for s in json.loads((self.root / "watchlist.json").read_text(encoding="utf-8"))["stocks"] if s.get("enabled", True)]
         self.before = self.snapshots()
@@ -57,7 +57,7 @@ class Copy:
     def tool(self, *args: str) -> str:
         r = subprocess.run([sys.executable, "-I", *args], cwd=self.root, capture_output=True, encoding="utf-8",
                            env=dict(os.environ, PYTHONUTF8="1"))
-        self.log.append(f"$ {' '.join(args)}   [{self.kind}, exit {r.returncode}]\n{r.stdout}{r.stderr}")
+        self.log.append(f"$ {' '.join(args)}   [exit {r.returncode}]\n{r.stdout}{r.stderr}")
         if r.returncode:
             raise SystemExit("\n".join(self.log))
         return r.stdout.strip()
@@ -70,21 +70,36 @@ class Copy:
 
     def go(self) -> str:
         """The whole run; returns the phone message."""
-        self.tool("tools/run_watch.py", "--out", str(self.run_dir), "--kind", self.kind, "--allow-closed", "--retry-wait", "5")
+        self.tool("tools/run_watch.py", "--out", str(self.run_dir), "--allow-closed", "--retry-wait", "5")
+        return self.write()
+
+    def write(self) -> str:
         for slug in self.slugs:
             self.notes(slug)
-            self.tool("tools/snapshot.py", "--write" if self.kind == "full" else "--alerts", slug, "--out", str(self.run_dir))
+            self.tool("tools/snapshot.py", "--write", slug, "--out", str(self.run_dir))
         return self.tool("tools/snapshot.py", "--notify", "--out", str(self.run_dir))
+
+    def next_run(self) -> str:
+        """The same data once more, as if the snapshots just written were an earlier run's with another verdict."""
+        self.before = self.snapshots()
+        for path in self.root.glob("research/*/technicals/snapshot_state.json"):
+            state = json.loads(path.read_text(encoding="utf-8"))
+            state["latest"].update(run="earlier", time="09:33", band="low" if state["latest"]["band"] != "low" else "normal")
+            path.write_text(json.dumps(state), encoding="utf-8")
+        for path in self.root.glob("research/*/technicals/alerts_state.json"):
+            state = json.loads(path.read_text(encoding="utf-8"))
+            path.write_text(json.dumps({"news": [dict(n, run="earlier") for n in state["news"]]}, ensure_ascii=False), encoding="utf-8")
+        return self.write()
 
     def new_snapshot(self, slug: str) -> Path:
         return next(p for p in self.snapshots() - self.before if p.parent.parent.name == slug)
 
 
-def invented(full: Copy, out: Path) -> None:
+def invented(run: Copy, out: Path) -> None:
     """Layouts today's data may not show, made by changing the price level of the first stock in a copy of the copy."""
-    slug = full.slugs[0]
+    slug = run.slugs[0]
     spare = out / "spare"
-    shutil.copytree(full.root, spare)
+    shutil.copytree(run.root, spare)
     path = next(spare.glob(f"research/{slug}/technicals/*_price_level_latest.json"))
     real = json.loads(path.read_text(encoding="utf-8"))
     none = {"1y": None, "2y": None, "3y": None}
@@ -96,9 +111,9 @@ def invented(full: Copy, out: Path) -> None:
                         problem="short history")}
     for name, level in cases.items():
         path.write_text(json.dumps(level), encoding="utf-8")
-        r = subprocess.run([sys.executable, "-I", "tools/snapshot.py", "--write", slug, "--out", str(full.run_dir)], cwd=spare,
+        r = subprocess.run([sys.executable, "-I", "tools/snapshot.py", "--write", slug, "--out", str(run.run_dir)], cwd=spare,
                            capture_output=True, encoding="utf-8", env=dict(os.environ, PYTHONUTF8="1"))
-        full.log.append(f"$ snapshot for {name}   [exit {r.returncode}]\n{r.stdout}{r.stderr}")
+        run.log.append(f"$ snapshot for {name}   [exit {r.returncode}]\n{r.stdout}{r.stderr}")
         if r.returncode == 0:
             shutil.copy2(spare / r.stdout.splitlines()[0][len("Wrote "):], out / f"{name}.md")
     shutil.rmtree(spare)
@@ -117,23 +132,18 @@ def main() -> None:
     if out.exists() and any(out.iterdir()):
         raise SystemExit(f"{out} isn't empty")
     out.mkdir(parents=True, exist_ok=True)
-    full, check = Copy(repo, out, "full"), Copy(repo, out, "check")
-    with ThreadPoolExecutor(2) as pool:
-        messages = dict(zip(("full", "check"), pool.map(Copy.go, (full, check))))
-    shown = []
-    for slug in full.slugs:
-        shutil.copy2(full.new_snapshot(slug), out / f"{slug}.md")
-        shown.append(full.new_snapshot(slug))
-    for kind, message in messages.items():
-        (out / f"message-{kind}.txt").write_text(message + "\n", encoding="utf-8")
-    invented(full, out)
-    (out / "log.txt").write_text("\n".join(full.log + check.log), encoding="utf-8")
-    print("Snapshots of the full run (give these to check_report.py):")
+    run, shown = Copy(repo, out), []
+    for name, step in (("", run.go), ("-next", run.next_run)):
+        message = step()
+        (out / f"message{name}.txt").write_text(message + "\n", encoding="utf-8")
+        for slug in run.slugs:
+            shutil.copy2(run.new_snapshot(slug), out / f"{slug}{name}.md")
+            shown += [] if name else [run.new_snapshot(slug)]
+        print(f"Message{' of the next run' if name else ''}: {message}")
+    invented(run, out)
+    (out / "log.txt").write_text("\n".join(run.log), encoding="utf-8")
+    print("Snapshots of the first run (give these to check_report.py):")
     print("\n".join(f"  {p.as_posix()}" for p in shown))
-    for kind, message in messages.items():
-        print(f"Message of the {kind} run: {message}")
-    extra = check.snapshots() - check.before
-    print("The check run wrote no snapshot" if not extra else f"PROBLEM: the check run wrote {[p.as_posix() for p in extra]}")
     print(f"Everything is in {out.as_posix()}")
 
 
