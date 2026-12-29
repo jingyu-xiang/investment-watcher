@@ -86,7 +86,7 @@ Used for the dip in the snapshots, and in research:
 | `tools/` | Python tools, standard library only |
 | `tests/` | Unit tests |
 | `plans/` | Why the snapshots were redesigned in December 2026: the plan and its decisions, in Chinese, with what changed since |
-| `.github/workflows/` | The GitHub Actions that delete old snapshots and add stray runs to `main` |
+| `.github/workflows/` | The GitHub Action that adds stray runs to `main` |
 | `research/<stock>/watch_config.json` | Tickers, notes, the owner's conditions and news topics for one stock |
 | `research/<stock>/thesis.json` | Why the owner is interested, and what would prove each reason wrong. Only the owner changes it |
 | `research/<stock>/dates.json` | Coming dates with sources, updated once a week |
