@@ -59,7 +59,7 @@ def load_chart(ticker: str, data_dir: str | None, max_age_s: int = 6 * 3600) -> 
                 return json.load(fh)
     p2 = int(time.time()) + 86400
     url = ("https://query1.finance.yahoo.com/v8/finance/chart/"
-           f"{urllib.parse.quote(ticker)}?period1=0&period2={p2}&interval=1d&includePrePost=false")
+           f"{urllib.parse.quote(ticker)}?period1=0&period2={p2}&interval=1d&includePrePost=false&events=split")
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
     with urllib.request.urlopen(req, timeout=30) as resp:
         payload = json.load(resp)
