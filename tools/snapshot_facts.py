@@ -58,8 +58,20 @@ def to_et(d: dt.datetime) -> dt.datetime:
     try:
         from zoneinfo import ZoneInfo
         return d.astimezone(ZoneInfo("America/Toronto"))
-    except Exception:  # no time-zone database: keep the offset the tools wrote
-        return d
+    except Exception:  # no time-zone database, as in a plain Python on Windows
+        return eastern_by_rule(d)
+
+
+def eastern_by_rule(d: dt.datetime) -> dt.datetime:
+    """Eastern time from the rule used since 2007: summer time from the second Sunday of March to the first of November,
+    changing at 2:00 local time."""
+    utc = d.astimezone(dt.timezone.utc)
+
+    def sunday(month: int, n: int, hour: int) -> dt.datetime:
+        first = dt.datetime(utc.year, month, 1, hour, tzinfo=dt.timezone.utc)
+        return first + dt.timedelta(days=(6 - first.weekday()) % 7 + 7 * (n - 1))
+    summer = sunday(3, 2, 7) <= utc < sunday(11, 1, 6)
+    return utc.astimezone(dt.timezone(dt.timedelta(hours=-4 if summer else -5)))
 
 
 def stamp(iso: str) -> str:
