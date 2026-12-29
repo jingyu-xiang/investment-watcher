@@ -14,6 +14,26 @@
         "high": 14570000000,
         "label": "fiscal 2027 revenue guidance",
         "source": "https://www.sec.gov/Archives/edgar/data/1327567/000132756726000030/ex991q127earningsrelease.htm"
+      },
+      "one_offs": [
+        {
+          "quarter": "2026-10-31",
+          "line": "tax",
+          "usd": 369000000,
+          "what": "A tax benefit on a transaction from fiscal 2018, counted once, now that recent court rulings support it.",
+          "source": "https://www.sec.gov/Archives/edgar/data/1327567/000132756726000033/panw-20261031.htm"
+        },
+        {
+          "quarter": "2026-10-31",
+          "line": "other",
+          "usd": -157000000,
+          "what": "A loss on the convertible notes taken over with CyberArk. Their value follows PANW's own share price, so a gain or loss can appear in any quarter until they are repaid (due 2030).",
+          "source": "https://www.sec.gov/Archives/edgar/data/1327567/000132756726000033/panw-20261031.htm"
+        }
+      ],
+      "margin": {
+        "what": "Costs grew faster than revenue: staff and yearly write-offs that came with CyberArk and other acquisitions, supply problems that made hardware dearer, and higher cloud hosting costs.",
+        "source": "https://www.sec.gov/Archives/edgar/data/1327567/000132756726000033/panw-20261031.htm"
       }
     }
   }

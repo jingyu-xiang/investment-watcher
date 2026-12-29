@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Quarterly company report: cash flow, customer concentration and what the price assumes.
+"""Quarterly company report: where the profit comes from, cash flow, customers and what the price assumes.
 
 The snapshots follow the price. This report looks at the company behind it, once per
 quarterly filing. It gives no rating, price target or advice to buy or sell.
@@ -7,19 +7,22 @@ quarterly filing. It gives no rating, price target or advice to buy or sell.
   --due            says which stocks have a new 10-Q or 10-K without a report yet
   --write <slug>   writes research/<slug>/quarterly/<quarter end>.md
 
-Four checks, each with a fixed rule (the constants below) and a plain explanation:
-  1. Does profit turn into cash?
-  2. Is there cash left after investment and stock pay?
-  3. Is the company waiting longer to be paid?
-  4. Does revenue depend on a few customers?
+Five checks, each with a fixed rule (the constants below) and a plain explanation:
+  1. Does the profit come from the main business?
+  2. Does profit turn into cash?
+  3. Is there cash left after investment and stock pay?
+  4. Is the company waiting longer to be paid?
+  5. Does revenue depend on a few customers?
 "LOOK CLOSER" means the rule was triggered and the reason is worth finding out. It
 doesn't mean something is wrong. The limits are rules of thumb and haven't been
 tested against later share prices.
 
-Checks 1 to 3 use the SEC's tagged numbers (tools/sec_facts.py). Customer shares
-aren't in that service, so they are copied by hand, with a link, from the filing
-into research/<slug>/filing_notes.json, together with the company's revenue
-guidance. ROUTINE_PROMPT.md says how. Without them check 4 says "NOT CHECKED".
+Checks 1 to 4 use the SEC's tagged numbers (tools/sec_facts.py). Customer shares and
+the reasons behind one-off items aren't in that service, so they are copied by hand,
+with a link, from the filing into research/<slug>/filing_notes.json, together with the
+company's revenue guidance. ROUTINE_PROMPT.md says how. Without the customer shares
+check 5 says "NOT CHECKED"; without the one-off items check 1 says that nobody has
+looked for them.
 
 Standard library only. Run from the project root:
   python3 -I tools/quarterly_report.py --due
@@ -38,12 +41,17 @@ import sec_facts  # noqa: E402
 import valuation  # noqa: E402
 from run_watch import enabled_stocks  # noqa: E402
 
-CASH_TO_PROFIT_MIN = 0.8     # check 1: cash from operations below 80% of profit
-WAIT_RISE_PCT = 20           # check 3: waiting this much longer than a year ago ...
+OTHER_SHARE = 0.25           # check 1: other items at this share of operating income or more ...
+TAX_RATE_MAX = 0.40          # ... or a tax rate above this, or below zero ...
+ONE_OFF_REVENUE = 0.02       # ... if the amount is at least this share of revenue; also for one-offs in operating income
+MARGIN_MOVE = 5              # check 1: points the operating margin may move in a year before the report asks for the reason
+USUAL_TAX = 0.21             # the US federal rate, to take one-off items out of profit
+CASH_TO_PROFIT_MIN = 0.8     # check 2: cash from operations below 80% of profit
+WAIT_RISE_PCT = 20           # check 4: waiting this much longer than a year ago ...
 WAIT_RISE_DAYS = 10          # ... and at least this many days
-TOP_CUSTOMER_PCT = 25        # check 4: one customer at this share of revenue or more
-TOP_CUSTOMERS_PCT = 50       # check 4: the listed customers together
-RELATED_PARTY_PCT = 10       # check 4: sales to related parties
+TOP_CUSTOMER_PCT = 25        # check 5: one customer at this share of revenue or more
+TOP_CUSTOMERS_PCT = 50       # check 5: the listed customers together
+RELATED_PARTY_PCT = 10       # check 5: sales to related parties
 
 LOOK, OK, NOT_CHECKED = "LOOK CLOSER", "OK", "NOT CHECKED"
 DAYS_IN_QUARTER = 91
@@ -56,14 +64,15 @@ def usd(v: float | None) -> str:
     return f"{sign}US${v / 1e9:,.2f}B" if v >= 1e9 else f"{sign}US${v / 1e6:,.0f}M"
 
 
-SHORT = {"Does profit turn into cash?": "cash behind the profit",
+SHORT = {"Does the profit come from the main business?": "where the profit comes from",
+         "Does profit turn into cash?": "cash behind the profit",
          "Is there cash left after investment and stock pay?": "cash left over",
          "Is the company waiting longer to be paid?": "unpaid sales",
          "Does revenue depend on a few customers?": "customer concentration"}
 
 
-def check(name: str, status: str, finding: str, why: str, follow_up: str) -> dict:
-    return {"name": name, "status": status, "finding": finding, "why": why, "follow_up": follow_up}
+def check(name: str, status: str, finding: str, why: str, follow_up: str, details: list[str] | None = None) -> dict:
+    return {"name": name, "status": status, "finding": finding, "why": why, "follow_up": follow_up, "details": details or []}
 
 
 def total(q: dict, key: str, ends: list[str]) -> float | None:
@@ -72,6 +81,89 @@ def total(q: dict, key: str, ends: list[str]) -> float | None:
 
 
 # -------------------------------------------------------------- checks
+
+def profit_steps(q: dict, end: str | None) -> dict | None:
+    """From operating income to profit in one quarter, each step as what it adds: other items (interest, investments) and tax."""
+    revenue, op, tax, net = (q[k].get(end) for k in ("revenue", "operating_income", "income_tax", "net_income"))
+    if None in (revenue, op, tax, net):
+        return None
+    return {"revenue": revenue, "operating": op, "other": net + tax - op, "tax": -tax, "net": net}
+
+
+def off_the_main_business(s: dict, now: dict) -> bool:
+    """True if other items or an unusual tax bill moved the profit of quarter s a lot. A quarter a year ago is measured
+    against the current one when that is larger: what was a lot for a small company may not matter to today's growth."""
+    revenue, operating = max(s["revenue"], now["revenue"]), max(abs(s["operating"]), abs(now["operating"]) if s is not now else 0)
+    before_tax, tax = s["operating"] + s["other"], -s["tax"]
+    usual_rate = 0 <= tax <= TAX_RATE_MAX * before_tax if before_tax > 0 else tax == 0
+    return (abs(s["other"]) >= max(OTHER_SHARE * operating, ONE_OFF_REVENUE * revenue)) or \
+        (not usual_rate and abs(tax - USUAL_TAX * before_tax) >= ONE_OFF_REVENUE * revenue)
+
+
+def without_one_offs(s: dict, items: list[dict]) -> tuple[float, float]:
+    """Operating income and profit without the one-off items the filing names. Items before tax are taxed at the usual rate."""
+    part = lambda line: sum(i["usd"] for i in items if i["line"] == line)  # noqa: E731
+    before_tax = part("operating") + part("other")
+    return s["operating"] - part("operating"), s["net"] - before_tax * (1 - USUAL_TAX) - part("tax")
+
+
+def change(now: float, ago: float) -> str:
+    """The growth in percent, or words where a percentage would mislead."""
+    if now > 0 and ago > 0:
+        return f"{100 * (now / ago - 1):+.0f}%" if now < 5 * ago else f"{now / ago:.0f} times as much"
+    return "from a loss to a profit" if now > 0 >= ago else "from a profit to a loss" if ago > 0 >= now else "a loss in both"
+
+
+def check_profit_source(q: dict, ends: list[str], notes: dict | None) -> dict:
+    name = "Does the profit come from the main business?"
+    why = ("Operating income is what the main business earns. Profit also includes interest, gains and losses on investments, "
+           "and tax, which can jump for reasons that have nothing to do with customers. An unusual item in the same quarter a "
+           "year ago distorts the growth just as much.")
+    follow = "Judge the growth by operating income, then ask why that moved and whether the other items will come back."
+    last = ends[-1]
+    ago = sec_facts.year_before(last, ends)
+    now, then = profit_steps(q, last), profit_steps(q, ago)
+    if now is None:
+        return check(name, NOT_CHECKED, "The SEC data has no operating income, tax or profit for this quarter.", why, follow)
+    finding = f"Operating income {usd(now['operating'])}, profit {usd(now['net'])}."
+    if then:
+        finding = (f"Operating income {usd(now['operating'])}, against {usd(then['operating'])} a year ago ({change(now['operating'], then['operating'])}). "
+                   f"Profit {usd(now['net'])}, against {usd(then['net'])} ({change(now['net'], then['net'])}). "
+                   f"Operating margin {100 * now['operating'] / now['revenue']:.1f}%, against {100 * then['operating'] / then['revenue']:.1f}%.")
+    columns = [(last, now)] + ([(ago, then)] if then else [])
+    details = ["| | " + " | ".join(f"Quarter to {e}" for e, _ in columns) + " |", "|---|" + "---|" * len(columns)]
+    for label, key in (("Operating income, from the main business", "operating"), ("Other items, such as interest and investments", "other"),
+                       ("Income tax (a plus is a tax credit)", "tax"), ("Profit", "net")):
+        details.append(f"| {label} | " + " | ".join(usd(s[key] if abs(s[key]) >= 5e5 else 0) for _, s in columns) + " |")
+
+    items = (notes or {}).get("one_offs")
+    if items is None:
+        details += ["", "One-off or unusual items: nobody has looked for them in the filing yet."]
+    elif not items:
+        details += ["", "One-off or unusual items: the filing names none of note in either quarter."]
+    else:
+        details += ["", "One-off or unusual items the filing names:", ""]
+        lines = {"operating": "in operating income", "other": "in other items", "tax": "in income tax"}
+        details += [f"- Quarter to {i['quarter']}, {lines[i['line']]}: {'+' if i['usd'] > 0 else ''}{usd(i['usd'])}. {i['what']} ([source]({i['source']}))"
+                    for i in items]
+        op, net = without_one_offs(now, [i for i in items if i["quarter"] == last])
+        text = f"Without them: operating income {usd(op)}, profit about {usd(net)}."
+        if then:
+            op0, net0 = without_one_offs(then, [i for i in items if i["quarter"] == ago])
+            text = (f"Without them: operating income {usd(op)}, against {usd(op0)} a year ago ({change(op, op0)}); "
+                    f"profit about {usd(net)}, against {usd(net0)} ({change(net, net0)}).")
+        details += ["", text + f" Items before tax are counted after {100 * USUAL_TAX:.0f}% tax."]
+    reason = (notes or {}).get("margin")
+    moved = 100 * (now["operating"] / now["revenue"] - then["operating"] / then["revenue"]) if then else 0
+    if reason:
+        details += ["", f"Why the operating margin moved: {reason['what']} ([source]({reason['source']}))"]
+    elif abs(moved) >= MARGIN_MOVE:
+        details += ["", f"The operating margin moved {moved:+.0f} points in a year. The reason hasn't been noted yet."]
+    hidden = any(i["line"] == "operating" and abs(i["usd"]) >= ONE_OFF_REVENUE * max(s["revenue"], now["revenue"])
+                 for i in items or [] for e, s in columns if e == i["quarter"])
+    unusual = hidden or any(off_the_main_business(s, now) for _, s in columns)
+    return check(name, LOOK if unusual else OK, finding, why, follow, details)
+
 
 def check_cash_conversion(q: dict, ends: list[str]) -> dict:
     name = "Does profit turn into cash?"
@@ -160,7 +252,7 @@ def check_customers(notes: dict | None) -> dict:
 
 
 def run_checks(q: dict, ends: list[str], notes: dict | None) -> list[dict]:
-    return [check_cash_conversion(q, ends), check_cash_left(q, ends), check_waiting(q, ends), check_customers(notes)]
+    return [check_profit_source(q, ends, notes), check_cash_conversion(q, ends), check_cash_left(q, ends), check_waiting(q, ends), check_customers(notes)]
 
 
 # --------------------------------------------------------------- notes
@@ -183,7 +275,28 @@ def notes_for(path: Path, quarter_end: str) -> dict | None:
     g = notes.get("guidance")
     if g and not 0 < g["low"] <= g["high"]:
         raise ValueError(f"{where}: guidance needs low and high in US$, low first")
+    for n, i in enumerate(notes.get("one_offs") or [], 1):
+        check_one_off(i, f"{where}, one-off {n}", quarter_end)
+    if notes.get("margin"):
+        check_reason(notes["margin"], f"{where}, margin")
     return notes
+
+
+def check_reason(i: dict, where: str) -> None:
+    if not isinstance(i["what"], str) or not i["what"].strip() or "\n" in i["what"] or len(i["what"]) > 300:
+        raise ValueError(f"{where}: what must say in one line of at most 300 characters what it was")
+    if not i["source"].startswith("https://www.sec.gov/"):
+        raise ValueError(f"{where}: the source must be a page on www.sec.gov")
+
+
+def check_one_off(i: dict, where: str, quarter_end: str) -> None:
+    if i["quarter"] != quarter_end and sec_facts.year_before(quarter_end, [i["quarter"]]) is None:
+        raise ValueError(f"{where}: quarter must be {quarter_end} or the same quarter a year earlier")
+    if i["line"] not in ("operating", "other", "tax"):
+        raise ValueError(f"{where}: line must be operating, other or tax")
+    if not isinstance(i["usd"], (int, float)) or abs(i["usd"]) < 1e6:
+        raise ValueError(f"{where}: usd must be the full amount in US$, not in millions; plus raises profit, minus lowers it")
+    check_reason(i, where)
 
 
 # -------------------------------------------------------------- report
@@ -216,7 +329,8 @@ def build_report(cfg: dict, filing: dict, q: dict, notes: dict | None, valuation
            "## Checks", "", "| Check | Result |", "|---|---|"]
     out += [f"| {c['name']} | {'**' + c['status'] + '**' if c['status'] == LOOK else c['status']} |" for c in checks]
     for c in checks:
-        out += ["", f"### {c['name']}", "", f"{c['status']}. {c['finding']}", "", f"Why it matters: {c['why']}"]
+        out += ["", f"### {c['name']}", "", f"{c['status']}. {c['finding']}", ""] + (c["details"] + [""] if c["details"] else [])
+        out += [f"Why it matters: {c['why']}"]
         if c["status"] == LOOK:
             out += ["", f"Next step: {c['follow_up']}"]
     out += ["", "## Last five quarters", ""] + quarter_table(q, ends)
@@ -224,7 +338,7 @@ def build_report(cfg: dict, filing: dict, q: dict, notes: dict | None, valuation
             "How to read the reverse DCF: it doesn't say what the stock is worth. It shows how fast revenue would have to grow, every "
             "year, for today's price to make sense. Compare that with the growth in the table above and ask how likely it is to last.", "",
             "## Sources and limits", "",
-            "- Revenue, profit, cash flow and unpaid sales: the SEC's tagged numbers from the company's 10-Q and 10-K reports.",
+            "- Revenue, operating income, tax, profit, cash flow and unpaid sales: the SEC's tagged numbers from the company's 10-Q and 10-K reports.",
             "- Prices, debt, cash and share count: Yahoo Finance."]
     g = (notes or {}).get("guidance")
     if g:

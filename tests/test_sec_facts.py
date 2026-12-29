@@ -45,6 +45,10 @@ class Quarters(unittest.TestCase):
                                                                                     flow("2026-04-01", "2026-06-30", 6)]))
         self.assertEqual(q["revenue"], {"2026-03-31": 5, "2026-06-30": 7})
 
+    def test_income_tax_is_read_and_a_credit_stays_negative(self):
+        q = sf.quarterly(facts(IncomeTaxExpenseBenefit=[flow("2026-08-01", "2026-10-31", -457)]))
+        self.assertEqual(q["income_tax"], {"2026-10-31": -457})
+
     def test_consecutive_and_year_before(self):
         ends = ["2025-09-27", "2025-12-31", "2026-03-31", "2026-06-30", "2026-09-30"]
         self.assertTrue(sf.consecutive(ends))

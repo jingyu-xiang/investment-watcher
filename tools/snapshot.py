@@ -157,7 +157,7 @@ TEXT = {
         "since": "**和上一份快照（{date}）相比：** {verdict}，价格 {chg}", "same": "结论不变", "moved": "结论从{}变为{}",
         "first": "**和上一份快照相比：** 这是新格式的第一份，没有可以比较的",
         "end": "*这是信息，不是投资建议。*",
-        "checks": {"cash behind the profit": "利润有没有变成现金", "cash left over": "投资和股权激励之后还剩多少现金",
+        "checks": {"where the profit comes from": "利润是不是主业赚的", "cash behind the profit": "利润有没有变成现金", "cash left over": "投资和股权激励之后还剩多少现金",
                    "unpaid sales": "客户还没付的钱", "customer concentration": "客户集中度"},
     },
 }

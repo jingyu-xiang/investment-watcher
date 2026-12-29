@@ -15,6 +15,19 @@
         "high": 4600000000,
         "label": "2026 revenue guidance",
         "source": "https://www.sec.gov/Archives/edgar/data/0001664703/000162828026066890/ex991_q326financialresults.htm"
+      },
+      "one_offs": [
+        {
+          "quarter": "2025-09-30",
+          "line": "operating",
+          "usd": -21800000,
+          "what": "Inventory reserves and impairments on the Electrolyzer business, counted in the cost of products.",
+          "source": "https://www.sec.gov/Archives/edgar/data/1664703/000162828026066931/be-20260930.htm"
+        }
+      ],
+      "margin": {
+        "what": "Revenue more than doubled on higher demand for its products, including from large data center customers, while operating expenses rose 33%.",
+        "source": "https://www.sec.gov/Archives/edgar/data/1664703/000162828026066931/be-20260930.htm"
       }
     }
   }
