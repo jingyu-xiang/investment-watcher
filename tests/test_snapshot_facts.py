@@ -9,6 +9,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
 import snapshot_facts as sf  # noqa: E402
@@ -49,6 +50,16 @@ def yahoo(symbol, closes, open_now):
         "timestamp": ts,
         "indicators": {"quote": [{"open": closes, "high": closes, "low": closes, "close": closes,
                                   "volume": [1] * len(closes)}]}}]}}
+
+
+class EasternTime(unittest.TestCase):
+    def test_without_a_time_zone_database(self):
+        for utc, local in (("2026-12-29T14:49", "2026-12-29T09:49-05:00"), ("2026-07-01T13:30", "2026-07-01T09:30-04:00"),
+                           ("2026-03-08T06:59", "2026-03-08T01:59-05:00"), ("2026-03-08T07:00", "2026-03-08T03:00-04:00"),
+                           ("2026-11-01T05:59", "2026-11-01T01:59-04:00"), ("2026-11-01T06:00", "2026-11-01T01:00-05:00"),
+                           ("2027-01-01T02:00", "2026-12-31T21:00-05:00")):
+            with mock.patch("zoneinfo.ZoneInfo", side_effect=LookupError):
+                self.assertEqual(sf.to_et(dt.datetime.fromisoformat(utc + "+00:00")).isoformat(timespec="minutes"), local)
 
 
 class Facts(unittest.TestCase):

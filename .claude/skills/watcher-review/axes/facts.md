@@ -12,7 +12,7 @@ Everything that comes from outside is true, current, and shows its date. Open th
    | CDR price | the same, except on a day only one of the two markets was open |
    | Revenue, cash flow, shares | the newest 10-Q or 10-K filed before that day |
    | Customer shares, guidance (`filing_notes.json`) | the same quarter as that filing |
-   | News | 24 hours for a full run, since the previous check for a check |
+   | News | the event was at most 5 days ago, and searched for in this run |
    | `dates.json` | one week |
    | Figures inside `thesis.json` and `watch_config.json` | until the company replaces them |
 

@@ -1,5 +1,5 @@
 {
-  "note": "Upcoming dates shown in the snapshots, updated by the routine in the first full run of each week. date is YYYY-MM-DD, or YYYY-MM when only the month is known. Every date needs the address of the page it came from.",
+  "note": "Upcoming dates shown in the snapshots, updated by the routine in the first run of each week. date is YYYY-MM-DD, or YYYY-MM when only the month is known. Every date needs the address of the page it came from.",
   "checked": "2026-12-29",
   "dates": [
     {

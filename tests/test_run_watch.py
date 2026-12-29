@@ -66,7 +66,7 @@ class RunWatch(unittest.TestCase):
         self.assertEqual([Path(p).name for p in self.logged], ["AAA_snapshot_log.csv"])
         self.assertEqual(runner.calls, [("technicals.py", "AAA"), ("technicals.py", "AAA.TO"), ("entry_levels.py", "AAA"),
                                         ("conditions.py", None), ("price_level.py", None), ("snapshot_facts.py", None)])
-        self.assertEqual((res["status"], res["full"]), ("ok", False))
+        self.assertEqual((res["status"], res["dates_due"]), ("ok", True))     # 11:45: everything but the odds
         for name in ("underlying", "cdr", "levels", "conditions", "price_level", "facts"):
             self.assertTrue((self.root / "out" / "alpha" / f"{name}.txt").exists(), name)
         self.assertEqual(json.loads((self.root / "out" / "alpha" / "run.json").read_text()), res)
@@ -79,24 +79,20 @@ class RunWatch(unittest.TestCase):
         self.run_one("alpha", FakeRunner(self.research))
         self.assertFalse((out / "notes.json").exists() or (out / "message.json").exists())
 
-    def test_the_full_run_starts_at_3_30_pm(self):
-        self.assertFalse(rw.full_due(MONDAY, "15:30"))                        # 11:45
-        self.assertFalse(rw.full_due(MONDAY.replace(hour=15, minute=24), "15:30"))
-        self.assertTrue(rw.full_due(MONDAY.replace(hour=15, minute=26), "15:30"))   # a 15:30 run that starts early
-        self.assertTrue(rw.full_due(MONDAY.replace(hour=15, minute=30), "15:30"))
+    def test_the_next_session_odds_wait_for_3_30_pm(self):
+        self.assertFalse(rw.odds_due(MONDAY, "15:30"))                        # 11:45
+        self.assertFalse(rw.odds_due(MONDAY.replace(hour=15, minute=24), "15:30"))
+        self.assertTrue(rw.odds_due(MONDAY.replace(hour=15, minute=26), "15:30"))   # a 15:30 run that starts early
+        self.assertTrue(rw.odds_due(MONDAY.replace(hour=15, minute=30), "15:30"))
         late = MONDAY.replace(hour=15, minute=45)
-        self.assertTrue(rw.full_due(late, "15:30"))
+        self.assertTrue(rw.odds_due(late, "15:30"))
         runner = FakeRunner(self.research)
         res = rw.watch_stock("alpha", self.research, "data/yahoo", self.root / "out", {}, retry_wait=0, runner=runner,
                              now=late, logger=lambda p, t: None)
         self.assertEqual(runner.calls[-1], ("next_session.py", "AAA"))
-        self.assertTrue(res["full"])
         text = rw.summary([res], late)
-        self.assertIn("FULL RUN", text)
         self.assertIn("Dates to update this week: alpha", text)
         self.assertIn("Commit message: Watch snapshot 2026-11-09 15:45 ET: AAA", text)
-        self.assertFalse(self.run_one("alpha", FakeRunner(self.research), kind="check", full_at="00:00")["full"])
-        self.assertTrue(self.run_one("alpha", FakeRunner(self.research), kind="full")["full"])
 
     def test_dates_are_due_once_a_week(self):
         path = self.root / "dates.json"
@@ -115,16 +111,16 @@ class RunWatch(unittest.TestCase):
         self.assertNotIn(("technicals.py", None), runner.calls)
         self.assertEqual([c[0] for c in runner.calls].count("technicals.py"), 1)
 
-    def test_holiday_leaves_one_note_and_stops(self):
+    def test_holiday_leaves_one_note_a_day_and_stops(self):
         closed = lambda: FakeRunner(self.research, last_bar="2026-11-06", partial=False)  # noqa: E731
         runner = closed()
         res = self.run_one("alpha", runner)
-        self.assertEqual((res["status"], res["note"]), ("market closed today", None))
+        self.assertEqual(res["status"], "market closed today")
+        self.assertEqual(Path(res["note"]).read_text(encoding="utf-8"), "Market closed today, no snapshot. 今天休市，没有快照。\n")
         self.assertEqual(runner.calls, [("technicals.py", "AAA")])
         self.assertEqual(self.logged, [])   # a closed day adds no row to the snapshot log
-        self.assertEqual(list((self.research / "alpha" / "snapshots").iterdir()), [])        # checks leave nothing
-        res = self.run_one("alpha", closed(), kind="full")
-        self.assertEqual(Path(res["note"]).read_text(encoding="utf-8"), "Market closed today, no snapshot. 今天休市，没有快照。\n")
+        self.assertIsNone(self.run_one("alpha", closed())["note"])           # the next run of the same day
+        self.assertEqual(len(list((self.research / "alpha" / "snapshots").iterdir())), 1)
         res = self.run_one("alpha", closed(), allow_closed=True)
         self.assertEqual(res["status"], "ok")
 
@@ -133,12 +129,11 @@ class RunWatch(unittest.TestCase):
         runner = FakeRunner(self.research, fail=fail)
         res = self.run_one("alpha", runner)
         self.assertEqual(runner.calls, [("technicals.py", "AAA"), ("technicals.py", "AAA")])
-        self.assertEqual((res["status"], res["note"]), ("data failed", None))
+        self.assertEqual(res["status"], "data failed")
         self.assertIn("data failed (HTTP Error 403: Forbidden)", rw.summary([res], MONDAY))
-        res = self.run_one("alpha", FakeRunner(self.research, fail=fail), kind="full")
         self.assertIn("HTTP Error 403", Path(res["note"]).read_text(encoding="utf-8"))
 
-    def test_a_check_right_after_the_open_waits_for_todays_prices(self):
+    def test_a_run_right_after_the_open_waits_for_todays_prices(self):
         runner = FakeRunner(self.research, today_after=2)
         res = self.run_one("alpha", runner)
         self.assertEqual((res["status"], res["session"]), ("ok", "open"))
@@ -146,7 +141,7 @@ class RunWatch(unittest.TestCase):
         self.assertEqual(len(self.logged), 1)
         runner = FakeRunner(self.research, today_after=99)
         res = self.run_one("alpha", runner)
-        self.assertEqual((res["status"], res["note"]), ("data failed", None))       # not "market closed", and no old figures
+        self.assertEqual(res["status"], "data failed")                              # not "market closed", and no old figures
         self.assertIn("no prices for today yet", rw.summary([res], MONDAY))
         self.assertEqual(runner.calls, [("technicals.py", "AAA")] * (1 + rw.WAIT_FOR_TODAY))
         self.assertEqual(self.logged, [])
@@ -164,10 +159,9 @@ class RunWatch(unittest.TestCase):
         res = [self.run_one("alpha", FakeRunner(self.research)),
                self.run_one("beta", FakeRunner(self.research, last_bar="2026-11-06", partial=False))]
         text = rw.summary(res, MONDAY)
-        self.assertIn("CHECK ONLY: no snapshots", text)
-        self.assertIn("- alpha (AAA, CDR AAA.TO): ok | check only | tool outputs in", text)
-        self.assertIn("- beta (BBB): market closed today\n", text)
-        self.assertTrue(text.endswith("Commit message: Watch check 2026-11-09 11:45 ET: AAA, BBB"))
+        self.assertIn("- alpha (AAA, CDR AAA.TO): ok | tool outputs in", text)
+        self.assertIn("- beta (BBB): market closed today | note written to", text)
+        self.assertTrue(text.endswith("Commit message: Watch snapshot 2026-11-09 11:45 ET: AAA, BBB"))
 
 
 if __name__ == "__main__":
