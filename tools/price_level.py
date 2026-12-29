@@ -34,6 +34,7 @@ import json
 import os
 import statistics
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -286,7 +287,8 @@ def main() -> None:
                                                     else "nothing saved to fall back on)"))
     if company.get("growth_error"):
         print(f"(growth in the price unavailable: {company['growth_error']})")
-    r = build(tk, bars, splits_from(payload), company, market_open(meta))
+    today = dt.datetime.fromtimestamp(time.time() + meta.get("gmtoffset", 0), dt.timezone.utc).date().isoformat()
+    r = build(tk, bars, splits_from(payload), company, market_open(meta) and bars[-1]["date"] == today)
     print(text(r))
     if a.out:
         Path(a.out).parent.mkdir(parents=True, exist_ok=True)
