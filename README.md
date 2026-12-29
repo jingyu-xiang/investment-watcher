@@ -20,11 +20,11 @@ Each snapshot is in English first, then the same in Chinese, and has two parts.
 - What waiting for a further dip has brought in the past, including the times it never came
 - The owner's watch conditions, with the day each one was met, and SPY and QQQ
 
-**2. Beyond the data.** Material news, each item marked as supporting or going against the company's business; the latest quarterly report; the owner's investment thesis and whether the news touches it; the next two dates; and what changed since the last snapshot.
+**2. Beyond the data.** Material news of the past 14 days, each item marked as supporting or going against the company's business; matters still open, such as a lawsuit or an unfinished purchase, with what they could do to the company, which stay until there is an outcome; the latest quarterly report; the owner's investment thesis and whether the news touches it; the next two dates; and what changed since the last snapshot.
 
 **The verdict describes the price; it doesn't predict it.** In a test on 44 stocks, low readings were followed by no better gains than chance gives: [`research/price-level/README.md`](research/price-level/README.md).
 
-News never changes the verdict. The AI model supplies the news, and a script supplies every number.
+News never changes the verdict. The AI model supplies the news, and a script supplies every number about the price and the company's results. Figures in the news and the open matters are quoted from the pages they link to.
 
 ### How the verdict is reached
 
@@ -35,7 +35,7 @@ News never changes the verdict. The AI model supplies the news, and a script sup
 
 ## Phone messages
 
-One per run on trading days, in Chinese, for all stocks together, with each stock's verdict, price and change on the day. What is new since the last snapshot is named: a changed verdict, a watch condition that has just been met, and material news. The same story isn't sent twice in a week.
+One per run on trading days, in Chinese, for all stocks together, with each stock's verdict, price and change on the day. What is new since the last snapshot is named: a changed verdict, a watch condition that has just been met, and material news. News that isn't from the same day comes with its date. The same story isn't sent twice within 14 days.
 
 ## What a quarterly report contains
 
@@ -52,11 +52,11 @@ LOOK CLOSER means a fixed rule was triggered, not that something is wrong. The r
 1. The routine runs on weekdays at 9:30, 12:30, 14:30 and 15:30 Toronto time and follows [`ROUTINE_PROMPT.md`](ROUTINE_PROMPT.md). Every run writes the snapshots and sends the message. The one at 9:30 comes right after the open, because most watch conditions look at the last completed close and so are known by then. The one at 15:30 leaves time to react before the 16:00 close.
 2. It runs [`tools/run_watch.py`](tools/run_watch.py) once. That script runs the Python tools for every stock in the watchlist, in order. They download prices from Yahoo Finance and company figures from the SEC, and calculate every number.
 3. The AI model running the routine searches the news and writes what it found, in both languages, to a small notes file. [`tools/snapshot.py`](tools/snapshot.py) checks the notes, writes the snapshots and the phone message, and keeps the state that the next run compares with. The model commits the result.
-4. It then checks whether a company has filed a new 10-Q or 10-K. If so, it copies the customer shares, one-off items and revenue guidance from the filing into `filing_notes.json`, with links, and [`tools/quarterly_report.py`](tools/quarterly_report.py) writes the report. Once a week it also updates the coming dates.
+4. It then checks whether a company has filed a new 10-Q or 10-K. If so, it copies the customer shares, one-off items and revenue guidance from the filing into `filing_notes.json`, with links, and [`tools/quarterly_report.py`](tools/quarterly_report.py) writes the report. Once a week it also updates the coming dates and checks the open matters.
 5. A GitHub Action, [`prune-snapshots.yml`](.github/workflows/prune-snapshots.yml), runs after each of those commits and deletes the oldest snapshots, so each stock's folder keeps only its newest 30, which is about seven trading days. Deleted snapshots can still be found in the git history.
 6. Another Action, [`land-routine-runs.yml`](.github/workflows/land-routine-runs.yml), makes sure every run reaches `main`. A cloud session starts on its own `claude/...` branch, and the model has sometimes pushed there instead. When that happens, the Action adds the run to `main`. It only accepts changes under `research/`, and shows as failed in the Actions tab if it can't add a run.
 
-Because all the numbers come from code, they are repeatable and covered by tests.
+Because the numbers in part 1 and in the quarterly reports come from code, they are repeatable and covered by tests.
 The model handles what needs reading and judgment: finding the news, saying what it means for the business and the thesis, and translating it.
 
 ## Techniques used
@@ -91,6 +91,7 @@ Used for the dip in the snapshots, and in research:
 | `research/<stock>/watch_config.json` | Tickers, notes, the owner's conditions and news topics for one stock |
 | `research/<stock>/thesis.json` | Why the owner is interested, and what would prove each reason wrong. Only the owner changes it |
 | `research/<stock>/dates.json` | Coming dates with sources, updated once a week |
+| `research/<stock>/open_matters.json` | What has begun and has no outcome yet: what it could do to the company, what would settle it, and which points of the thesis it bears on. Checked once a week; settled ones stay in the file with their outcome |
 | `research/<stock>/snapshots/` | One file per run, the newest 30 |
 | `research/<stock>/technicals/` | Latest data, the state that the next run compares with, and what was already sent |
 | `research/price-level/` | What the low, normal and high verdicts mean, and the test that shows they don't predict |
@@ -106,7 +107,7 @@ Used for the dip in the snapshots, and in research:
    `tools/entry_backtest.py --ticker <TICKER> --calibration --config <its config>` for the backtest and the condition history, and `tools/valuation.py --ticker <TICKER> --peers <similar companies>` for the valuation tables.
 3. For the quarterly report, add the company's SEC number (CIK) and those of its peers to `tools/sec_ciks.json`, and the peers, cash-flow margins and discount rates under `"fundamentals"` in its `watch_config.json`.
 4. Write `thesis.json`: three to five reasons for your interest, each with what would prove it wrong, in both languages. The snapshots work without it.
-5. Add the stock to `watchlist.json`. The next routine run covers it and fills in `dates.json`. A newly listed stock needs a year and a half or more before it gets a verdict: four quarters in its reports, and then 200 days of prices.
+5. Add the stock to `watchlist.json`. The next routine run covers it and fills in `dates.json` and `open_matters.json`. A newly listed stock needs a year and a half or more before it gets a verdict: four quarters in its reports, and then 200 days of prices.
 
 ## Changing settings
 

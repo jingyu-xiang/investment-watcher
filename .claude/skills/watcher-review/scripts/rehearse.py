@@ -3,7 +3,8 @@
 
 Nothing in the repository changes. It copies the tracked and new files, does one run on
 live data, and fills in stand-in news that uses every part of the layout. Then it writes the
-snapshots again as the next run of the day would, after a changed verdict. It also writes the
+snapshots again as the next run of the day would, after a changed verdict, with no new
+news or older news, and with the first open matter of each stock settled. It also writes the
 snapshots that today's data doesn't happen to produce: a low verdict with its warning, and
 one without enough data.
 
@@ -46,7 +47,7 @@ def copy_repo(repo: Path, target: Path) -> None:
 
 class Copy:
     def __init__(self, repo: Path, out: Path):
-        self.root, self.run_dir, self.log = out / "copy", out / "run", []
+        self.root, self.run_dir, self.log, self.second = out / "copy", out / "run", [], False
         copy_repo(repo, self.root)
         self.slugs = [s["slug"] for s in json.loads((self.root / "watchlist.json").read_text(encoding="utf-8"))["stocks"] if s.get("enabled", True)]
         self.before = self.snapshots()
@@ -65,8 +66,10 @@ class Copy:
     def notes(self, slug: str) -> None:
         thesis = self.root / "research" / slug / "thesis.json"
         points = json.loads(thesis.read_text(encoding="utf-8"))["points"] if thesis.exists() else []
-        said = [{"id": p["id"], "effect": e, "en": "stand-in reason", "zh": "替身理由"} for p, e in zip(points, ("supports", "against"))]
-        (self.run_dir / slug / "notes.json").write_text(json.dumps({"news": NEWS, "thesis": said}, ensure_ascii=False), encoding="utf-8")
+        older = self.second and slug != self.slugs[0]                         # the first stock has the same news again
+        news = [dict(n, date=(dt.date.today() - dt.timedelta(days=10)).isoformat(), url=n["url"] + "-older") for n in NEWS] if older else NEWS
+        said = [{"id": p["id"], "date": n["date"], "effect": n["effect"], "en": "stand-in reason", "zh": "替身理由"} for p, n in zip(points, news[:2])]
+        (self.run_dir / slug / "notes.json").write_text(json.dumps({"news": news, "thesis": said}, ensure_ascii=False), encoding="utf-8")
 
     def go(self) -> str:
         """The whole run; returns the phone message."""
@@ -80,8 +83,15 @@ class Copy:
         return self.tool("tools/snapshot.py", "--notify", "--out", str(self.run_dir))
 
     def next_run(self) -> str:
-        """The same data once more, as if the snapshots just written were an earlier run's with another verdict."""
-        self.before = self.snapshots()
+        """The same data once more, as if the snapshots just written were an earlier run's with another verdict. The
+        first stock has no new news; the others have news that is new to the owner but 10 days old. The first open matter
+        of each stock has got an outcome."""
+        self.before, self.second = self.snapshots(), True
+        for path in self.root.glob("research/*/open_matters.json"):
+            data = json.loads(path.read_text(encoding="utf-8"))
+            for m in data["matters"][:1]:
+                m["ended"] = dict(date=m["since"], en="Stand-in outcome: it was called off.", zh="替身结果：这件事取消了。", source="Stand-in", url="https://example.com/end")
+            path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
         for path in self.root.glob("research/*/technicals/snapshot_state.json"):
             state = json.loads(path.read_text(encoding="utf-8"))
             state["latest"].update(run="earlier", time="09:33", band="low" if state["latest"]["band"] != "low" else "normal")

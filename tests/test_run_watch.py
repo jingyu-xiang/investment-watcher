@@ -66,7 +66,11 @@ class RunWatch(unittest.TestCase):
         self.assertEqual([Path(p).name for p in self.logged], ["AAA_snapshot_log.csv"])
         self.assertEqual(runner.calls, [("technicals.py", "AAA"), ("technicals.py", "AAA.TO"), ("entry_levels.py", "AAA"),
                                         ("conditions.py", None), ("price_level.py", None), ("snapshot_facts.py", None)])
-        self.assertEqual((res["status"], res["dates_due"]), ("ok", True))     # 11:45: everything but the odds
+        self.assertEqual((res["status"], res["dates_due"], res["matters_due"]), ("ok", True, True))     # 11:45: everything but the odds
+        (self.research / "alpha" / "open_matters.json").write_text(json.dumps({"checked": MONDAY.date().isoformat(), "matters": []}))
+        res = self.run_one("alpha", FakeRunner(self.research))
+        self.assertEqual((res["dates_due"], res["matters_due"]), (True, False))      # each file has its own date
+        self.assertNotIn("Open matters", rw.summary([res], MONDAY))
         for name in ("underlying", "cdr", "levels", "conditions", "price_level", "facts"):
             self.assertTrue((self.root / "out" / "alpha" / f"{name}.txt").exists(), name)
         self.assertEqual(json.loads((self.root / "out" / "alpha" / "run.json").read_text()), res)
@@ -91,19 +95,19 @@ class RunWatch(unittest.TestCase):
                              now=late, logger=lambda p, t: None)
         self.assertEqual(runner.calls[-1], ("next_session.py", "AAA"))
         text = rw.summary([res], late)
-        self.assertIn("Dates to update this week: alpha", text)
+        self.assertIn("Dates to update this week: alpha\nOpen matters to check this week: alpha\n", text)
         self.assertIn("Commit message: Watch snapshot 2026-11-09 15:45 ET: AAA", text)
 
-    def test_dates_are_due_once_a_week(self):
+    def test_dates_and_open_matters_are_due_once_a_week(self):
         path = self.root / "dates.json"
         monday = dt.date(2026, 11, 9)
-        self.assertTrue(rw.dates_due(path, monday))                           # no file yet
+        self.assertTrue(rw.check_due(path, monday))                           # no file yet
         path.write_text(json.dumps({"checked": "2026-11-06", "dates": []}))   # last Friday
-        self.assertTrue(rw.dates_due(path, monday))
-        self.assertTrue(rw.dates_due(path, monday + dt.timedelta(days=1)))    # Monday was a holiday
+        self.assertTrue(rw.check_due(path, monday))
+        self.assertTrue(rw.check_due(path, monday + dt.timedelta(days=1)))    # Monday was a holiday
         path.write_text(json.dumps({"checked": "2026-11-09", "dates": []}))
-        self.assertFalse(rw.dates_due(path, monday + dt.timedelta(days=4)))
-        self.assertTrue(rw.dates_due(path, monday + dt.timedelta(days=7)))
+        self.assertFalse(rw.check_due(path, monday + dt.timedelta(days=4)))
+        self.assertTrue(rw.check_due(path, monday + dt.timedelta(days=7)))
 
     def test_stock_without_cdr_skips_that_step(self):
         runner = FakeRunner(self.research)

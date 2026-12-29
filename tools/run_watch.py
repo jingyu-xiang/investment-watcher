@@ -84,8 +84,8 @@ def odds_due(now: dt.datetime, odds_at: str) -> bool:
     return now.hour * 60 + now.minute >= h * 60 + m - EARLY_MINUTES
 
 
-def dates_due(path: Path, today: dt.date) -> bool:
-    """True if research/<slug>/dates.json hasn't been checked yet this week (from Monday)."""
+def check_due(path: Path, today: dt.date) -> bool:
+    """True if dates.json or open_matters.json hasn't been checked yet this week (from Monday)."""
     try:
         checked = dt.date.fromisoformat(json.loads(path.read_text(encoding="utf-8"))["checked"])
     except (OSError, ValueError, KeyError, TypeError):
@@ -163,7 +163,8 @@ def run_steps(slug: str, research: Path, data_dir: str, out_root: Path, env: dic
          "--out", (tech / f"{safe(tk)}_price_level_latest.json").as_posix(), out_name="price_level")
     tool("snapshot_facts.py", "--config", cfg_path.as_posix(), "--tech-dir", tech.as_posix(), "--data-dir", data_dir,
          out_name="facts")
-    res["dates_due"] = dates_due(research / slug / "dates.json", now.date())
+    res["dates_due"] = check_due(research / slug / "dates.json", now.date())
+    res["matters_due"] = check_due(research / slug / "open_matters.json", now.date())
     if odds_due(now, odds_at):
         odds = ["--ticker", tk, "--at", odds_at, "--data-dir", data_dir, "--config", cfg_path.as_posix(), "--intraday",
                 "--out", (tech / f"{safe(tk)}_next_session_latest.json").as_posix()]
@@ -193,9 +194,10 @@ def summary(results: list[dict], started: dt.datetime) -> str:
         else:
             lines.append(f"- {name}: {r['status']}" + (f" ({r['error']})" if r.get("error") else "")
                          + (f" | note written to {r['note']}" if r["note"] else ""))
-    due = [r["slug"] for r in results if r.get("dates_due")]
-    if due:
-        lines.append(f"Dates to update this week: {', '.join(due)}")
+    for key, what in (("dates_due", "Dates to update"), ("matters_due", "Open matters to check")):
+        due = [r["slug"] for r in results if r.get(key)]
+        if due:
+            lines.append(f"{what} this week: {', '.join(due)}")
     tickers = ", ".join(r["ticker"] for r in results)
     lines.append(f"Commit message: Watch snapshot {started:%Y-%m-%d %H:%M} ET: {tickers}")
     return "\n".join(lines)
