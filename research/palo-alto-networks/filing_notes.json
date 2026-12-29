@@ -1,0 +1,20 @@
+{
+  "note": "Facts copied by hand from each quarterly filing, because the SEC's data service doesn't include them. tools/quarterly_report.py reads them. Amounts are in US$. ROUTINE_PROMPT.md, step 8, says where to find them.",
+  "quarters": {
+    "2026-10-31": {
+      "customers": {
+        "period": "Fiscal year to 2026-07-31 (from the 10-K; the 10-Q gives no figure)",
+        "kind": "distributor",
+        "shares_pct": [15, 15],
+        "comment": "Distributors resell to many companies; no single end customer was above 10%.",
+        "source": "https://www.sec.gov/Archives/edgar/data/1327567/000132756726000023/R9.htm"
+      },
+      "guidance": {
+        "low": 14520000000,
+        "high": 14570000000,
+        "label": "fiscal 2027 revenue guidance",
+        "source": "https://www.sec.gov/Archives/edgar/data/1327567/000132756726000030/ex991q127earningsrelease.htm"
+      }
+    }
+  }
+}

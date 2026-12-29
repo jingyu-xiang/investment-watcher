@@ -1,0 +1,21 @@
+{
+  "note": "Facts copied by hand from each quarterly filing, because the SEC's data service doesn't include them. tools/quarterly_report.py reads them. Amounts are in US$. ROUTINE_PROMPT.md, step 8, says where to find them.",
+  "quarters": {
+    "2026-09-30": {
+      "customers": {
+        "period": "Quarter to 2026-09-30",
+        "kind": "customer",
+        "shares_pct": [43, 26],
+        "related_party_pct": 26,
+        "year_ago": "one customer at 55%, a related party",
+        "source": "https://www.sec.gov/Archives/edgar/data/1664703/000162828026066931/R38.htm"
+      },
+      "guidance": {
+        "low": 4400000000,
+        "high": 4600000000,
+        "label": "2026 revenue guidance",
+        "source": "https://www.sec.gov/Archives/edgar/data/0001664703/000162828026066890/ex991_q326financialresults.htm"
+      }
+    }
+  }
+}

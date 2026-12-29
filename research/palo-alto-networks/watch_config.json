@@ -13,6 +13,7 @@
     "example_searches": ["Palo Alto Networks news <today's date>", "Palo Alto Networks acquisition OR deal OR guidance <month year>", "why Palo Alto Networks stock moved <yesterday's and today's dates>"],
     "material": ["earnings or guidance (fiscal year ends July 31)", "acquisitions, their closing and integration (for example CyberArk)", "analyst rating or target changes", "executive changes", "major cyberattacks or product vulnerabilities involving Palo Alto Networks", "big moves in cybersecurity or AI-software stocks (CrowdStrike, Zscaler, Fortinet) that clearly moved PANW"]
   },
+  "fundamentals": {"peers": ["CRWD", "FTNT", "ZS", "NET", "OKTA", "S"], "fcf_margins": [0.30, 0.35, 0.40], "discount_rates": [0.08, 0.10, 0.12]},
   "conditions_note": "The owner's own conditions. Copied on 2026-11-09 from the owner's BE conditions (the owner asked for the same metrics on PANW); the same day the owner lowered the one-day drop from BE's 10% to 5%, because a 10% drop is rare for PANW, whose typical daily move is about half of BE's (see research/palo-alto-networks/entry-levels/README.md). To change the dip size, change only the number in \"k\" below. Report whether each is met; never turn them into a buy/sell recommendation. Evaluated by tools/conditions.py.",
   "conditions": [
     {"id": "panw_rsi_below_30", "label": "PANW RSI(14) below 30", "short": "RSI<30", "type": "rsi_below", "ticker": "PANW", "value": 30},
