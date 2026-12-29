@@ -1,37 +1,76 @@
 {
-  "note": "Things that have begun and have no outcome yet. The snapshots show them until they are settled; the routine checks them in the first run of each week. since is the day of the event that left it open, latest the day of the newest report on it. When there is an outcome, the entry gets \"ended\" and stays here. Never delete one.",
+  "note": "Things that have begun and have no outcome yet. The snapshots show them until they are settled; the routine checks them in the first run of each week. since is the day of the event that left it open, latest the day of the newest report on it, thesis the points of thesis.json it bears on. When there is an outcome, the entry gets \"ended\" and stays here. Never delete one.",
   "checked": "2026-12-29",
   "matters": [
     {
       "id": "applied-compute-purchase",
       "since": "2026-11-18",
       "latest": "2026-11-18",
-      "en": "Palo Alto Networks agreed to buy the AI company Applied Compute for about US$4.5 billion, paid in its own shares. Regulators still have to clear it; it is expected to close between February and April 2027.",
-      "zh": "Palo Alto Networks 同意收购 AI 公司 Applied Compute，约 45 亿美元，用自己的股票支付。还要等监管机构批准，预计 2027 年 2 月到 4 月完成。",
-      "ends_en": "the purchase is completed or called off",
+      "title_en": "Purchase of Applied Compute",
+      "title_zh": "收购 Applied Compute",
+      "en": "Palo Alto Networks agreed to buy this AI company for US$4.5 billion in new shares at a fixed US$337.16 each, about 13.3 million. Regulators must still clear it; closing is expected between February and April 2027.",
+      "zh": "公司同意用新发的股票收购这家 AI 公司：作价 45 亿美元，每股固定按 337.16 美元算，约 1,330 万股。还要监管机构批准，预计 2027 年 2 月到 4 月完成。",
+      "means_en": "existing shareholders end up with about 1.6% less of it, and the higher the share price, the more the purchase really costs",
+      "means_zh": "现有股东的份额摊薄约 1.6%；股价越高，实际付出的越多",
+      "ends_en": "it is completed or called off",
       "ends_zh": "收购完成，或者取消",
-      "source": "SecurityWeek",
-      "url": "https://www.securityweek.com/palo-alto-networks-to-buy-ai-startup-applied-compute-for-4-5-billion/"
+      "thesis": [
+        3
+      ],
+      "source": "Palo Alto Networks 8-K",
+      "url": "https://www.sec.gov/Archives/edgar/data/0001327567/000132756726000030/panw-20261117.htm"
     },
     {
       "id": "accounting-lawsuit",
       "since": "2026-11-25",
-      "latest": "2026-11-30",
-      "en": "A former regional vice president is suing the company. He says he was fired for objecting when deals were booked as sales before customers had approved them. The company calls this completely meritless. No court has ruled on it.",
-      "zh": "一名前区域副总裁起诉公司，说客户还没批准的交易就被记成销售，他提出反对后被解雇。公司说这些指控毫无根据。法院还没有作出判断。",
+      "latest": "2026-12-08",
+      "title_en": "A former manager's lawsuit over how sales were booked",
+      "title_zh": "前高管指控会计造假的官司",
+      "en": "A former regional vice president says he was fired for objecting when deals were booked as sales before customers had signed off. The company says this has no merit. It must respond in court by January 25, 2027.",
+      "zh": "一名前区域副总裁说，客户还没签字的交易就被记成销售，他反对后被解雇。公司说这些指控没有根据，要在 2027 年 1 月 25 日前向法院答复。",
+      "means_en": "if it is true, part of the sales reported in the past came too early; no court has ruled yet",
+      "means_zh": "如果属实，以前公布的营收有一部分报早了；法院还没有判断",
       "ends_en": "a court rules, the case is dismissed, or the two sides settle",
-      "ends_zh": "法院作出判决、驳回起诉，或者双方和解",
-      "source": "FX Leaders",
-      "url": "https://www.fxleaders.com/news/2026/11/30/palo-alto-networks-rebounds-above-400-as-investors-look-past-lawsuit-while-panw-stock-targets-record-highs/"
+      "ends_zh": "法院判决、驳回起诉，或者双方和解",
+      "thesis": [
+        1
+      ],
+      "source": "GovInfoSecurity",
+      "url": "https://www.govinfosecurity.com/palo-alto-accused-prematurely-booking-government-sales-a-33649"
     },
     {
-      "id": "clutch-and-terra-purchases",
+      "id": "clutch-purchase",
       "since": "2026-12-17",
+      "latest": "2026-12-18",
+      "title_en": "Purchase of Clutch Security",
+      "title_zh": "收购 Clutch Security",
+      "en": "The company agreed to buy this Israeli startup, which protects the logins of AI agents. Press reports say about US$500 million; neither side gave a price. Closing is expected between February and April 2027.",
+      "zh": "公司同意收购这家以色列创业公司，它保护 AI 智能体的登录身份。媒体报道约 5 亿美元，双方没有公布价格，预计 2027 年 2 月到 4 月完成。",
+      "means_en": "one more company to integrate, after several purchases within weeks",
+      "means_zh": "几周里连着收购了好几家，要整合的又多一家",
+      "ends_en": "it is completed or called off",
+      "ends_zh": "收购完成，或者取消",
+      "thesis": [
+        3
+      ],
+      "source": "SecurityWeek",
+      "url": "https://www.securityweek.com/palo-alto-networks-confirms-clutch-security-deal-following-reported-500m-talks/"
+    },
+    {
+      "id": "terra-purchase",
+      "since": "2026-12-23",
       "latest": "2026-12-24",
-      "en": "The company agreed to buy two Israeli startups, Clutch Security and Terra Security. Press reports put each at about US$500-550 million; the company gave no prices. Both are expected to close between February and April 2027.",
-      "zh": "公司同意收购两家以色列创业公司 Clutch Security 和 Terra Security。媒体报道每家约 5 亿到 5.5 亿美元，公司没有公布价格。预计都在 2027 年 2 月到 4 月完成。",
-      "ends_en": "both purchases are completed or called off",
-      "ends_zh": "两笔收购都完成，或者取消",
+      "title_en": "Purchase of Terra Security",
+      "title_zh": "收购 Terra Security",
+      "en": "The company agreed to buy this Israeli startup, whose AI tests systems the way an attacker would. Press reports say US$500-550 million; the company gave no price. Closing is expected between February and April 2027.",
+      "zh": "公司同意收购这家以色列创业公司，它用 AI 模拟攻击来找漏洞。媒体报道约 5 亿到 5.5 亿美元，公司没有公布价格，预计 2027 年 2 月到 4 月完成。",
+      "means_en": "one more company to integrate, though small next to its market value",
+      "means_zh": "要整合的又多一家，不过金额相比公司市值很小",
+      "ends_en": "it is completed or called off",
+      "ends_zh": "收购完成，或者取消",
+      "thesis": [
+        3
+      ],
       "source": "SecurityWeek",
       "url": "https://www.securityweek.com/palo-alto-networks-to-acquire-terra-security-in-reported-500-million-deal/"
     }
