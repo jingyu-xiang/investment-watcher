@@ -1,10 +1,16 @@
 """Tests for the dip_below_prev_close condition in tools/conditions.py.
 Run from the project root:  python3 -m unittest discover -s tests -v
 """
+import contextlib
+import io
+import json
 import os
 import statistics
 import sys
+import tempfile
 import unittest
+from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
 import conditions as cn  # noqa: E402
@@ -57,9 +63,10 @@ class DipCondition(unittest.TestCase):
 
     def test_cdr_equivalent_shown(self):
         t = tech()
-        cdr = {"chart": [{"c": t["chart"][-1]["c"] * 0.08}]}
+        # The CDR didn't trade on the last day, so the ratio comes from the day before.
+        cdr = {"chart": [{"d": t["chart"][-2]["d"], "c": t["chart"][-2]["c"] * 0.08}]}
         r = cn.evaluate(COND, t, {"BE.TO": cdr})
-        self.assertIn("CDR about C$", r["detail"])
+        self.assertIn(f"CDR about C${level_for(t) * 0.08:,.2f}", r["detail"])
 
     def test_k_is_read_from_config_and_fills_label(self):
         t = tech()
@@ -102,6 +109,45 @@ class CrossAboveAverage(unittest.TestCase):
 
     def test_missing_average_is_not_met(self):
         self.assertFalse(self.check((99, None), (102, 101))["met"])
+
+
+class NotificationParts(unittest.TestCase):
+    def test_chinese_name_follows_k_and_falls_back(self):
+        self.assertEqual(cn.short_label_zh(dict(COND, short_zh="低 {k} 个日常波动", k=1.5)), "低 1.5 个日常波动")
+        self.assertEqual(cn.short_label_zh(dict(COND, short="{k}-sigma dip")), "1-sigma dip")
+
+    def test_the_deciding_value_is_given(self):
+        t = tech(last_low=90.0)
+        self.assertEqual(cn.evaluate(COND, t)["value"], "US$90.00")
+        t["chart"][-1]["r"] = 28.44
+        self.assertEqual(cn.evaluate({"id": "r", "label": "r", "type": "rsi_below", "value": 30}, t)["value"], "28.4")
+        self.assertEqual(cn.evaluate({"id": "d", "label": "d", "type": "day_change_at_or_below", "value": -10}, t)["value"], "+2.0%")
+
+    def test_the_session_behind_the_answer_is_named(self):
+        drop = {"id": "d", "label": "d", "type": "day_change_at_or_below", "value": -10}
+        t = tech(partial=True)
+        t["chart"][-1]["c"] = t["chart"][-2]["c"] * 0.88                      # down 12% while the market is open
+        r = cn.evaluate(drop, t)
+        self.assertEqual((r["met"], r["session"], r["live"]), (False, t["chart"][-2]["d"], False))      # judged on the day before
+        self.assertTrue(cn.evaluate(drop, dict(t, last_bar_is_partial=False))["met"])                   # what a close now would mean
+        r = cn.evaluate(COND, t)
+        self.assertEqual((r["session"], r["live"]), (t["chart"][-1]["d"], True))
+
+    def test_the_saved_state_tells_what_a_close_now_would_mean(self):
+        t = tech(partial=True)
+        t["chart"][-1]["c"] = t["chart"][-2]["c"] * 0.88
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, "BE_technicals_latest.json").write_text(json.dumps(t))
+            Path(d, "cfg.json").write_text(json.dumps({"conditions": [
+                {"id": "drop", "label": "drop", "type": "day_change_at_or_below", "ticker": "BE", "value": -10},
+                {"id": "gone", "label": "no data", "type": "rsi_below", "ticker": "XX", "value": 30}]}))
+            with mock.patch.object(sys, "argv", ["conditions.py", "--config", str(Path(d, "cfg.json")), "--tech-dir", d]), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                cn.main()
+            state = json.loads(Path(d, "conditions_state.json").read_text(encoding="utf-8"))
+        self.assertEqual(state["met"], {"drop": False, "gone": False})
+        self.assertEqual({i: n["if_closed_now"] for i, n in state["names"].items()}, {"drop": True, "gone": False})
+        self.assertEqual(state["names"]["drop"]["session"], t["chart"][-2]["d"])
 
 
 if __name__ == "__main__":

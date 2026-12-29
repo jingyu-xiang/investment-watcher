@@ -1,0 +1,756 @@
+#!/usr/bin/env python3
+"""Write the snapshots and the phone notification from one routine run.
+
+A snapshot has two parts: what the data says, with a fixed verdict on whether the
+price is low, normal or high (tools/price_level.py), and what lies beyond the data:
+news, the latest quarterly report, the owner's investment thesis and coming dates.
+Every number comes from the tools. The AI model that runs the routine only supplies
+the news and says which thesis points it touches, in a notes file. It can't change
+the verdict. Each snapshot is in English first, then the same in Chinese.
+
+After tools/run_watch.py, from the project root:
+  --write <slug>    full run (15:30): check the notes, write the snapshot
+  --alerts <slug>   check run: is there anything the owner should hear about now?
+  --notify          the one phone message for this run, all stocks together, or
+                    NOTHING TO SEND
+
+The notes file is <out>/<slug>/notes.json:
+  {"news": [{"date": "2026-12-28", "effect": "supports", "en": "...", "zh": "...",
+             "source": "Reuters", "url": "https://...", "material": true, "push_zh": "..."}],
+   "thesis": [{"id": 2, "effect": "against", "en": "...", "zh": "..."}]}
+date is the day the event happened, not the article's; events older than 5 days are
+refused. effect is supports, against or neutral, always about the company's business. material
+marks news worth a phone message; it needs push_zh, a headline of at most 40
+characters. At most 4 news items. Add "news_unavailable": true when the search failed,
+so that the snapshot doesn't claim there was no news.
+
+A check run sends a message when a watch condition goes from not met to met, when the
+verdict differs from the last snapshot's, or when there is material news. Nothing is
+sent twice on the same day, and no story twice within a week (alerts_state.json).
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+import re
+import sys
+import time
+import urllib.parse
+from pathlib import Path
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from entry_levels import cache_path, parse_chart, shared_ratio  # noqa: E402
+from price_level import YEARS, day_share  # noqa: E402
+from quarterly_report import LOOK, NOT_CHECKED  # noqa: E402
+from run_watch import enabled_stocks, snapshot_path  # noqa: E402
+from snapshot_facts import read_json, safe, to_et  # noqa: E402
+
+NOTIFY_MAX = 200       # characters in the phone message
+PUSH_ZH_MAX = 40
+TEXT_MAX = 300
+MAX_NEWS = 4
+NEWS_DAYS = 7          # a story is not sent again within this many days
+NEWS_MAX_AGE = 5       # days since the event: covers a long weekend
+DATES_MAX_AGE = 7      # days since dates.json was checked before the snapshot says so
+DIP_WINDOW = "20"      # trading days, one of the windows in tools/entry_levels.py
+DEFAULT_DIP = 1.5      # the dip shown when the owner has no dip condition
+EFFECTS = ("supports", "against", "neutral")
+
+TEXT = {
+    "en": {
+        "title": "# {name} ({ticker}): {verdict}{marks}", "mark_join": ", ", "marks": " ({})",
+        "verdict": {"low": "on the low side, worth a serious look", "normal": "normal, keep watching",
+                    "high": "on the high side, keep watching", None: "not enough data to judge"},
+        "band": {"low": "low", "normal": "normal", "high": "high", None: "no verdict"},
+        "low_confidence": "low confidence", "near_edge": "close to a limit", "cheap_mark": "there may be a reason",
+        "open": "{date} {time} ET, market open", "closed": "{date} close",
+        "price": "{when} · {price} ({chg} on the day) · CDR {cdr}", "price_no_cdr": "{when} · {price} ({chg} on the day)",
+        "cdr_day": "{cdr} (on {date})", "cdr_missing": "not available in this run",
+        "why": "> Low confidence: {}.", "why_split": "the 1, 2 and 3-year comparisons don't agree",
+        "why_short": "there isn't enough history for all three comparisons",
+        "cheap": "> It may be cheap for a reason: {}.", "cheap_join": "; ",
+        "cheap_revenue": "the latest quarter's revenue is {} from a year earlier", "cheap_checks": "the quarterly report says to look closer at {}",
+        "part1": "## 1. What the data says", "head": ["Question", "Data", "What it means"],
+        "na": "Can't be worked out", "missing": ("Not available", "A download or a calculation failed in this run"), "not_available": "not available",
+        "q_ps": "Expensive for its sales?", "ps": "{ps}x sales (company value ÷ revenue of the last 4 quarters)",
+        "ps_means": "By this measure, {y2} of days in the past 2 years (1 year: {y1}, 3 years: {y3}{split})",
+        "dearer": "dearer than on {}%", "cheaper": "cheaper than on {}%", "split": ", so they don't agree", "short_history": "too little history",
+        "problem": {"no company data": "The company's figures couldn't be downloaded", "old report": "The newest report is overdue, and the one before is too old to use",
+                    "short history": "Too little history to compare with"},
+        "sec_date": ". Company figures downloaded on {}",
+        "cad": " ({})", "q_limits": "Where does the verdict change?", "limits": "about {low} and {high}", "limits_means": "Low at the first price or below, high above the second",
+        "q_growth": "How fast must revenue grow to justify the price?", "growth": "about {g}% a year for {n} years",
+        "growth_if": "If free cash flow goes from {m0}% to {m1}% of revenue{same}. ", "growth_same": "; about {g}% a year if it stays at {m0}%",
+        "growth_means": "Latest quarter: {} on a year earlier",
+        "q_range": "Where in its 1-year price range?", "range_means": "Lowest {low}, highest {high}",
+        "q_dip": "If you wait for a further fall ({}x a typical daily swing)?", "dip": "{level}, {depth}% below the last close",
+        "dip_means": "Reached within {n} trading days in {p}% of past cases. Counting the misses, waiting cost {cost}% {side} on average than buying at once",
+        "more": "more", "less": "less",
+        "q_conditions": "Your conditions", "conditions": "{met} of {total} met", "names": ": {}", "join": ", ", "met_on": "{name} ({day} close)", "met_live": "{name} ({day}, during the session)",
+        "cond_new": "Newly met: {}", "cond_gone": "No longer met: {}", "cond_not": "Not met yet: {}", "cond_join": ". ",
+        "cond_now": "At today's price, a close now would also meet: {}",
+        "q_market": "Market on the day",
+        "meaning": "The verdict compares the price with the stock's own past. It doesn't say the price will rise or fall: in a "
+                   "[test on 44 stocks](../../price-level/README.md), low readings did no better than chance.",
+        "part2": "## 2. Beyond the data", "news": "**News, and what it means for the company's business**", "no_news": "No important news in the past 24 hours.",
+        "news_unavailable": "The news search didn't work in this run, so there may be news missing here.",
+        "effect": {"supports": "Supports", "against": "Against", "neutral": "Neutral"}, "item": "- [{effect}] {date}: {text} ([{source}]({url}))",
+        "report": "**Latest quarterly report (to {end}):** {n} of {total} checks need a closer look{names}{link}",
+        "report_clear": "**Latest quarterly report (to {end}):** none of the {total} checks needs a closer look{names}{link}", "report_link": " ([report]({}))",
+        "report_unchecked": "; not checked yet: {}", "report_missing": "**Latest quarterly report:** the company's figures couldn't be downloaded in this run",
+        "thesis": "**Investment thesis{draft}**", "draft": " (draft)", "point": "{id}. {text}: {state}", "unchanged": "not touched by today's news",
+        "unsearched": "can't tell, the news search didn't work",
+        "point_supports": "**supported**, {}", "point_against": "**weakened**, {why} (wrong if {broken})",
+        "thesis_broken": "**Investment thesis:** thesis.json can't be read",
+        "dates": "**Coming up:** {}{old}", "dates_join": "; ", "date": "{date}, {text}{open} ([source]({url}))", "date_open": ", not confirmed yet",
+        "dates_old": " (dates last checked on {})",
+        "since": "**Since the last snapshot ({date}):** {verdict}, price {chg}", "same": "same verdict", "moved": "verdict changed from {} to {}",
+        "first": "**Since the last snapshot:** this is the first one in this format, so there is nothing to compare with",
+        "end": "*Information, not a recommendation.*",
+        "checks": {},
+    },
+    "zh": {
+        "title": "# {name}（{ticker}）：{verdict}{marks}", "mark_join": "，", "marks": "（{}）",
+        "verdict": {"low": "偏低，值得认真研究", "normal": "正常，继续观察", "high": "偏高，继续观察", None: "数据不足，无法判断"},
+        "band": {"low": "偏低", "normal": "正常", "high": "偏高", None: "无结论"},
+        "low_confidence": "把握低", "near_edge": "接近分界", "cheap_mark": "便宜可能有原因",
+        "open": "{date} {time}（美东时间），盘中", "closed": "{date} 收盘",
+        "price": "{when} · {price}（当天 {chg}） · CDR {cdr}", "price_no_cdr": "{when} · {price}（当天 {chg}）",
+        "cdr_day": "{cdr}（{date}）", "cdr_missing": "这次没有取到",
+        "why": "> 把握低：{}。", "why_split": "和 1 年、2 年、3 年比，结论不一致",
+        "why_short": "历史太短，凑不齐三段比较",
+        "cheap": "> 便宜可能有原因：{}。", "cheap_join": "；",
+        "cheap_revenue": "最近一季营收同比 {}", "cheap_checks": "季度报告提醒要细看{}",
+        "part1": "## 1. 数据怎么说", "head": ["问题", "数据", "说明"],
+        "na": "算不出来", "missing": ("没有取到", "这次下载或计算失败"), "not_available": "没有取到",
+        "q_ps": "相对营收，贵不贵？", "ps": "市销率 {ps} 倍（公司总市值 ÷ 近 4 季营收）",
+        "ps_means": "按这个算，比过去 2 年里 {y2}（1 年：{y1}，3 年：{y3}{split}）",
+        "dearer": "{}% 的日子贵", "cheaper": "{}% 的日子便宜", "split": "，三者不一致", "short_history": "历史太短",
+        "problem": {"no company data": "公司的数据没有下载到", "old report": "最新的财报还没有公布，上一份又太旧", "short history": "历史太短，没法比较"},
+        "sec_date": "。公司数据是 {} 下载的",
+        "cad": "（{}）", "q_limits": "到什么价格结论会变？", "limits": "约 {low} 和 {high}", "limits_means": "跌到第一个价格算偏低，超过第二个算偏高",
+        "q_growth": "营收要长多快，才配得上这个价格？", "growth": "每年约 {g}%，连续 {n} 年",
+        "growth_if": "前提是自由现金流从营收的 {m0}% 升到 {m1}%{same}。", "growth_same": "；如果一直是 {m0}%，要每年约 {g}%",
+        "growth_means": "最近一季同比 {}",
+        "q_range": "股价在近 1 年区间的什么位置？", "range_means": "最低 {low}，最高 {high}",
+        "q_dip": "如果等它再跌一截（日常波动的 {} 倍）？", "dip": "{level}，比上一个收盘价低 {depth}%",
+        "dip_means": "过去有 {p}% 的情况在 {n} 个交易日内跌到过。但算上没等到的，等待比直接买平均{side} {cost}%",
+        "more": "贵", "less": "便宜",
+        "q_conditions": "你的条件", "conditions": "{total} 个里满足 {met} 个", "names": "：{}", "join": "、", "met_on": "{name}（{day} 收盘）", "met_live": "{name}（{day} 盘中）",
+        "cond_new": "新满足：{}", "cond_gone": "不再满足：{}", "cond_not": "还没满足：{}", "cond_join": "。",
+        "cond_now": "如果按现价收盘，还会满足：{}",
+        "q_market": "当天大盘",
+        "meaning": "结论只说明现在的价格相对自己过去贵不贵，不预测涨跌：[44 只股票的检验](../../price-level/README.md)里，“偏低”之后的表现和碰运气差不多。",
+        "part2": "## 2. 数据以外", "news": "**新闻，以及对公司业务的影响**", "no_news": "过去 24 小时没有重要新闻。",
+        "news_unavailable": "这次新闻搜索没有成功，这里可能漏了新闻。",
+        "effect": {"supports": "支持", "against": "不利", "neutral": "中性"}, "item": "- [{effect}] {date}：{text}（[{source}]({url})）",
+        "report": "**最近的季度报告（截至 {end}）：** {total} 项检查里有 {n} 项要细看{names}{link}",
+        "report_clear": "**最近的季度报告（截至 {end}）：** {total} 项检查都没有触发提醒{names}{link}", "report_link": "（[报告]({})）",
+        "report_unchecked": "；还没检查：{}", "report_missing": "**最近的季度报告：** 这次没有下载到公司的数据",
+        "thesis": "**投资论点{draft}**", "draft": "（草稿）", "point": "{id}. {text}：{state}", "unchanged": "今天的新闻没有涉及",
+        "unsearched": "新闻没查到，无法判断",
+        "point_supports": "**得到支持**，{}", "point_against": "**受到冲击**，{why}（推翻条件：{broken}）",
+        "thesis_broken": "**投资论点：** 读不了 thesis.json",
+        "dates": "**接下来：** {}{old}", "dates_join": "；", "date": "{date}，{text}{open}（[来源]({url})）", "date_open": "，未确认",
+        "dates_old": "（这些日期上次核对是 {}）",
+        "since": "**和上一份快照（{date}）相比：** {verdict}，价格 {chg}", "same": "结论不变", "moved": "结论从{}变为{}",
+        "first": "**和上一份快照相比：** 这是新格式的第一份，没有可以比较的",
+        "end": "*这是信息，不是投资建议。*",
+        "checks": {"cash behind the profit": "利润有没有变成现金", "cash left over": "投资和股权激励之后还剩多少现金",
+                   "unpaid sales": "客户还没付的钱", "customer concentration": "客户集中度"},
+    },
+}
+
+
+# ------------------------------------------------------------- numbers
+
+def usd(v: float | None, digits: int = 2) -> str:
+    return "n/a" if v is None else f"US${v:,.{digits}f}"
+
+
+def cad(v: float | None) -> str:
+    return "n/a" if v is None else f"C${v:,.2f}"
+
+
+def signed(share: float | None, digits: int = 0) -> str:
+    """0.138 -> +14%. A change too small to show is 0, without a sign."""
+    if share is None:
+        return "n/a"
+    text = f"{100 * share:+.{digits}f}"
+    return (text if float(text) else text[1:]) + "%"
+
+
+# --------------------------------------------------------------- inputs
+
+def load_json(path: Path) -> dict:
+    data = read_json(path)
+    if data is None:
+        raise SystemExit(f"{path.as_posix()} is missing; run tools/run_watch.py first")
+    return data
+
+
+def bench_change(symbol: str, data_dir: str) -> float | None:
+    """Today's change of SPY or QQQ from the prices tools/technicals.py cached in this run."""
+    path = Path(cache_path(data_dir, symbol))
+    try:
+        if time.time() - path.stat().st_mtime > 6 * 3600:
+            return None
+        bars = parse_chart(json.loads(path.read_text(encoding="utf-8")))[1]
+        return bars[-1]["close"] / bars[-2]["close"] - 1
+    except (OSError, ValueError, KeyError, IndexError):
+        return None
+
+
+def load_thesis(folder: Path) -> dict | None:
+    """The owner's thesis; {"broken": True} if the file can't be used, since only the owner may fix it."""
+    path = folder / "thesis.json"
+    if not path.exists():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        for p in data["points"]:
+            if not all(isinstance(p[k], str) and p[k] for k in ("en", "zh", "broken_if_en", "broken_if_zh")):
+                raise ValueError("empty text")
+            int(p["id"])
+        return data
+    except (ValueError, KeyError, TypeError) as exc:
+        print(f"Warning: {path.as_posix()} can't be used ({exc!r})")
+        return {"broken": True, "points": []}
+
+
+def load_dates(folder: Path, today: str) -> tuple[list[dict], str | None]:
+    """The next two dates, and the day the file was last checked if that is too long ago. A date can be a month
+    ("2027-02"); it counts as coming until that month is over."""
+    path = folder / "dates.json"
+    if not path.exists():
+        return [], None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        rows, checked = data["dates"], dt.date.fromisoformat(data["checked"])
+    except (ValueError, KeyError, TypeError) as exc:
+        raise ValueError(f"{path.as_posix()}: not in the expected shape ({exc!r})") from exc
+    try:
+        for i, d in enumerate(rows, 1):
+            where = f"{path.as_posix()}, date {i}"
+            if not re.fullmatch(r"\d{4}-\d{2}(-\d{2})?", str(d.get("date"))):
+                raise ValueError(f"{where}: date must be YYYY-MM-DD or YYYY-MM")
+            try:
+                dt.date.fromisoformat(d["date"] if len(d["date"]) == 10 else d["date"] + "-01")
+            except ValueError:
+                raise ValueError(f"{where}: there is no such day as {d['date']}") from None
+            if len(d["date"]) == 7 and d.get("confirmed"):
+                raise ValueError(f"{where}: a confirmed date needs the day")
+            check_text(d, where)
+            check_url(d.get("source"), where, "source")
+    except (TypeError, AttributeError) as exc:
+        raise ValueError(f"{path.as_posix()}: not in the expected shape ({exc!r})") from exc
+    coming = sorted((d for d in rows if d["date"] >= today[:len(d["date"])]), key=lambda d: (d["date"] + "-99")[:10])[:2]
+    return coming, checked.isoformat() if (dt.date.fromisoformat(today) - checked).days > DATES_MAX_AGE else None
+
+
+def gather(slug: str, research: Path, out_root: Path, data_dir: str) -> dict:
+    """Everything one stock's snapshot needs. Whatever a failed step should have supplied is None."""
+    folder, out = research / slug, out_root / slug
+    run = load_json(out / "run.json")
+    if not run["status"].startswith("ok"):
+        raise SystemExit(f"{slug}: {run['status']}, so there is nothing to write for this stock")
+    cfg, tech, tk = load_json(folder / "watch_config.json"), folder / "technicals", run["ticker"]
+    worked = lambda step, path: read_json(path) if run["steps"].get(step) == 0 else None  # noqa: E731
+    t = load_json(tech / f"{safe(tk)}_technicals_latest.json")
+    cdr = worked("cdr", tech / f"{safe(run['cdr'])}_technicals_latest.json") if run.get("cdr") else None
+    price, when = t["last"]["close"], to_et(dt.datetime.fromisoformat(t["generated_at"]))
+    levels = worked("levels", tech / f"{safe(tk)}_entry_levels_latest.json")
+    dip = None
+    if levels:
+        rows = levels["levels"]
+        row = next((r for r in rows if r["is_user_condition"]), None) or next((r for r in rows if r["k_sigma"] == DEFAULT_DIP), None)
+        if row:
+            past = row["history"][DIP_WINDOW]
+            dip = {"k": row["k_sigma"], "usd": row["be_level"], "cad": row["cdr_level"], "depth": row["depth_pct"],
+                   "reached": past["fill_pct"], "cost": past["avg_cost_vs_close_pct"]}
+    level = worked("price_level", tech / f"{safe(tk)}_price_level_latest.json")
+    report = folder / "quarterly" / f"{level['quarter_end']}.md" if level and level.get("quarter_end") else None
+    state = worked("conditions", tech / "conditions_state.json")
+    ratio = shared_ratio({x["d"]: x["c"] for x in t["chart"]}, {x["d"]: x["c"] for x in cdr["chart"]}) if cdr else None
+    return {
+        "slug": slug, "folder": folder, "run": run, "run_id": t["generated_at"], "when": when, "name": cfg["name"], "ticker": tk,
+        "date": t["last_bar_date"], "partial": bool(t.get("last_bar_is_partial")), "price": price,
+        "chg": None if t["last"].get("chg_pct") is None else t["last"]["chg_pct"] / 100,
+        "cdr": {"price": cdr["last"]["close"], "date": cdr["last_bar_date"], "ratio": ratio} if cdr else None,
+        "level": level, "dip": dip, "conditions": state,
+        "bench": [(b.strip(), bench_change(b.strip(), data_dir)) for b in cfg.get("benchmarks", "SPY,QQQ").split(",") if b.strip()],
+        "report": f"../quarterly/{report.name}" if report and report.exists() else None,
+        "thesis": load_thesis(folder),
+    }
+
+
+# ---------------------------------------------------------------- notes
+
+def check_text(item: dict, where: str, keys=("en", "zh"), limit: int = TEXT_MAX) -> None:
+    for k in keys:
+        v = item.get(k)
+        if not isinstance(v, str) or not v.strip():
+            raise ValueError(f"{where}: {k} is missing")
+        if "\n" in v or len(v) > limit:
+            raise ValueError(f"{where}: {k} must be one line of at most {limit} characters")
+        if k.endswith("zh") and not re.search(r"[\u4e00-\u9fff]", v):
+            raise ValueError(f"{where}: {k} must be in Chinese")
+
+
+def check_url(url, where: str, name: str = "url") -> None:
+    if not isinstance(url, str) or not re.fullmatch(r"https://[^\s<>\"]+", url):
+        raise ValueError(f"{where}: {name} must be an https address")
+
+
+def check_day(value, where: str, today: dt.date) -> None:
+    """News needs the day the event happened. An old event in a new article would otherwise read as today's news."""
+    try:
+        day = dt.date.fromisoformat(value)
+    except (TypeError, ValueError):
+        raise ValueError(f"{where}: date must be the day of the event, YYYY-MM-DD") from None
+    if day > today:
+        raise ValueError(f"{where}: {value} is in the future")
+    if (today - day).days > NEWS_MAX_AGE:
+        raise ValueError(f"{where}: the event is from {value}, more than {NEWS_MAX_AGE} days ago. Leave it out, or describe "
+                         "and date what is new about it")
+
+
+def check_notes(notes, thesis: dict | None, today: dt.date) -> dict:
+    """The model's notes, or a ValueError that says which entry is wrong."""
+    if not isinstance(notes, dict):
+        raise ValueError("the notes must be a JSON object with \"news\" and \"thesis\"")
+    unknown = set(notes) - {"news", "thesis", "news_unavailable"}
+    if unknown or not isinstance(notes.get("news"), list) or not isinstance(notes.get("thesis", []), list):
+        raise ValueError("the notes need \"news\" (a list) and may have \"thesis\" (a list) and \"news_unavailable\""
+                         + (f"; unknown: {', '.join(sorted(unknown))}" if unknown else ""))
+    if len(notes["news"]) > MAX_NEWS:
+        raise ValueError(f"at most {MAX_NEWS} news items, got {len(notes['news'])}; keep the most important")
+    points = {int(p["id"]): p for p in (thesis or {}).get("points", [])}
+    seen = set()
+    for kind in ("news", "thesis"):
+        for i, item in enumerate(notes.get(kind, []), 1):
+            where = f"{kind} {i}"
+            if not isinstance(item, dict):
+                raise ValueError(f"{where}: must be an object")
+            if item.get("effect") not in EFFECTS:
+                raise ValueError(f"{where}: effect must be one of {', '.join(EFFECTS)}")
+            check_text(item, where)
+            if kind == "thesis":
+                if item.get("id") not in points or item["id"] in seen:
+                    raise ValueError(f"{where}: id must be one of the points in thesis.json ({', '.join(map(str, points)) or 'none'}), each once")
+                seen.add(item["id"])
+                continue
+            check_day(item.get("date"), where, today)
+            check_url(item.get("url"), where)
+            if not isinstance(item.get("source"), str) or not re.fullmatch(r"[^\[\]\n]{1,60}", item["source"]):
+                raise ValueError(f"{where}: source must be the publisher's name")
+            if item.get("material"):
+                check_text(item, where, ("push_zh",), PUSH_ZH_MAX)
+    return notes
+
+
+def read_notes(path: Path, thesis: dict | None, today: dt.date) -> dict:
+    if not path.exists():
+        raise SystemExit(f"{path.as_posix()} is missing; write the notes first (see the top of tools/snapshot.py)")
+    try:
+        return check_notes(json.loads(path.read_text(encoding="utf-8")), thesis, today)
+    except ValueError as exc:  # includes JSON errors
+        raise SystemExit(f"{path.as_posix()} was not accepted, nothing was written: {exc}") from exc
+
+
+# --------------------------------------------------------------- layout
+
+def check_names(level: dict, status: str, T: dict) -> list[str]:
+    return [T["checks"].get(c["short"], c["short"]) for c in level.get("checks") or [] if c["status"] == status]
+
+
+def condition_names(d: dict, ids: list[str], lang: str, dated: bool = False) -> list[str]:
+    """Short names; dated adds the session that met the condition, which for most is the one before today's."""
+    out = []
+    for i in ids:
+        n = d["conditions"]["names"][i]
+        name = n["short_zh" if lang == "zh" else "short"]
+        out.append(TEXT[lang]["met_live" if n["live"] else "met_on"].format(name=name, day=n["session"][5:]) if dated and n["session"] else name)
+    return out
+
+
+def would_be_met(d: dict) -> list[str]:
+    """Conditions that aren't met on the last completed close but would be if the market closed at today's price."""
+    state = d["conditions"]
+    return [i for i, on in state["met"].items() if not on and state["names"][i].get("if_closed_now")] if state else []
+
+
+def verdict(d: dict) -> tuple[str | None, list[str]]:
+    """The band and its marks (keys of TEXT)."""
+    level = d["level"]
+    if not level or level["band"] is None:
+        return None, []
+    return level["band"], [m for m in ("low_confidence", "near_edge") if level[m]]
+
+
+def doubt(d: dict, T: dict) -> str | None:
+    """Why the verdict is marked "low confidence"."""
+    level = d["level"]
+    if not level or level["band"] is None or not level["low_confidence"]:
+        return None
+    return T["why_short" if None in level["bands"].values() else "why_split"]
+
+
+def cheap_reasons(d: dict, T: dict) -> list[str]:
+    """Why a low price may be deserved: shrinking revenue, or checks that need a closer look."""
+    level = d["level"]
+    if not level or level["band"] != "low":
+        return []
+    out = []
+    if level.get("latest_growth") is not None and level["latest_growth"] < 0:
+        out.append(T["cheap_revenue"].format(signed(level["latest_growth"])))
+    closer = check_names(level, LOOK, T)
+    if closer:
+        out.append(T["cheap_checks"].format(T["join"].join(closer)))
+    return out
+
+
+def data_rows(d: dict, before: dict | None, lang: str) -> list[tuple[str, str, str]]:
+    T, level, rows = TEXT[lang], d["level"], []
+    ratio = d["cdr"]["ratio"] if d["cdr"] else None
+    in_cad = lambda v: T["cad"].format(cad(v)) if v is not None else ""  # noqa: E731
+    missing = T["missing"]
+
+    if not level:
+        rows += [(q, *missing) for q in (T["q_ps"], T["q_limits"], T["q_growth"], T["q_range"])]
+    else:
+        pct = level["pct"]
+        ps = T["na"] if level["ps"] is None else T["ps"].format(ps=f"{level['ps']:.1f}")
+        if pct["2y"] is None:
+            means = T["problem"][level["problem"]]
+        else:
+            cheaper = pct["2y"] < 0.5
+            say = lambda v: day_share(1 - v if cheaper else v)  # noqa: E731
+            other = {w: T["short_history"] if pct[w] is None else f"{say(pct[w])}%" for w in ("1y", "3y")}
+            split = T["split"] if len({b for b in level["bands"].values() if b}) > 1 else ""
+            means = T["ps_means"].format(y2=T["cheaper" if cheaper else "dearer"].format(say(pct["2y"])), y1=other["1y"], y3=other["3y"], split=split)
+        if level.get("sec_date") and level["sec_date"] != level["date"]:
+            means += T["sec_date"].format(level["sec_date"])
+        rows.append((T["q_ps"], ps, means))
+        if level["low_below"] is None:
+            rows.append((T["q_limits"], T["na"], T["problem"][level["problem"]]))
+        else:
+            low, high = (usd(v, 0) + in_cad(v * ratio if ratio else None) for v in (level["low_below"], level["high_above"]))
+            rows.append((T["q_limits"], T["limits"].format(low=low, high=high), T["limits_means"]))
+        g, means = level["implied_growth"], ""
+        if g is not None:
+            m0, m1, same = level["growth_inputs"]["fcf_margin_now"], level["growth_inputs"]["fcf_margin"], level["implied_growth_same_margin"]
+            means = T["growth_if"].format(m0=f"{100 * m0:.0f}", m1=f"{100 * m1:.0f}", same="" if same is None or f"{same:.2f}" == f"{g:.2f}"
+                                          else T["growth_same"].format(m0=f"{100 * m0:.0f}", g=f"{100 * same:.0f}"))
+        if level.get("latest_growth") is not None:
+            means += T["growth_means"].format(signed(level["latest_growth"]))
+        rows.append((T["q_growth"], T["na"] if g is None else T["growth"].format(g=f"{100 * g:.0f}", n=YEARS), means))
+        r = level["range_52w"]
+        rows.append((T["q_range"], T["na"] if r["pos"] is None else f"{100 * r['pos']:.0f}%",
+                     T["range_means"].format(low=usd(r["low"]), high=usd(r["high"]))))
+
+    dip = d["dip"]
+    rows.append((T["q_dip"].format(f"{dip['k'] if dip else DEFAULT_DIP:g}"),
+                 *((T["dip"].format(level=usd(dip["usd"]) + in_cad(dip["cad"]), depth=f"{dip['depth']:.1f}"),
+                    T["dip_means"].format(n=DIP_WINDOW, p=f"{dip['reached']:.0f}", cost=f"{abs(dip['cost']):.1f}",
+                                          side=T["more" if dip["cost"] >= 0 else "less"])) if dip else missing)))
+
+    state = d["conditions"]
+    if not state:
+        rows.append((T["q_conditions"], *missing))
+    else:
+        met = [i for i, on in state["met"].items() if on]
+        data = T["conditions"].format(met=len(met), total=len(state["met"]))
+        if met:
+            data += T["names"].format(T["join"].join(condition_names(d, met, lang, dated=True)))
+        named = [("cond_not", [i for i, on in state["met"].items() if not on])]
+        if before and before.get("conditions") is not None:
+            old = before["conditions"]
+            named = [("cond_new", [i for i in met if not old.get(i)]), ("cond_gone", [i for i, on in state["met"].items() if not on and old.get(i)])] + named
+        named.insert(0, ("cond_now", would_be_met(d)))
+        parts = [T[key].format(T["join"].join(condition_names(d, ids, lang))) for key, ids in named if ids]
+        rows.append((T["q_conditions"], data, T["cond_join"].join(parts)))
+    rows.append((T["q_market"], T["join"].join(f"{sym} {T['not_available'] if chg is None else signed(chg, 1)}" for sym, chg in d["bench"]), ""))
+    if lang == "zh":  # no space after a full-width bracket
+        rows = [tuple(cell.replace("） ", "）") for cell in row) for row in rows]
+    return rows
+
+
+def thesis_lines(d: dict, notes: dict, lang: str) -> list[str]:
+    T, thesis = TEXT[lang], d["thesis"]
+    if not thesis:
+        return []
+    if thesis.get("broken"):
+        return ["", T["thesis_broken"]]
+    said = {n["id"]: n for n in notes.get("thesis", [])}
+    out = ["", T["thesis"].format(draft="" if thesis.get("status") == "final" else T["draft"]), ""]
+    for p in thesis["points"]:
+        n = said.get(int(p["id"]))
+        if not n or n["effect"] == "neutral":
+            state = T["unsearched" if notes.get("news_unavailable") and not notes["news"] else "unchanged"]
+        elif n["effect"] == "supports":
+            state = T["point_supports"].format(n[lang])
+        else:
+            state = T["point_against"].format(why=n[lang], broken=p[f"broken_if_{lang}"])
+        out.append(T["point"].format(id=p["id"], text=p[lang], state=state))
+    return out
+
+
+def render(d: dict, notes: dict, dates: tuple[list[dict], str | None], before: dict | None, lang: str) -> list[str]:
+    """One language of the snapshot. Both languages go through here, so they can't drift apart."""
+    T = TEXT[lang]
+    band, marks = verdict(d)
+    marks_text = T["marks"].format(T["mark_join"].join(T[m] for m in marks)) if marks else ""
+    when = T["open"].format(date=d["date"], time=f"{d['when']:%H:%M}") if d["partial"] else T["closed"].format(date=d["date"])
+    line = {"when": when, "price": usd(d["price"]), "chg": signed(d["chg"], 1), "cdr": T["cdr_missing"]}
+    if d["cdr"]:
+        text = cad(d["cdr"]["price"])
+        line["cdr"] = text if d["cdr"]["date"] == d["date"] else T["cdr_day"].format(cdr=text, date=d["cdr"]["date"])
+    out = [T["title"].format(name=d["name"], ticker=d["ticker"], verdict=T["verdict"][band], marks=marks_text), "",
+           T["price" if d["run"].get("cdr") else "price_no_cdr"].format(**line)]
+    why, reasons = doubt(d, T), cheap_reasons(d, T)
+    if why:
+        out += ["", T["why"].format(why)]
+    if reasons:
+        out += ["", T["cheap"].format(T["cheap_join"].join(reasons))]
+
+    out += ["", T["part1"], "", "| " + " | ".join(T["head"]) + " |", "|---|---|---|"]
+    out += [f"| {q} | {data} | {means} |" for q, data, means in data_rows(d, before, lang)]
+    out += ["", T["meaning"]]
+
+    out += ["", T["part2"], "", T["news"], ""]
+    out += [T["item"].format(effect=T["effect"][n["effect"]], date=n["date"], text=n[lang].strip(), source=n["source"].strip(), url=n["url"].replace(")", "%29"))
+            for n in notes["news"]]
+    if not notes["news"]:
+        out.append(T["news_unavailable"] if notes.get("news_unavailable") else T["no_news"])
+    elif notes.get("news_unavailable"):
+        out += ["", T["news_unavailable"]]
+
+    level = d["level"]
+    if level and level.get("checks"):
+        closer, unchecked = (check_names(level, s, T) for s in (LOOK, NOT_CHECKED))
+        names = (T["names"].format(T["join"].join(closer)) if closer else "") + \
+            (T["report_unchecked"].format(T["join"].join(unchecked)) if unchecked else "")
+        out += ["", T["report" if closer else "report_clear"].format(end=level["quarter_end"], n=len(closer), total=len(level["checks"]), names=names,
+                                       link=T["report_link"].format(d["report"]) if d["report"] else "")]
+    elif not level or level["problem"] == "no company data":
+        out += ["", T["report_missing"]]
+    out += thesis_lines(d, notes, lang)
+    dates, old = dates
+    if dates:
+        out += ["", T["dates"].format(T["dates_join"].join(
+            T["date"].format(date=x["date"], text=x[lang], open="" if x.get("confirmed") else T["date_open"], url=x["source"].replace(")", "%29"))
+            for x in dates), old=T["dates_old"].format(old) if old else "")]
+    if before:
+        change = T["same"] if before["band"] == band else T["moved"].format(T["band"][before["band"]], T["band"][band])
+        out += ["", T["since"].format(date=before["date"], verdict=change, chg=signed(d["price"] / price_then(before, d) - 1, 1))]
+    else:
+        out += ["", T["first"]]
+    return out + ["", T["end"]]
+
+
+# ----------------------------------------------------- state and messages
+
+def save(path: Path, data: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+
+
+def story(url: str) -> str:
+    """An address without tracking codes, to recognise the same article."""
+    u = urllib.parse.urlsplit(url)
+    query = urllib.parse.urlencode([(k, v) for k, v in urllib.parse.parse_qsl(u.query) if not k.lower().startswith("utm_")])
+    return urllib.parse.urlunsplit((u.scheme, u.netloc.lower(), u.path.rstrip("/"), query, ""))
+
+
+def alerts_state(d: dict) -> dict:
+    """What was already sent: today's alerts, and the stories of the past week. Each entry remembers its run, so that
+    doing the same run's step twice gives the same message."""
+    state = read_json(d["folder"] / "technicals" / "alerts_state.json") or {}
+    today = d["when"].date()
+    first = (today - dt.timedelta(days=NEWS_DAYS)).isoformat()
+    return {"date": today.isoformat(), "sent": state.get("sent", {}) if state.get("date") == today.isoformat() else {},
+            "news": [n for n in state.get("news", []) if n["date"] >= first]}
+
+
+def new_stories(d: dict, notes: dict, state: dict) -> list[dict]:
+    told = {n["url"] for n in state["news"] if n["run"] != d["run_id"]}
+    return [n for n in notes["news"] if n.get("material") and story(n["url"]) not in told]
+
+
+def remember_news(d: dict, items: list[dict], state: dict) -> None:
+    known = {n["url"] for n in state["news"]}
+    for n in items:
+        if story(n["url"]) not in known:
+            state["news"].append({"url": story(n["url"]), "date": d["when"].date().isoformat(), "run": d["run_id"], "zh": n["zh"]})
+
+
+def headline(d: dict, n: dict) -> str:
+    text = n["push_zh"].strip()
+    return text if d["ticker"] in text else f"{d['ticker']} {text}"
+
+
+def rank_zh(p: float | None) -> str:
+    if p is None:
+        return ""
+    if p in (0, 1):
+        return "两年里最贵" if p else "两年里最便宜"
+    return f"比两年里 {day_share(p)}% 的日子贵" if p >= 0.5 else f"比两年里 {day_share(1 - p)}% 的日子便宜"
+
+
+def price_then(before: dict, d: dict) -> float:
+    """The last snapshot's price in today's shares: after a split since then, the old price is divided by it."""
+    price = before["price"]
+    for day, ratio in (d["level"] or {}).get("splits") or []:
+        if before["date"] < day <= d["date"]:
+            price /= ratio
+    return price
+
+
+def write_snapshot(d: dict, notes: dict, dates: tuple[list[dict], str | None], out: Path) -> tuple[Path, str]:
+    """Write the snapshot, remember it for the next comparison, and leave the stock's part of the phone message."""
+    tech = d["folder"] / "technicals"
+    saved = read_json(tech / "snapshot_state.json") or {}
+    again = (saved.get("latest") or {}).get("run") == d["run_id"]       # the same run, written a second time
+    before = saved.get("before") if again else saved.get("latest")
+    snaps = d["folder"] / "snapshots"
+    path = snaps / saved["latest"]["file"] if again else snapshot_path(snaps, d["when"])
+    lines = render(d, notes, dates, before, "en") + ["", "---", ""] + render(d, notes, dates, before, "zh")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    band, marks = verdict(d)
+    met = d["conditions"]["met"] if d["conditions"] else None
+    save(tech / "snapshot_state.json", {"latest": {"run": d["run_id"], "file": path.name, "date": d["date"], "price": d["price"],
+                                                   "band": band, "conditions": met}, "before": before})
+    state, T = alerts_state(d), TEXT["zh"]
+    marks = [T[m] for m in marks] + ([T["cheap_mark"]] if cheap_reasons(d, T) else [])
+    save(out / "message.json", {
+        "kind": "full", "ticker": d["ticker"],
+        "verdict": T["verdict"][band] + (T["marks"].format(T["mark_join"].join(marks)) if marks else ""),
+        "price": f"${d['price']:,.2f}", "chg": "" if d["chg"] is None else signed(d["chg"], 1),
+        "rank": rank_zh(d["level"]["pct"]["2y"] if band else None),
+        "conditions": condition_names(d, [i for i, on in met.items() if on], "zh", dated=True) if met else [],
+        "would": condition_names(d, would_be_met(d), "zh"),
+        "news": [headline(d, n) for n in new_stories(d, notes, state)]})
+    remember_news(d, notes["news"], state)
+    save(tech / "alerts_state.json", state)
+    return path, lines[0][2:]
+
+
+def find_alerts(d: dict, notes: dict, out: Path) -> list[str]:
+    """What happened since the last check that the owner should hear about, in Chinese."""
+    tech, T = d["folder"] / "technicals", TEXT["zh"]
+    state, items = alerts_state(d), []
+
+    def fresh(key: str) -> bool:
+        if state["sent"].setdefault(key, d["run_id"]) != d["run_id"]:
+            return False                                                # sent by an earlier run today
+        return True
+    if d["conditions"]:
+        for c in d["conditions"]["changed"]:
+            if c["met"] and fresh(f"condition {c['id']}"):
+                n = d["conditions"]["names"][c["id"]]
+                items.append(condition_names(d, [c["id"]], "zh", dated=True)[0].removesuffix("）") + (f" {n['value'].replace('US$', '$')}）" if n["value"] else "）"))
+    last, (band, _) = (read_json(tech / "snapshot_state.json") or {}).get("latest"), verdict(d)
+    if last and last["band"] and band and band != last["band"] and fresh(f"verdict {band}"):
+        items.append(T["moved"].format(T["band"][last["band"]], T["band"][band]))
+    stories = new_stories(d, notes, state)
+    items += [n["push_zh"].strip() for n in stories]
+    remember_news(d, stories, state)
+    save(tech / "alerts_state.json", state)
+    if items:
+        save(out / "message.json", {"kind": "alert", "ticker": d["ticker"], "items": items})
+    else:
+        (out / "message.json").unlink(missing_ok=True)
+    return items
+
+
+SEP = " ｜ "
+
+
+def compose(messages: list[dict], limit: int = NOTIFY_MAX) -> str | None:
+    """One line for all stocks. When it is too long, it drops the news first, then the rank, the day's change and the
+    price; the verdicts stay."""
+    if not messages:
+        return None
+    news = [n for m in messages for n in m.get("news", [])]
+
+    def line(stories: int, rank=True, chg=True, price=True, conditions=True) -> str:
+        parts = []
+        for m in messages:
+            if m["kind"] != "full":
+                parts.append(f"{m['ticker']} {m['text']}" if m["kind"] == "problem" else f"{m['ticker']} 提醒：{'，'.join(m['items'])}")
+                continue
+            head = " ".join(x for x in (m["ticker"], m["verdict"], m["price"] if price else "", m["chg"] if chg else "") if x)
+            head = head.replace("） ", "）")
+            tail = [m["rank"]] if rank and m["rank"] else []
+            if conditions and m["conditions"]:
+                tail.append("满足条件：" + "、".join(m["conditions"]))
+            if conditions and m["would"]:
+                tail.append("按现价收盘会满足：" + "、".join(m["would"]))
+            parts.append("，".join([head] + tail))
+        return SEP.join(parts + news[:stories])
+    tries = [line(n) for n in range(len(news), -1, -1)]
+    tries += [line(0, rank=False), line(0, False, chg=False), line(0, False, False, price=False), line(0, False, False, False, False)]
+    return next((t for t in tries if len(t) <= limit), tries[-1][:limit - 1] + "…")
+
+
+def collect(slugs: list[str], out_root: Path) -> list[dict]:
+    """This run's messages, in watchlist order. A full run also says when a stock has no snapshot."""
+    out = []
+    for slug in slugs:
+        run, message = read_json(out_root / slug / "run.json"), read_json(out_root / slug / "message.json")
+        if not run or run["status"] == "market closed today":
+            continue
+        if message:
+            out.append(message)
+        elif run["full"]:
+            failed = run["status"] == "data failed"
+            out.append({"kind": "problem", "ticker": run["ticker"], "text": "今天没取到股价，没有快照" if failed else "今天的快照没写成"})
+    return out
+
+
+# ------------------------------------------------------------------ main
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    what = ap.add_mutually_exclusive_group(required=True)
+    what.add_argument("--write", metavar="SLUG", help="write one stock's snapshot (full run)")
+    what.add_argument("--alerts", metavar="SLUG", help="look for something to report on one stock (check run)")
+    what.add_argument("--notify", action="store_true", help="print the phone message for this run")
+    ap.add_argument("--out", default="/tmp/watch", help="the folder given to tools/run_watch.py")
+    ap.add_argument("--notes", default=None, help="default: <out>/<slug>/notes.json")
+    ap.add_argument("--research-dir", default="research")
+    ap.add_argument("--data-dir", default="data/yahoo")
+    ap.add_argument("--watchlist", default="watchlist.json")
+    a = ap.parse_args()
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    out_root = Path(a.out)
+    if a.notify:
+        slugs = enabled_stocks(json.loads(Path(a.watchlist).read_text(encoding="utf-8")))
+        print(compose(collect(slugs, out_root)) or "NOTHING TO SEND")
+        return
+
+    slug = a.write or a.alerts
+    d = gather(slug, Path(a.research_dir), out_root, a.data_dir)
+    if d["run"]["full"] != bool(a.write):
+        raise SystemExit(f"{slug}: this is a {'full run, use --write' if d['run']['full'] else 'check run, use --alerts; only the full run writes snapshots'}")
+    notes = read_notes(Path(a.notes) if a.notes else out_root / slug / "notes.json", d["thesis"], d["when"].date())
+    if a.write:
+        try:
+            dates = load_dates(d["folder"], d["when"].date().isoformat())
+        except ValueError as exc:
+            raise SystemExit(f"nothing was written: {exc}") from exc
+        path, title = write_snapshot(d, notes, dates, out_root / slug)
+        print(f"Wrote {path.as_posix()}\n{title}")
+    else:
+        items = find_alerts(d, notes, out_root / slug)
+        print(f"{slug}: " + ("to report: " + "; ".join(items) if items else "nothing to report"))
+
+
+if __name__ == "__main__":
+    main()

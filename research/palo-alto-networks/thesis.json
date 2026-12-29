@@ -1,0 +1,27 @@
+{
+  "note": "Why the owner is interested in this stock, and what would prove each reason wrong. The snapshots show these points next to the news. Only the owner changes this file. Set status to \"final\" to drop the word \"draft\" from the snapshots.",
+  "status": "draft",
+  "points": [
+    {
+      "id": 1,
+      "en": "Companies move their security to a few platforms, and PANW keeps growing because of it",
+      "zh": "企业把安全产品集中到少数平台，PANW 因此持续增长",
+      "broken_if_en": "the company cuts its fiscal 2027 revenue guidance of US$14.52-14.57 billion",
+      "broken_if_zh": "公司下调 2027 财年 145.2 到 145.7 亿美元的营收指引"
+    },
+    {
+      "id": 2,
+      "en": "Its cash flow supports a high valuation",
+      "zh": "现金流能支撑高估值",
+      "broken_if_en": "free cash flow over the last four quarters falls below 30% of revenue",
+      "broken_if_zh": "最近四季的自由现金流低于营收的 30%"
+    },
+    {
+      "id": 3,
+      "en": "CyberArk and the other acquisitions are integrated smoothly",
+      "zh": "CyberArk 等收购顺利整合",
+      "broken_if_en": "yearly recurring revenue from next-generation security misses the fiscal 2027 guidance of US$11.475-11.525 billion",
+      "broken_if_zh": "下一代安全业务的年度经常性收入低于 2027 财年 114.75 到 115.25 亿美元的指引"
+    }
+  ]
+}

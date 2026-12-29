@@ -31,7 +31,7 @@ CIK_FILE = Path(__file__).resolve().parent / "sec_ciks.json"
 # figure: (kind, tags to try in order). "flow" covers a period, "point" is a balance on one day.
 CONCEPTS: dict[str, tuple[str, tuple[str, ...]]] = {
     "revenue": ("flow", ("Revenues", "RevenueFromContractWithCustomerExcludingAssessedTax",
-                         "RevenueFromContractWithCustomerIncludingAssessedTax")),
+                         "RevenueFromContractWithCustomerIncludingAssessedTax", "SalesRevenueNet")),  # the last one: until 2018
     "operating_income": ("flow", ("OperatingIncomeLoss",)),
     "net_income": ("flow", ("NetIncomeLoss", "NetIncomeLossAvailableToCommonStockholdersBasic", "ProfitLoss")),
     "operating_cash_flow": ("flow", ("NetCashProvidedByUsedInOperatingActivities",)),
@@ -48,8 +48,10 @@ CONCEPTS: dict[str, tuple[str, tuple[str, ...]]] = {
     "current_debt": ("point", ("LongTermDebtCurrent", "ConvertibleDebtCurrent", "ConvertibleNotesPayableCurrent",
                                "LongTermDebtAndCapitalLeaseObligationsCurrent")),
 }
-SHARE_TAGS = {"shares": "WeightedAverageNumberOfSharesOutstandingBasic",
-              "diluted_shares": "WeightedAverageNumberOfDilutedSharesOutstanding"}
+# In quarters with a loss, many companies report one count under the combined tag instead of these two.
+ONE_COUNT = "WeightedAverageNumberOfShareOutstandingBasicAndDiluted"
+SHARE_TAGS = {"shares": ("WeightedAverageNumberOfSharesOutstandingBasic", ONE_COUNT),
+              "diluted_shares": ("WeightedAverageNumberOfDilutedSharesOutstanding", ONE_COUNT)}
 REPORT_FORMS = ("10-Q", "10-K")
 
 
@@ -137,8 +139,9 @@ def quarterly(facts: dict) -> dict[str, dict[str, float]]:
             rows = _rows(facts, tag)
             merged.update(flow_values(rows) if kind == "flow" else point_values(rows))
         out[name] = merged
-    for name, tag in SHARE_TAGS.items():  # averages can't be worked out by subtraction
-        out[name] = {x["end"]: float(x["val"]) for x in _rows(facts, tag) if "start" in x and _is_quarter(x["start"], x["end"])}
+    for name, tags in SHARE_TAGS.items():  # averages can't be worked out by subtraction
+        out[name] = {x["end"]: float(x["val"]) for tag in reversed(tags) for x in _rows(facts, tag)
+                     if "start" in x and _is_quarter(x["start"], x["end"])}
     return out
 
 

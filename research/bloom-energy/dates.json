@@ -1,0 +1,27 @@
+{
+  "note": "Upcoming dates shown in the snapshots, updated by the routine in the first full run of each week. date is YYYY-MM-DD, or YYYY-MM when only the month is known. Every date needs the address of the page it came from.",
+  "checked": "2026-12-29",
+  "dates": [
+    {
+      "date": "2027-01-27",
+      "confirmed": true,
+      "en": "Fed interest-rate decision",
+      "zh": "美联储利率决定",
+      "source": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+    },
+    {
+      "date": "2027-02",
+      "confirmed": false,
+      "en": "Q4 2026 results and 2027 guidance (the last one: February 5, 2026)",
+      "zh": "2026 年第 4 季财报和 2027 年指引（上一次是 2026 年 2 月 5 日）",
+      "source": "https://www.bloomenergy.com/news/bloom-energy-to-announce-fourth-quarter-2025-financial-results-on-february-5-2026/"
+    },
+    {
+      "date": "2027-03-17",
+      "confirmed": false,
+      "en": "Fed interest-rate decision",
+      "zh": "美联储利率决定",
+      "source": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+    }
+  ]
+}

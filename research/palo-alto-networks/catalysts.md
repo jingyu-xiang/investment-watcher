@@ -1,5 +1,7 @@
 # Palo Alto Networks (PANW) catalyst calendar
 
+Not updated since 2026-12-29. Upcoming dates are now in [`dates.json`](dates.json), which the routine checks every week.
+
 Built 2026-11-09 with the equity-research catalyst-calendar workflow. Factual only; the template's "positioning" column is left out on purpose.
 Impact: H = has moved PANW 10%+ in a day before, M = could move it, L = routine. PANW's fiscal year ends July 31.
 

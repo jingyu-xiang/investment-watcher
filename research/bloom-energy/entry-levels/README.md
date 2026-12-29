@@ -98,6 +98,8 @@ Example from 2026-11-06: [`example_output_2026-11-06.txt`](example_output_2026-1
 
 ## Routine changes (decided 2026-11-08)
 
+Since 2026-12-29 the snapshots show only the row for your own dip size, with what waiting for it cost on average.
+
 1. **Each snapshot gets a "Dip levels" section.** Step 4b of `ROUTINE_PROMPT.md` runs `tools/entry_levels.py`, and the snapshot shows its table, with your row marked.
 2. **The C$12.20 condition is replaced by a dip rule that redraws itself every session:**
    "BE trades k typical daily moves below the previous close", with **k = 1.5**.

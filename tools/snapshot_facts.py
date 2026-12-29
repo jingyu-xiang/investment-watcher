@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Snapshot facts: every number the snapshot needs that the other tools don't
-print in final form, computed here so nothing in the report is worked out by hand.
+"""Snapshot facts: the short-term price picture in full, for a closer look.
 
-It reads what the other tools wrote during this run and prints, ready to copy:
-- check time, market status and the snapshot file name
+The snapshots (tools/snapshot.py) don't show these figures. They are kept in the
+run's output for finding out what the price did and why a condition was or wasn't
+met. It reads what the other tools wrote during this run and prints:
+- check time and market status
 - the stock's and its CDR's price, day change, range and volume, and the CDR/stock price ratio
 - position versus the 5, 10 and 20-day averages for the stock and the CDR
 - the close needed to finish above each average, in US$ and as a CDR price
 - RSI, MACD histogram, Bollinger %B, 20-day high and low, typical daily move
 - SPY and QQQ day change
 - crossovers and other changes since the previous check
-- the base rate for the closing line
-- the push-notification line, without a headline
+- the base rate for days like today
 
 Usually run by tools/run_watch.py. By hand, from the project root, after
 tools/technicals.py (the stock with --log, then the CDR), tools/entry_levels.py
@@ -36,7 +36,6 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from entry_levels import cache_path, market_open, parse_chart  # noqa: E402
 
-NOTIFY_MAX = 200
 AVERAGES = (5, 10, 20)
 # how many sessions back tools/technicals.py lists each crossover pair (default 20)
 CROSS_LOOKBACK = {"close x SMA50": 60, "SMA50 x SMA200": 120}
@@ -96,20 +95,6 @@ def describe_cross(pair: str, direction: str) -> str:
     a, b = pair.split(" x ")
     a_txt = "price" if a == "close" else f"{a[3:]}-day average"
     return f"{a_txt} crossed {'above' if direction == 'up' else 'below'} the {b[3:]}-day average"
-
-
-def position_text(position: str) -> str:
-    """'above5/below10/below20' -> 'above 5d, below 10/20d avgs'."""
-    if not position or position.startswith("n/a"):
-        return "position n/a"
-    sides: dict[str, list[str]] = {}
-    for part in position.split("/"):
-        side = "above" if part.startswith("above") else "below"
-        sides.setdefault(side, []).append(part[len(side):])
-    if len(sides) == 1:
-        side, ks = next(iter(sides.items()))
-        return f"{side} {'/'.join(ks)}d avgs"
-    return f"above {'/'.join(sides['above'])}d, below {'/'.join(sides['below'])}d avgs"
 
 
 # ---------------------------------------------------------------- blocks
@@ -290,31 +275,9 @@ def since_block(prev: dict | None, cur: dict | None, be: dict) -> list[str]:
     return lines
 
 
-def notification(be: dict, cdr: dict | None, cond_state: dict | None) -> tuple[str, int]:
-    L = be["last"]
-    chg = "n/a" if L.get("chg_pct") is None else f"{L['chg_pct']:+.1f}%"
-    line = f"{be['ticker']} ${L['close']:.2f} ({chg})"
-    if cdr:
-        line += f", CDR C${cdr['last']['close']:.2f}"
-    if cond_state:
-        met = cond_state.get("met_count", sum(bool(v) for v in cond_state.get("met", {}).values()))
-        total = cond_state.get("total", len(cond_state.get("met", {})))
-        changed = cond_state.get("changed")
-        if changed is None:
-            ch = "changes n/a"
-        elif not changed:
-            ch = "no changes"
-        else:
-            ch = "changed: " + "; ".join(f"{c.get('short') or c['label']} now {'met' if c['met'] else 'not met'}" for c in changed)
-        line += f" | conditions {met}/{total} met, {ch}"
-    line += f" | {position_text(be.get('position', ''))}"
-    return line, NOTIFY_MAX - len(line) - len(" | ")
-
-
 # ------------------------------------------------------------------ main
 
-def make_facts(cfg: dict, tech_dir, data_dir: str, snapshot_dir: str,
-               bench_max_age_s: float = 6 * 3600) -> tuple[str, dict]:
+def make_facts(cfg: dict, tech_dir, data_dir: str, bench_max_age_s: float = 6 * 3600) -> tuple[str, dict]:
     tech_dir = Path(tech_dir)
     tk = cfg.get("underlying", "BE")
     cdr_tk = cfg.get("cdr_yahoo_symbol")
@@ -335,16 +298,8 @@ def make_facts(cfg: dict, tech_dir, data_dir: str, snapshot_dir: str,
             cdr = None
     ratio = cdr["last"]["close"] / be["last"]["close"] if cdr else None
 
-    name = f"{et:%Y-%m-%d_%H%M}"
-    snap = Path(snapshot_dir) / f"{name}.md"
-    n = 2
-    while snap.exists():
-        snap = Path(snapshot_dir) / f"{name}_{n}.md"
-        n += 1
-
-    out = [f"SNAPSHOT FACTS (tools/snapshot_facts.py): copy these numbers as printed; do not recompute or convert them",
+    out = ["SNAPSHOT FACTS (tools/snapshot_facts.py)",
            f"Check time: {et:%Y-%m-%d %H:%M} ET ({et:%a}) | {market_status(be, et)}",
-           f"Snapshot file: {snap.as_posix()}",
            "", "Prices",
            "  " + price_line(tk, be, today)]
     if cdr:
@@ -396,14 +351,7 @@ def make_facts(cfg: dict, tech_dir, data_dir: str, snapshot_dir: str,
     cross = crossovers_block(be, prev_state, prev_row, today)
     out += ["  " + cross[0]] + ["    " + x for x in cross[1:]]
 
-    out += ["", "Base rate (for the closing line)", "  " + base_rate_line(be)]
-
-    cond_state = read_json(tech_dir / "conditions_state.json")
-    line, room = notification(be, cdr, cond_state)
-    out += ["", f"Notification line ({len(line)} characters; if there is a material headline, append ' | <source>: <headline>' "
-                f"using at most {max(room, 0)} more characters):", "  " + line]
-    if cond_state and cond_state.get("checked"):
-        out.append(f"  (conditions as checked at {cond_state['checked']})")
+    out += ["", "Base rate", "  " + base_rate_line(be)]
 
     state = {"ticker": be["ticker"], "generated_at": be["generated_at"], "last_bar_date": be["last_bar_date"],
              "partial": bool(be.get("last_bar_is_partial")), "crossovers": sorted(list(x) for x in cross_set(be))}
@@ -415,11 +363,9 @@ def main() -> None:
     ap.add_argument("--config", required=True)
     ap.add_argument("--tech-dir", required=True)
     ap.add_argument("--data-dir", default="data/yahoo")
-    ap.add_argument("--snapshot-dir", default=None, help="default: the snapshots/ folder next to the config")
     a = ap.parse_args()
-    a.snapshot_dir = a.snapshot_dir or str(Path(a.config).parent / "snapshots")
     cfg = json.loads(Path(a.config).read_text(encoding="utf-8"))
-    text, state = make_facts(cfg, a.tech_dir, a.data_dir, a.snapshot_dir)
+    text, state = make_facts(cfg, a.tech_dir, a.data_dir)
     print(text)
     Path(a.tech_dir, "facts_state.json").write_text(json.dumps(state, indent=1), encoding="utf-8")
 

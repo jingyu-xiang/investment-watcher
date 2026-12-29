@@ -1,0 +1,586 @@
+#!/usr/bin/env python3
+"""Second opinion on a snapshot: work its numbers out again from the raw data and compare.
+
+It imports nothing from tools/ on purpose. A mistake shared by the tool and its check
+would otherwise pass. Prices come from Yahoo's daily bars; company figures come from the
+SEC's tagged data, using only what had been filed before the snapshot's day, and with
+four-quarter totals built another way (full year + this year so far - last year so far).
+
+Every line of output is one of
+  OK           the report agrees with the recomputed value
+  WRONG        it doesn't, or something that must be there is missing
+  STALE        newer data existed when the report was written, or it says so itself
+  ODD          looks off; a person or model has to judge it
+  NOT CHECKED  and why
+The exit code is 1 if anything is WRONG.
+
+From the repository root:
+  python3 -I .claude/skills/watcher-review/scripts/check_report.py research/bloom-energy/snapshots/2026-12-29_1531.md
+--message FILE also checks the phone message sent with it.
+"""
+from __future__ import annotations
+
+import argparse
+import bisect
+import datetime as dt
+import gzip
+import json
+import math
+import re
+import statistics as st
+import sys
+import time
+import urllib.error
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+BROWSER = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+SCRIPT = "investment-watcher/1.0 (personal research script)"
+REVENUE = ("Revenues", "RevenueFromContractWithCustomerExcludingAssessedTax", "SalesRevenueNet")     # total revenue first
+SHARES = ("WeightedAverageNumberOfSharesOutstandingBasic", "WeightedAverageNumberOfShareOutstandingBasicAndDiluted")
+CASH_FLOW = ("NetCashProvidedByUsedInOperatingActivities",)
+CAPEX = ("PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets")
+WORDS = {"on the low side": "low", "normal": "normal", "on the high side": "high", "not enough data": None}
+WORDS_ZH = {"偏低": "low", "正常": "normal", "偏高": "high", "数据不足": None}
+ADVICE = (r"\b(buy now|sell now|should (buy|sell)|(good|bad) time to (buy|sell)|we recommend)\b"
+          r"|建议(买入|卖出|持有)|应该(买|卖)|可以(买入|入手)|抄底|目标价")
+
+results: list[tuple[str, str, str]] = []
+
+
+def say(status: str, what: str, detail: str = "") -> None:
+    results.append((status, what, detail))
+
+
+def compare(what: str, printed: float | None, found: float | None, tolerance: float, unit: str = "") -> None:
+    if printed is None:
+        say("WRONG", what, "not found in the report")
+    elif found is None:
+        say("NOT CHECKED", what, f"report says {printed:g}{unit}; couldn't be recomputed")
+    else:
+        say("OK" if abs(printed - found) <= tolerance else "WRONG", what, f"report {printed:g}{unit}, recomputed {found:.4g}{unit}")
+
+
+# ---------------------------------------------------------------- raw data
+
+def get(url: str, agent: str = BROWSER) -> dict:
+    req = urllib.request.Request(url, headers={"User-Agent": agent, "Accept-Encoding": "gzip"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        body = r.read()
+        return json.loads(gzip.decompress(body) if r.headers.get("Content-Encoding") == "gzip" else body)
+
+
+def day(s: str) -> dt.date:
+    return dt.date.fromisoformat(s)
+
+
+def prices(symbol: str) -> tuple[list[dict], list[tuple[str, float]]]:
+    """(daily bars, splits) for the whole history."""
+    j = get(f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?period1=0&period2={int(time.time()) + 86400}"
+            "&interval=1d&events=split")["chart"]["result"][0]
+    local = lambda t: dt.datetime.fromtimestamp(t + j["meta"]["gmtoffset"], dt.timezone.utc).date().isoformat()  # noqa: E731
+    q = j["indicators"]["quote"][0]
+    rows = {}
+    for i, t in enumerate(j["timestamp"]):
+        if q["close"][i] is not None and q["low"][i] is not None:
+            rows[local(t)] = {"d": local(t), "o": q["open"][i], "c": q["close"][i], "l": q["low"][i], "h": q["high"][i]}
+    dates = [day(d) for d in sorted(rows)][-30:]
+    if st.median((b - a).days for a, b in zip(dates, dates[1:])) > 2:
+        raise ValueError(f"{symbol}: Yahoo didn't return daily bars")
+    splits = [(local(s["date"]), s["numerator"] / s["denominator"]) for s in (j.get("events", {}).get("splits") or {}).values()]
+    return [rows[d] for d in sorted(rows)], sorted(splits)
+
+
+def periods(facts: dict, tags: tuple[str, ...], unit: str = "USD") -> list[dict]:
+    """Every tagged amount for a period: start, end, days, value, filed, and the tag's place in the list."""
+    out = []
+    for rank, tag in enumerate(tags):
+        for x in facts["facts"]["us-gaap"].get(tag, {}).get("units", {}).get(unit, []):
+            if "start" in x:
+                out.append({"s": x["start"], "e": x["end"], "n": (day(x["end"]) - day(x["start"])).days, "v": x["val"], "f": x["filed"], "r": rank})
+    return out
+
+
+def pick(rows: list[dict]) -> float | None:
+    """The preferred tag, and of that the latest filing."""
+    return max(rows, key=lambda x: (-x["r"], x["f"]))["v"] if rows else None
+
+
+def four_quarters(rows: list[dict], filed_by: str) -> tuple[str, float] | None:
+    """(quarter end, total of the four quarters up to it), from what was filed by a day. One tag at a time, so that
+    different kinds of revenue are never mixed; the newest quarter wins, then the preferred tag."""
+    totals = [(t[0], -tag, t[1]) for tag in {x["r"] for x in rows} if (t := one_tag([x for x in rows if x["r"] == tag], filed_by))]
+    best = max(totals, default=None)
+    return (best[0], best[2]) if best else None
+
+
+def one_tag(rows: list[dict], filed_by: str) -> tuple[str, float] | None:
+    known = [x for x in rows if x["f"] <= filed_by]
+    if not known:
+        return None
+    end = max(x["e"] for x in known)
+    longest = max(x["n"] for x in known if x["e"] == end)
+    so_far = [x for x in known if x["e"] == end and x["n"] >= longest - 7]
+    if longest >= 350:
+        return end, pick(so_far)
+    start = min(day(x["s"]) for x in so_far)
+    year = [x for x in known if x["n"] >= 350 and 0 <= (start - day(x["e"])).days <= 7]
+    before = [x for x in known if abs(x["n"] - longest) <= 10 and 350 <= (day(end) - day(x["e"])).days <= 380]
+    if not year or not before:
+        return None
+    return end, pick(year) + pick(so_far) - pick(before)
+
+
+def one_quarter(rows: list[dict], end: str) -> float | None:
+    """Revenue of the single quarter ending on a day."""
+    here = [x for x in rows if x["e"] == end]
+    single = pick([x for x in here if 75 <= x["n"] <= 105])
+    if single is not None or not here:
+        return single
+    whole = [x for x in here if x["n"] >= 350]
+    rest = [x for x in rows if whole and x["s"] == whole[0]["s"] and 250 <= x["n"] <= 290]
+    return pick(whole) - pick(rest) if whole and rest else None
+
+
+def average_shares(rows: list[dict], end: str, filed_by: str) -> tuple[float, str] | None:
+    known = [x for x in rows if x["f"] <= filed_by and 0 <= (day(end) - day(x["e"])).days <= 200 and x["v"]]
+    use = [x for x in known if 75 <= x["n"] <= 105] or [x for x in known if 75 <= x["n"] <= 380]
+    if not use:
+        return None
+    best = max(use, key=lambda x: (x["e"], x["f"]))
+    return best["v"], best["f"]
+
+
+# --------------------------------------------------------------- recomputing
+
+class Stock:
+    """One stock as it looked at the moment of the snapshot."""
+
+    def __init__(self, bars, splits, facts, today: str, price: float, is_open: bool):
+        self.before = [b for b in bars if b["d"] < today]
+        self.bar = next((b for b in bars if b["d"] == today), None)
+        self.price, self.today, self.open = price, today, is_open
+        self.late_split = any(d > today for d, _ in splits)
+        self.done = self.before if is_open or not self.bar else self.before + [self.bar]    # completed sessions
+        self.closes = [b["c"] for b in self.before] + [price]
+        revenue = periods(facts, REVENUE)
+        shares = periods(facts, SHARES, "shares")
+        cover = {x["filed"]: x["val"] for x in facts["facts"].get("dei", {}).get("EntityCommonStockSharesOutstanding", {})
+                 .get("units", {}).get("shares", [])}
+        # Two sources for the share count: the reports' covers (missing with two share classes) and the averages. Where
+        # they are far apart, one of them is wrong or the company issued many shares.
+        self.odd_shares, self.covers = [], 0
+        known: list[tuple[str, str, float, float]] = []        # (filed, quarter end, sales per share, shares)
+        for filed in sorted({x["f"] for x in revenue}):
+            total = four_quarters(revenue, filed)
+            count = average_shares(shares, total[0], filed) if total else None
+            adjusted = count[0] * math.prod(r for d, r in splits if d > count[1]) if count else None
+            if total and cover.get(filed):
+                self.covers += 1
+                on_cover = cover[filed] * math.prod(r for d, r in splits if d > filed)
+                if adjusted and abs(on_cover / adjusted - 1) > 0.12:
+                    self.odd_shares.append(f"{filed}: average {adjusted / 1e6:.0f}M, cover {on_cover / 1e6:.0f}M")
+                adjusted = on_cover if not adjusted or 0.7 < on_cover / adjusted < 1.4 else adjusted
+            if adjusted and total[1] > 0:
+                known.append((filed, total[0], total[1] / adjusted, adjusted))
+        self.ps, newest, i = [], None, 0
+        for d, c in zip([b["d"] for b in self.before] + [today], self.closes):
+            while i < len(known) and known[i][0] < d:
+                newest = known[i] if newest is None or known[i][1] >= newest[1] else newest
+                i += 1
+            self.ps.append(c / newest[2] if newest and (day(d) - day(newest[1])).days <= 200 else None)
+        self.per_share, self.quarter = (newest[2], newest[1]) if newest else (None, None)
+        self.shares = newest[3] if newest else None
+
+    def if_closed_now(self) -> "Stock":
+        other = object.__new__(Stock)
+        now = {"d": self.today, "c": self.price, "l": min(self.price, self.bar["l"]) if self.bar else self.price}
+        other.__dict__.update(self.__dict__, done=self.before + [now], open=False)
+        return other
+
+    def window(self, i: int, n: int) -> list[float]:
+        return sorted(v for v in self.ps[max(0, i - n):i] if v is not None)
+
+    def rank(self, i: int, n: int) -> float | None:
+        w = self.window(i, n)
+        return None if self.ps[i] is None or len(w) < 200 else bisect.bisect_left(w, self.ps[i]) / len(w)
+
+
+def band(r: float | None) -> str | None:
+    return None if r is None else "low" if r <= 1 / 3 else "high" if r >= 2 / 3 else "normal"
+
+
+def sigma(closes: list[float]) -> float:
+    return st.stdev(b / a - 1 for a, b in zip(closes[-253:], closes[-252:]))
+
+
+def rsi(closes: list[float]) -> float:
+    up = down = 0.0
+    moves = [b - a for a, b in zip(closes, closes[1:])]
+    up, down = (sum(max(s * m, 0) for m in moves[:14]) / 14 for s in (1, -1))
+    for m in moves[14:]:
+        up, down = (13 * up + max(m, 0)) / 14, (13 * down + max(-m, 0)) / 14
+    return 100 * up / (up + down) if up + down else 50.0
+
+
+def dip_history(done: list[dict], k: float) -> tuple[float, float] | None:
+    """(% of past days after which the dip came within 20 days, average % paid above the close by waiting for it).
+    A gap below the level is bought at the open; if the dip never comes, at the close of the 20th day."""
+    closes, hits, cost = [b["c"] for b in done], [], []
+    for t in range(252, len(done) - 20):
+        level = closes[t] * (1 - k * sigma(closes[:t + 1]))
+        paid = next((min(b["o"], level) for b in done[t + 1:t + 21] if b["l"] <= level), None)
+        hits.append(paid is not None)
+        cost.append((closes[t + 20] if paid is None else paid) / closes[t] - 1)
+    return (100 * st.fmean(hits), 100 * st.fmean(cost)) if hits else None
+
+
+def condition_met(c: dict, s: Stock) -> bool | None:
+    closes = [b["c"] for b in s.done]
+    if c["type"] == "rsi_below":
+        return rsi(closes) < c["value"]
+    if c["type"] == "day_change_at_or_below":
+        return 100 * (closes[-1] / closes[-2] - 1) <= c["value"]
+    if c["type"] in ("close_above_sma", "close_crosses_above_sma"):
+        above = [closes[i] > st.fmean(closes[i - c["sma"] + 1:i + 1 or None]) for i in (-1, -2)]
+        return above[0] and (c["type"] == "close_above_sma" or not above[1])
+    if c["type"] == "dip_below_prev_close":
+        before = [b["c"] for b in s.before]
+        level = before[-1] * (1 - c["k"] * sigma(before))
+        if s.bar is None or s.price <= level:
+            return s.price <= level
+        return None if s.open and s.bar["l"] <= level else s.bar["l"] <= level     # the day's low may have come later
+    return None
+
+
+def growth_that_fits(value: float, revenue: float, margin: float, target: float, rate: float) -> float | None:
+    """Yearly growth for 10 years, then 3%, at which the discounted cash flows add up to `value`."""
+    def worth(g):
+        flows = [revenue * (1 + g) ** y * (margin + (target - margin) * min(y / 5, 1)) for y in range(1, 11)]
+        return sum(f / (1 + rate) ** y for y, f in enumerate(flows, 1)) + flows[-1] * 1.03 / (rate - 0.03) / (1 + rate) ** 10
+    lo, hi = -0.5, 2.0
+    if not worth(lo) <= value <= worth(hi):
+        return None
+    for _ in range(80):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if worth(mid) < value else (lo, mid)
+    return lo
+
+
+# ------------------------------------------------------------------ report
+
+def number(text: str | None, pattern: str) -> float | None:
+    m = re.search(pattern, text or "")
+    return float(m[1].replace(",", "")) if m else None
+
+
+def table(half: str) -> dict[str, tuple[str, str]]:
+    rows = [[c.strip() for c in x.strip().strip("|").split("|")] for x in half.splitlines() if x.startswith("| ")]
+    return {r[0]: (r[1], r[2] if len(r) > 2 else "") for r in rows[1:]}
+
+
+def check_numbers(en: str, folder: Path, cfg: dict, s: Stock, cdr_bars: list[dict] | None, facts: dict, market: dict) -> None:
+    rows = table(en)
+
+    def row(words: str) -> tuple[str, str] | None:
+        found = next((v for q, v in rows.items() if words in q), None)
+        if found is None:
+            say("WRONG", f"row \"{words}\"", "missing from the table (if the layout changed, update this script)")
+        elif found[0] == "Not available":
+            say("NOT CHECKED", f"row \"{words}\"", "the report says it had no data")
+            return None
+        return found
+    title, line = en.splitlines()[0], next(x for x in en.splitlines() if " · " in x)
+    last = len(s.ps) - 1
+
+    if s.late_split:
+        say("NOT CHECKED", "all prices", "the stock split after this report, so past prices were restated")
+        return
+    if s.bar is None:
+        say("WRONG", "price", f"Yahoo has no session on {s.today}")
+    elif s.open:
+        say("OK" if s.bar["l"] - 0.01 <= s.price <= s.bar["h"] + 0.01 else "WRONG", "price during the session",
+            f"report {s.price}, that day's range {s.bar['l']:.2f} to {s.bar['h']:.2f}")
+    else:
+        compare("closing price", s.price, s.bar["c"], 0.006)
+    compare("day change", number(line, r"US\$[\d,.]+ \(([+-][\d.]+)%"), 100 * (s.price / s.before[-1]["c"] - 1), 0.06, "%")
+    cad, ratio = number(line, r"CDR C\$([\d,.]+)"), None
+    if cdr_bars and "CDR not available" in line:
+        say("NOT CHECKED", "CDR price", "the report says it had none")
+    elif cdr_bars:
+        cdr_day = (re.search(r"CDR C\$[\d,.]+ \(on ([\d-]+)\)", line) or [None, s.today])[1]
+        bar = next((b for b in cdr_bars if b["d"] == cdr_day), None)
+        if cad is None or bar is None:
+            say("WRONG" if cad is None else "NOT CHECKED", "CDR price", f"report {cad}, Yahoo has {'no session' if bar is None else 'one'} on {cdr_day}")
+        elif s.open and cdr_day == s.today:
+            say("OK" if bar["l"] - 0.01 <= cad <= bar["h"] + 0.01 else "WRONG", "CDR price", f"report {cad}, range {bar['l']:.2f} to {bar['h']:.2f}")
+        else:
+            compare("CDR price", cad, bar["c"], 0.006)
+        # Conversions use the last day both markets traded.
+        mine = {b["d"]: b["c"] for b in s.before} | {s.today: s.price}
+        theirs = {b["d"]: b["c"] for b in cdr_bars if b["d"] <= s.today} | ({cdr_day: cad} if cad else {})
+        both = max(mine.keys() & theirs.keys(), default=None)
+        ratio = theirs[both] / mine[both] if both else None
+
+    ranks = {n: s.rank(last, d) for n, d in (("1y", 252), ("2y", 504), ("3y", 756))}
+    r = row("Expensive")
+    if r:
+        compare("price-to-sales", number(r[0], r"([\d.]+)x"), s.ps[last], 0.15)
+        cheaper = "cheaper than" in r[1]
+        for name, pattern in (("2y", r"than on (\d+)% of days"), ("1y", r"1 year: (\d+)%"), ("3y", r"3 years: (\d+)%")):
+            printed = number(r[1], pattern)
+            printed = 100 - printed if cheaper and printed is not None else printed
+            if printed is None and ranks[name] is None:
+                say("OK", f"rank {name}", "too little history, and the report says so")
+            else:
+                compare(f"rank {name}", printed, None if ranks[name] is None else 100 * ranks[name], 1.5, "%")
+        split = len({band(v) for v in ranks.values() if v is not None}) > 1
+        say("OK" if split == ("don't agree" in r[1]) else "WRONG", "windows disagree", f"recomputed bands {[band(v) for v in ranks.values()]}")
+    w = s.window(last, 504)
+    limits = [w[len(w) // 3], w[math.ceil(2 * len(w) / 3) - 1]] if len(w) >= 200 else None
+    r = row("verdict change")
+    if r and limits:
+        for name, printed, found in zip(("low", "high"), re.findall(r"US\$([\d,]+)", r[0]), limits):
+            found *= s.per_share
+            compare(f"price limit ({name})", float(printed.replace(",", "")), found, max(1, 0.015 * found), " US$")
+        for us, ca in re.findall(r"US\$([\d,]+) \(C\$([\d.,]+)\)", r[0]):
+            us, ca = float(us.replace(",", "")), float(ca.replace(",", ""))
+            compare(f"CDR price for US${us:g}", ca, us * ratio if ratio else None, max(0.006, 0.6 / us * ca))
+    say("ODD" if s.odd_shares else "OK" if s.covers else "NOT CHECKED", "share counts, reports' covers against averages",
+        "; ".join(s.odd_shares[-3:]) + " (did the company issue shares then?)" if s.odd_shares else f"{s.covers} reports compared")
+    gaps = sum(v is None for v in s.ps[-756:])
+    say("OK" if not gaps or len(s.ps) < 1000 else "ODD", "price-to-sales history", f"{gaps} of the last {len(s.ps[-756:])} days have no value; "
+        f"the first is from {next((b['d'] for b, v in zip(s.before, s.ps) if v), 'never')}")
+    printed_band = next((b for words, b in WORDS.items() if words in title.split(": ", 1)[1]), "?")
+    say("OK" if printed_band == band(ranks["2y"]) else "WRONG", "verdict", f"report {printed_band}, recomputed {band(ranks['2y'])}")
+    if ranks["2y"] is not None:
+        doubt = len({band(v) for v in ranks.values()}) > 1
+        say("OK" if doubt == ("low confidence" in title) else "WRONG", "low confidence mark", f"recomputed {doubt}")
+        distance = min(abs(ranks["2y"] - 1 / 3), abs(ranks["2y"] - 2 / 3))
+        if abs(distance - 0.05) > 0.01:
+            say("OK" if (distance < 0.05) == ("close to a limit" in title) else "WRONG", "close to a limit mark", f"{100 * distance:.0f} points from a limit")
+
+    revenue = periods(facts, REVENUE)
+    revenue = [x for x in revenue if x["f"] < s.today]
+    r = row("must revenue grow")
+    if r and s.quarter:
+        ago = max((x["e"] for x in revenue if 350 <= (day(s.quarter) - day(x["e"])).days <= 380), default=None)
+        now, then = one_quarter(revenue, s.quarter), one_quarter(revenue, ago) if ago else None
+        compare("latest quarter's growth", number(r[1], r"Latest quarter: ([+-]\d+)%"), 100 * (now / then - 1) if now and then else None, 1.1, "%")
+        inputs = (json.loads(next(folder.glob("technicals/*_price_level_latest.json")).read_text(encoding="utf-8"))
+                  if list(folder.glob("technicals/*_price_level_latest.json")) else {})
+        g, setting = inputs.get("growth_inputs"), cfg.get("fundamentals", {})
+        notes_file = folder / "filing_notes.json"
+        quarters = json.loads(notes_file.read_text(encoding="utf-8"))["quarters"] if notes_file.exists() else {}
+        note = quarters.get(max((e for e in quarters if e <= s.quarter), default=""), {}).get("guidance")
+        cash, spent, sales = (four_quarters([x for x in periods(facts, t) if x["f"] < s.today], s.today) for t in (CASH_FLOW, CAPEX, REVENUE))
+        fits = same = None
+        if g and inputs.get("quarter_end") == s.quarter and cash and spent and sales and cash[0] == spent[0] == sales[0]:
+            start = (note["low"] + note["high"]) / 2 if note else sales[1]
+            margin, value = (cash[1] - spent[1]) / sales[1], s.price * s.shares + g["net_debt"]
+            target, rate = st.median(setting["fcf_margins"]), st.median(setting["discount_rates"])
+            fits, same = growth_that_fits(value, start, margin, target, rate), growth_that_fits(value, start, margin, margin, rate) if margin > 0 else None
+            compare("cash margin today", number(r[1], r"from (-?\d+)% to"), 100 * margin, 0.6, "%")
+            compare("cash margin assumed", number(r[1], r"to (\d+)% of revenue"), 100 * target, 0.6, "%")
+            if "if it stays" in r[1]:
+                compare("growth at today's margin", number(r[1], r"about (-?\d+)% a year if"), None if same is None else 100 * same, 1.1, "%")
+        compare("growth in the price", number(r[0], r"about (-?\d+)%"), None if fits is None else 100 * fits, 1.1, "%")
+
+    r = row("1-year price range")
+    if r:
+        year = s.before[-251:]
+        lo, hi = min(b["l"] for b in year), max(b["h"] for b in year)
+        if s.bar and s.open and (s.bar["l"] < lo or s.bar["h"] > hi):
+            say("NOT CHECKED", "1-year range", "that day set a new high or low, maybe after the report")
+        else:
+            lo, hi = (min(lo, s.bar["l"]), max(hi, s.bar["h"])) if s.bar else (lo, hi)
+            compare("1-year low", number(r[1], r"Lowest US\$([\d,.]+)"), lo, 0.006)
+            compare("1-year high", number(r[1], r"highest US\$([\d,.]+)"), hi, 0.006)
+            compare("place in the range", number(r[0], r"(\d+)%"), 100 * (s.price - lo) / (hi - lo), 1, "%")
+
+    r = row("further fall")
+    if r:
+        k = float(re.search(r"further fall \(([\d.]+)x", " ".join(rows))[1])
+        done = [b["c"] for b in s.done]
+        level = done[-1] * (1 - k * sigma(done))
+        compare("dip level", number(r[0], r"US\$([\d,.]+)"), level, 0.002 * level)
+        compare("dip depth", number(r[0], r"([\d.]+)% below"), 100 * k * sigma(done), 0.06, "%")
+        reached, cost = dip_history(s.done, k) or (None, None)
+        compare("dip reached within 20 days", number(r[1], r"in (\d+)% of"), reached, 1, "%")
+        printed = number(r[1], r"cost ([\d.]+)% (?:more|less)")
+        compare("cost of waiting", -printed if printed is not None and "% less" in r[1] else printed, cost, 0.15, "%")
+
+    r = row("Your conditions")
+    if r:
+        met = [condition_met(c, s) for c in cfg["conditions"]]
+        printed, sure = number(r[0], r"(\d+) of"), sum(m is True for m in met)
+        say("OK" if printed is not None and sure <= printed <= sure + met.count(None) else "WRONG", "conditions met",
+            f"report {printed:g}, recomputed {sure}" + (f" to {sure + met.count(None)}" if None in met else ""))
+        if s.open:
+            now = [condition_met(c, s.if_closed_now()) for c in cfg["conditions"]]
+            extra = sum(b is True and a is not True for a, b in zip(met, now))
+            names = re.search(r"a close now would also meet: (.*?)(?:\. |$)", r[1])
+            say("OK" if (len(names[1].split(", ")) if names else 0) == extra else "WRONG", "conditions at today's price",
+                f"report names {names[1] if names else 'none'}, recomputed {extra}")
+        compare("number of conditions", number(r[0], r"of (\d+)"), len(met), 0)
+
+    r = row("Market")
+    if r:
+        for symbol, bars in market.items():
+            i = next((i for i, b in enumerate(bars) if b["d"] == s.today), None)
+            found = 100 * (bars[i]["c"] / bars[i - 1]["c"] - 1) if i else None
+            compare(f"{symbol} day change", number(r[0], symbol + r" ([+-][\d.]+)%"), None if s.open else found, 0.06, "%")
+
+
+def check_freshness(en: str, path: Path, folder: Path, s: Stock, submissions: dict, market: dict) -> None:
+    written = dt.datetime.strptime(path.stem[:15], "%Y-%m-%d_%H%M")
+    sessions = [b["d"] for b in next(iter(market.values()))]
+    expected = [d for d in sessions if d < written.date().isoformat() or (d == written.date().isoformat() and written.time() >= dt.time(9, 35))][-1]
+    say("OK" if s.today == expected else "STALE", "trading day", f"report {s.today}, the last session when it was written was {expected}")
+    r = submissions["filings"]["recent"]
+    filed = [(r["reportDate"][i], r["filingDate"][i]) for i, f in enumerate(r["form"]) if f in ("10-Q", "10-K")]
+    newest = max(q for q, f in filed if f < s.today)
+    printed = re.search(r"Latest quarterly report \(to ([\d-]+)\)", en)
+    if printed:
+        say("OK" if printed[1] >= newest else "STALE", "quarterly figures", f"report uses {printed[1]}, newest filing before that day covers {newest}")
+    if s.quarter and s.quarter < newest:
+        say("ODD", "SEC data", f"the tagged data stops at {s.quarter}, though a filing covers {newest}")
+    old = re.search(r"Company figures downloaded on ([\d-]+)", en)
+    if old:
+        say("STALE", "company figures", f"downloaded on {old[1]}; the report says so")
+    late = re.search(r"CDR C\$[\d,.]+ \(on ([\d-]+)\)", en)
+    if late:
+        gap = sum(late[1] < d <= s.today for d in sessions)
+        say("STALE" if gap > 1 else "OK", "CDR price", f"from {late[1]}, {gap} session(s) older than the stock's; the report says so")
+    coming = re.search(r"\*\*Coming up:\*\* (.*)", en)
+    for d in re.findall(r"^- \[\w+\] (.*?): ", en, re.M):
+        try:
+            age = (written.date() - day(d)).days
+            say("OK" if 0 <= age <= 5 else "STALE", "news event", f"{d}, {age} days old")
+        except ValueError:
+            say("WRONG", "news event", f"no date: {d[:60]}")
+    for d in re.findall(r"(?:^|; )(\d{4}-\d{2}(?:-\d{2})?),", coming[1] if coming else ""):
+        say("OK" if d >= written.date().isoformat()[:len(d)] else "STALE", "coming date", d)
+    dates = folder / "dates.json"
+    if dates.exists():
+        checked = json.loads(dates.read_text(encoding="utf-8")).get("checked", "0001-01-01")
+        age = (written.date() - day(checked)).days
+        say("OK" if age <= 7 else "STALE", "dates.json", f"last checked {checked}")
+
+
+def check_text(en: str, zh: str) -> None:
+    count = lambda t: sorted(re.findall(r"\d[\d,.]*\d|\d", re.sub(r"\]\([^)]*\)", "]", t)))  # noqa: E731
+    a, b = en.splitlines(), zh.splitlines()
+    say("OK" if len(a) == len(b) else "WRONG", "same layout in both languages", f"{len(a)} and {len(b)} lines")
+    for x, y in zip(a, b):
+        if count(x) != count(y):
+            # Text a person or model wrote can say "Q4" and "第 4 季", or "$14.5 billion" and "145 亿".
+            own_words = x.startswith(("- [", "**Coming up")) or re.match(r"\d+\. ", x)
+            say("ODD" if own_words else "WRONG", "different numbers in the two languages", " / ".join(re.sub(r"\]\([^)]*\)", "]", t)[:200] for t in (x, y)))
+    bands = [next((v for k, v in words.items() if k in t.splitlines()[0]), "?") for words, t in ((WORDS, en), (WORDS_ZH, zh))]
+    say("OK" if bands[0] == bands[1] else "WRONG", "same verdict in both languages", f"{bands[0]} and {bands[1]}")
+    filled = [len([x for x in t if x.strip()]) for t in (a, b)]
+    say("OK" if max(filled) <= 40 else "ODD", "length", f"{filled[0]} and {filled[1]} lines with text")
+    for name, half in (("English", en), ("Chinese", zh)):
+        own = "\n".join(x for x in half.splitlines() if not x.startswith("- ["))        # news may quote others
+        for m in re.finditer(ADVICE, own, re.I):
+            say("WRONG", "advice", f"{name}: \"{m[0]}\"")
+        for m in re.finditer(r"\b(None|nan|NaN|inf|null)\b|\{\w*\}", half):
+            say("WRONG", "unfilled value", f"{name}: \"{m[0]}\"")
+        for x in half.splitlines():
+            cells = [c for c in x.split("|") if len(re.sub(r"\]\([^)]*\)", "]", c)) > (150 if name == "English" else 80)] if x.startswith("| ") else []
+            for c in cells:
+                say("ODD", "long table cell", f"{name}: {c.strip()[:80]}...")
+    plain = re.sub(r"\]\([^)\s]*\)", "]", zh)
+    for m in re.finditer(r"[\u4e00-\u9fff]\([^)]*\)|\([^)]*[\u4e00-\u9fff][^)]*\)", plain):
+        say("ODD", "half-width brackets in Chinese text", m[0][:60])
+
+
+def check_links(text: str) -> None:
+    urls = sorted(u for u in set(re.findall(r"\]\((https://[^)\s]+)\)", text)) if "//example.com/" not in u)     # stand-ins
+
+    def status(url: str) -> tuple[str, str]:
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": BROWSER}), timeout=15) as r:
+                return "OK", str(r.status)
+        except urllib.error.HTTPError as exc:
+            return ("WRONG" if exc.code in (404, 410) else "NOT CHECKED"), f"HTTP {exc.code}"
+        except Exception as exc:
+            return "NOT CHECKED", type(exc).__name__
+    with ThreadPoolExecutor(6) as pool:
+        for url, (result, why) in zip(urls, pool.map(status, urls)):
+            say(result, "link", f"{url} ({why})")
+
+
+def check_message(message: str, ticker: str, en: str, zh: str) -> None:
+    say("OK" if len(message) <= 200 else "WRONG", "message length", f"{len(message)} characters")
+    mine = next((p for p in message.split(" ｜ ") if p.startswith(ticker + " ")), None)
+    if mine is None:
+        say("WRONG", "message", f"{ticker} isn't in it")
+        return
+    verdict = zh.splitlines()[0].split("：", 1)[1]
+    say("OK" if verdict.rstrip("）") in mine else "WRONG", "message verdict", f"snapshot \"{verdict}\", message \"{mine}\"")
+    price = re.search(r"\$([\d,.]+)", mine)
+    if price:
+        say("OK" if f"US${price[1]} " in en else "WRONG", "message price", price[0])
+    rank = re.search(r"两年里 (\d+)% 的日子", mine)
+    if rank:
+        say("OK" if f"than on {rank[1]}% of days" in en else "WRONG", "message rank", rank[0])
+
+
+def check(path: Path, message: str | None) -> None:
+    text = path.read_text(encoding="utf-8")
+    if "\n---\n" not in text:
+        say("NOT CHECKED", "report", "not a two-part snapshot: " + text.strip()[:100])
+        return
+    en, zh = (half.strip() for half in text.split("\n---\n", 1))
+    folder = path.resolve().parent.parent
+    cfg = json.loads((folder / "watch_config.json").read_text(encoding="utf-8"))
+    head = re.search(r"^(\d{4}-\d{2}-\d{2})( \d\d:\d\d ET, market open| close) · US\$([\d,.]+)", en, re.M)
+    if not head:
+        say("WRONG", "price line", "not found (if the layout changed, update this script)")
+        return
+    today, is_open, price = head[1], "open" in head[2], float(head[3].replace(",", ""))
+    tk, cdr = cfg["underlying"], cfg.get("cdr_yahoo_symbol")
+    cik = json.loads((folder.parent.parent / "tools" / "sec_ciks.json").read_text(encoding="utf-8"))[tk]
+    benches = [b.strip() for b in cfg.get("benchmarks", "SPY,QQQ").split(",")]
+    with ThreadPoolExecutor(6) as pool:
+        own, other = pool.submit(prices, tk), pool.submit(prices, cdr) if cdr else None
+        market = {b: pool.submit(prices, b) for b in benches}
+        facts = pool.submit(get, f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json", SCRIPT)
+        filings = pool.submit(get, f"https://data.sec.gov/submissions/CIK{cik:010d}.json", SCRIPT)
+        links = pool.submit(check_links, text)
+        s = Stock(*own.result(), facts.result(), today, price, is_open)
+        days = {b: f.result()[0] for b, f in market.items()}
+        check_numbers(en, folder, cfg, s, other.result()[0] if other else None, facts.result(), days)
+        check_freshness(en, path, folder, s, filings.result(), days)
+        check_text(en, zh)
+        links.result()
+    if message is not None:
+        check_message(message, tk, en, zh)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("reports", nargs="+", help="research/<slug>/snapshots/<name>.md")
+    ap.add_argument("--message", default=None, help="a file with the phone message of the same run")
+    a = ap.parse_args()
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    message = Path(a.message).read_text(encoding="utf-8").strip() if a.message else None
+    wrong = 0
+    for name in a.reports:
+        results.clear()
+        check(Path(name), message)
+        print(f"== {name}")
+        for status, what, detail in sorted(results, key=lambda r: ("WRONG", "STALE", "ODD", "NOT CHECKED", "OK").index(r[0])):
+            print(f"{status:12}{what}: {detail}" if detail else f"{status:12}{what}")
+        tally = {k: sum(r[0] == k for r in results) for k in ("WRONG", "STALE", "ODD", "NOT CHECKED", "OK")}
+        print("   " + ", ".join(f"{v} {k}" for k, v in tally.items()) + "\n")
+        wrong += tally["WRONG"]
+    sys.exit(1 if wrong else 0)
+
+
+if __name__ == "__main__":
+    main()

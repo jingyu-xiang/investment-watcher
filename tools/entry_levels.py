@@ -59,7 +59,7 @@ def load_chart(ticker: str, data_dir: str | None, max_age_s: int = 6 * 3600) -> 
                 return json.load(fh)
     p2 = int(time.time()) + 86400
     url = ("https://query1.finance.yahoo.com/v8/finance/chart/"
-           f"{urllib.parse.quote(ticker)}?period1=0&period2={p2}&interval=1d&includePrePost=false")
+           f"{urllib.parse.quote(ticker)}?period1=0&period2={p2}&interval=1d&includePrePost=false&events=split")
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
     with urllib.request.urlopen(req, timeout=30) as resp:
         payload = json.load(resp)
@@ -92,6 +92,13 @@ def market_open(meta: dict, now: float | None = None) -> bool:
     reg = (meta.get("currentTradingPeriod") or {}).get("regular") or {}
     now = time.time() if now is None else now
     return bool(reg) and reg.get("start", 0) <= now < reg.get("end", 0)
+
+
+def shared_ratio(stock: dict[str, float], cdr: dict[str, float]) -> float | None:
+    """CDR price per US$ of the stock, from {date: close}. Both prices are from the last day on which both traded: on a
+    holiday in one country the other one's price moves alone, and dividing them would mix two days."""
+    both = max(stock.keys() & cdr.keys(), default=None)
+    return cdr[both] / stock[both] if both else None
 
 
 # ----------------------------------------------------------- statistics
@@ -196,7 +203,7 @@ def reset_stats(bars: list[dict], sig: list, k: float, windows=WINDOWS, start: i
 # ------------------------------------------------------------- report
 
 def build(be_meta: dict, be_bars: list[dict], cdr_meta: dict | None, config: dict | None,
-          ks=KS, windows=WINDOWS, now: float | None = None) -> dict:
+          ks=KS, windows=WINDOWS, now: float | None = None, cdr_bars: list[dict] | None = None) -> dict:
     is_open = market_open(be_meta, now)
     today = dt.datetime.now().astimezone().date().isoformat() if now is None else \
         dt.datetime.fromtimestamp(now).astimezone().date().isoformat()
@@ -211,9 +218,7 @@ def build(be_meta: dict, be_bars: list[dict], cdr_meta: dict | None, config: dic
         raise ValueError(f"need at least {SIGMA_LOOKBACK + 1} sessions of history, have {len(closes)}")
     live = be_meta.get("regularMarketPrice") if partial else None
 
-    ratio = None
-    if cdr_meta and cdr_meta.get("regularMarketPrice") and be_meta.get("regularMarketPrice"):
-        ratio = cdr_meta["regularMarketPrice"] / be_meta["regularMarketPrice"]
+    ratio = shared_ratio({b["date"]: b["close"] for b in be_bars}, {b["date"]: b["close"] for b in cdr_bars or []})
 
     # k values used by the user's own dip conditions are always shown (and marked)
     user_ks = {float(c["k"]) for c in (config or {}).get("conditions", [])
@@ -338,17 +343,17 @@ def main() -> None:
     a = ap.parse_args()
 
     be_meta, be_bars = parse_chart(load_chart(a.ticker, a.data_dir))
-    cdr_meta = None
+    cdr_meta = cdr_bars = None
     if a.cdr:
         try:
-            cdr_meta = parse_chart(load_chart(a.cdr, a.data_dir))[0]
+            cdr_meta, cdr_bars = parse_chart(load_chart(a.cdr, a.data_dir))
         except Exception as exc:  # the CDR is optional
             print(f"(CDR {a.cdr} unavailable: {exc})")
     config = None
     if a.config:
         with open(a.config, encoding="utf-8") as fh:
             config = json.load(fh)
-    report = build(be_meta, be_bars, cdr_meta, config)
+    report = build(be_meta, be_bars, cdr_meta, config, cdr_bars=cdr_bars)
     print_report(report)
     if a.out:
         os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)

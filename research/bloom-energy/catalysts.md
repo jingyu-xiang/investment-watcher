@@ -1,5 +1,7 @@
 # Bloom Energy (BE) catalyst calendar
 
+Not updated since 2026-12-29. Upcoming dates are now in [`dates.json`](dates.json), which the routine checks every week. One entry below is known to be wrong now: the December 7 hearing on Project Jupiter was [postponed](https://cbs4local.com/news/local/project-jupiter-air-permit-hearing-postponed-no-new-date-set), and no new date had been set by November 9.
+
 Built 2026-11-08 with the equity-research catalyst-calendar workflow. Factual only; the "positioning" column from the template is left out on purpose.
 Impact: H = has moved BE 10%+ in a day before, M = could move it, L = routine.
 

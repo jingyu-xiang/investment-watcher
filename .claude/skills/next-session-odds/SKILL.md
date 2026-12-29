@@ -46,6 +46,6 @@ python3 -I tools/next_session.py --ticker <TICKER> --price-cad <PRICE> --data-di
 
 - Lead with the outcome shares and the walk-forward verdict, then timing.
 - Mention scheduled events that can override base rates (earnings, Fed days); see
-  `research/<slug>/catalysts.md`.
+  `research/<slug>/dates.json`.
 - No buy, sell or hold wording, no price targets. The conditions are the owner's
   own rules.
