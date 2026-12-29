@@ -31,6 +31,7 @@ LOOK CLOSER means a fixed rule was triggered, not that something is wrong. The r
 3. The AI model running the routine searches the news, writes each snapshot from the tools' output, and commits them.
 4. After saving the snapshots, it checks whether a company has filed a new 10-Q or 10-K. If so, it copies the customer shares and revenue guidance from the filing into `filing_notes.json`, with links, and [`tools/quarterly_report.py`](tools/quarterly_report.py) writes the report.
 5. A GitHub Action, [`prune-snapshots.yml`](.github/workflows/prune-snapshots.yml), runs after each of those commits and deletes the oldest snapshots, so each stock's folder keeps only its newest 30. Deleted snapshots can still be found in the git history.
+6. Another Action, [`land-routine-runs.yml`](.github/workflows/land-routine-runs.yml), makes sure every run reaches `main`. A cloud session starts on its own `claude/...` branch, and the model has sometimes pushed there instead. When that happens, the Action adds the run to `main`. It only accepts changes under `research/`, and shows as failed in the Actions tab if it can't add a run.
 
 Because all the numbers come from code, they are repeatable and covered by tests.
 The model handles what needs reading and judgment: finding the news and writing it up.
@@ -55,7 +56,7 @@ The model handles what needs reading and judgment: finding the news and writing 
 | `ROUTINE_PROMPT.md` | The routine's step-by-step instructions |
 | `tools/` | Python tools, standard library only |
 | `tests/` | Unit tests |
-| `.github/workflows/` | The GitHub Action that deletes old snapshots |
+| `.github/workflows/` | The GitHub Actions that delete old snapshots and add stray runs to `main` |
 | `research/<stock>/watch_config.json` | Tickers, notes, the owner's conditions and news topics for one stock |
 | `research/<stock>/snapshots/` | One file per check, the newest 30 |
 | `research/<stock>/technicals/` | Latest data and the state that the next check compares against |
