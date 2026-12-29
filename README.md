@@ -20,7 +20,7 @@ Each snapshot is in English first, then the same in Chinese, and has two parts.
 - What waiting for a further dip has brought in the past, including the times it never came
 - The owner's watch conditions, with the day each one was met, and SPY and QQQ
 
-**2. Beyond the data.** Material news of the past 14 days, each item marked as supporting or going against the company's business; matters still open, such as a lawsuit or an unfinished purchase, which stay until there is an outcome; the latest quarterly report; the owner's investment thesis and whether the news touches it; the next two dates; and what changed since the last snapshot.
+**2. Beyond the data.** Material news of the past 14 days, each item marked as supporting or going against the company's business; matters still open, such as a lawsuit or an unfinished purchase, with what they could do to the company, which stay until there is an outcome; the latest quarterly report; the owner's investment thesis and whether the news touches it; the next two dates; and what changed since the last snapshot.
 
 **The verdict describes the price; it doesn't predict it.** In a test on 44 stocks, low readings were followed by no better gains than chance gives: [`research/price-level/README.md`](research/price-level/README.md).
 
@@ -35,7 +35,7 @@ News never changes the verdict. The AI model supplies the news, and a script sup
 
 ## Phone messages
 
-One per run on trading days, in Chinese, for all stocks together, with each stock's verdict, price and change on the day. What is new since the last snapshot is named: a changed verdict, a watch condition that has just been met, and material news. The same story isn't sent twice in a week.
+One per run on trading days, in Chinese, for all stocks together, with each stock's verdict, price and change on the day. What is new since the last snapshot is named: a changed verdict, a watch condition that has just been met, and material news. News that isn't from the same day comes with its date. The same story isn't sent twice within 14 days.
 
 ## What a quarterly report contains
 
@@ -91,7 +91,7 @@ Used for the dip in the snapshots, and in research:
 | `research/<stock>/watch_config.json` | Tickers, notes, the owner's conditions and news topics for one stock |
 | `research/<stock>/thesis.json` | Why the owner is interested, and what would prove each reason wrong. Only the owner changes it |
 | `research/<stock>/dates.json` | Coming dates with sources, updated once a week |
-| `research/<stock>/open_matters.json` | What has begun and has no outcome yet, with what would settle it. Checked once a week; settled ones stay in the file with their outcome |
+| `research/<stock>/open_matters.json` | What has begun and has no outcome yet: what it could do to the company, what would settle it, and which points of the thesis it bears on. Checked once a week; settled ones stay in the file with their outcome |
 | `research/<stock>/snapshots/` | One file per run, the newest 30 |
 | `research/<stock>/technicals/` | Latest data, the state that the next run compares with, and what was already sent |
 | `research/price-level/` | What the low, normal and high verdicts mean, and the test that shows they don't predict |

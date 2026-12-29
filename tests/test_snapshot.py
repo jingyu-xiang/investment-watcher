@@ -29,8 +29,9 @@ LEVEL = {"ticker": "AAA", "date": "2026-12-29", "ps": 16.5, "pct": {"1y": 0.17, 
          "quarter_end": "2026-09-30", "sec_date": "2026-12-29"}
 NEWS = {"date": "2026-12-29", "effect": "supports", "en": "A large order came in.", "zh": "来了一笔大订单。", "source": "Reuters",
         "url": "https://example.com/a?utm_source=x", "material": True, "push_zh": "AAA 拿到大订单"}
-SUIT = {"id": "big-lawsuit", "since": "2026-11-25", "latest": "2026-11-26", "en": "A former manager is suing.", "zh": "一名前经理在起诉公司。",
-        "ends_en": "the court rules", "ends_zh": "法院判决", "source": "Reuters", "url": "https://example.com/suit"}
+SUIT = {"id": "big-lawsuit", "since": "2026-11-25", "latest": "2026-11-26", "title_en": "A lawsuit", "title_zh": "一场官司",
+        "en": "A former manager is suing.", "zh": "一名前经理在起诉公司。", "means_en": "it may have to pay", "means_zh": "可能要赔钱",
+        "ends_en": "the court rules", "ends_zh": "法院判决", "thesis": [2], "source": "Reuters", "url": "https://example.com/suit_(1)"}
 ENDED = {"date": "2026-12-28", "en": "The case was dismissed.", "zh": "法院驳回了起诉。", "source": "Reuters", "url": "https://example.com/end"}
 
 
@@ -122,7 +123,7 @@ class Layout(Case):
         news = dict(NEWS, en="An order of 50 MW.", zh="一笔 50 MW 的订单。")
         for band in ("normal", "low"):
             self.s.level.update(band=band, near_edge=True, latest_growth=-0.05)
-            self.s.run(met=("rsi",), notes={"news": [news], "thesis": [{"id": 2, "effect": "against", "en": "late", "zh": "延后"}]})
+            self.s.run(met=("rsi",), notes={"news": [news], "thesis": [{"id": 2, "date": "2026-12-29", "effect": "against", "en": "late", "zh": "延后"}]})
             en, zh = self.halves(self.s.write())
             self.assertEqual(len(en.splitlines()), len(zh.splitlines()))
             numbers = lambda text: sorted(re.findall(r"\d[\d.,]*\d|\d", text))  # noqa: E731
@@ -146,7 +147,9 @@ class Layout(Case):
         self.assertIn("SPY -0.2%, QQQ -0.2%", en)
         self.assertIn("1 of 4 checks need a closer look: cash behind the profit; not checked yet: customer concentration "
                       "([report](../quarterly/2026-09-30.md))", en)
-        self.assertIn("No important news in the past 24 hours.", en)
+        self.assertIn("No important news found.", en)
+        self.assertIn("**Still open:** not looked into yet", en)                 # no file
+        self.assertIn("**还没了结的事：** 还没有查过", zh)
 
     def test_only_the_next_two_dates_are_shown(self):
         en, _ = self.halves(self.s.write())
@@ -159,23 +162,60 @@ class Layout(Case):
             self.assertEqual([len(x or "") for x in sn.load_dates(Path(d), "2026-12-29")], [1, 0])      # the month isn't over
             self.assertEqual(sn.load_dates(Path(d), "2027-01-01"), ([], "2026-12-22"))
 
-    def test_open_matters_stay_until_they_have_an_outcome(self):
-        self.assertNotIn("Still open", self.s.write())                        # no file: no section
-        self.s.matters(SUIT, dict(SUIT, id="old-case", en="Long over.", ended=ENDED))
-        self.s.run(when="2026-12-30T09:33-05:00", notes={"news": [NEWS]})
+    def test_an_open_matter_says_what_it_means_and_what_would_settle_it(self):
+        self.s.matters(SUIT)
         en, zh = self.halves(self.s.write())
-        self.assertIn("\n\n**Still open, until there is an outcome**\n\n- Since 2026-11-25: A former manager is suing. Settled when the court rules. "
-                      "(latest report 2026-11-26, [Reuters](https://example.com/suit))\n\n**Latest quarterly report", en)
-        self.assertIn("\n\n**还没了结的事，有结果才拿掉**\n\n- 2026-11-25 起：一名前经理在起诉公司。怎样算有结果：法院判决。"
-                      "（最近的报道 2026-11-26，[Reuters](https://example.com/suit)）\n\n", zh)
-        self.assertNotIn("Long over", en)
-        self.assertLess(en.index("A large order"), en.index("Still open"))
-        self.s.matters(dict(SUIT, ended=ENDED))
-        self.s.run(when="2026-12-30T12:33-05:00")
-        self.assertNotIn("Still open", self.s.write())
-        self.s.matters()                                                      # settled before the last snapshot: it may go
-        self.s.run(when="2026-12-30T14:33-05:00")
+        self.assertIn("\n\n**Still open, until there is an outcome** (last checked on 2026-12-29)\n\n"
+                      "- **A lawsuit** (since 2026-11-25): A former manager is suing. For the company: it may have to pay. Settled when the court rules. "
+                      "([Reuters](https://example.com/suit_(1%29), 2026-11-26)\n\n**Latest quarterly report", en)
+        self.assertIn("\n\n**还没了结的事，有结果才拿掉**（上次核对是 2026-12-29）\n\n"
+                      "- **一场官司**（2026-11-25 起）：一名前经理在起诉公司。对公司意味着：可能要赔钱。怎样算有结果：法院判决。"
+                      "（2026-11-26 的报道：[Reuters](https://example.com/suit_(1%29)）\n\n", zh)
+        self.assertLess(en.index("No important news"), en.index("Still open"))
+
+    def test_thesis_points_name_the_open_matters_that_bear_on_them(self):
+        self.s.matters(SUIT, dict(SUIT, id="second", title_en="A permit", title_zh="一张许可"), dict(SUIT, id="over", title_en="Over", ended=ENDED))
+        en, zh = self.halves(self.s.write())
+        self.assertIn("1. Demand grows: not touched by the news above\n", en)
+        self.assertIn("2. Cash follows: not touched by the news above; still open and related: A lawsuit, A permit\n", en)
+        self.assertIn("2. 现金跟上：上面的新闻没有涉及；有关的事还没了结：一场官司、一张许可\n", zh)
+        self.s.run(when="2026-12-30T09:33-05:00", notes={"news": [NEWS], "thesis": [{"id": 2, "date": "2026-12-29", "effect": "supports", "en": "paid", "zh": "收到款"}]})
+        en, zh = self.halves(self.s.write())
+        self.assertIn("2. Cash follows: **supported** by the news of 2026-12-29, paid; still open and related: A lawsuit, A permit\n", en)
+        self.assertIn("2. 现金跟上：**得到支持**（2026-12-29 的新闻），收到款；有关的事还没了结：一场官司、一张许可\n", zh)
+
+    def test_an_outcome_is_shown_for_two_weeks_even_if_it_was_found_late(self):
+        self.s.matters(SUIT)
         self.s.write()
+        old = dict(ENDED, date="2026-12-01")                                  # too old for the news
+        self.s.matters(dict(SUIT, ended=old))
+        self.s.run(when="2026-12-30T09:33-05:00")
+        en, zh = self.halves(self.s.write())
+        line = "- **Settled on 2026-12-01: A lawsuit.** The case was dismissed. ([Reuters](https://example.com/end))\n"
+        self.assertIn("(last checked on 2026-12-29)\n\n" + line, en)
+        self.assertIn("- **2026-12-01 有结果了：一场官司。**法院驳回了起诉。（[Reuters](https://example.com/end)）\n", zh)
+        self.assertNotIn("related", en)
+        self.assertEqual(self.s.write().count("Settled on"), 1)               # the same run once more
+        self.s.matters(checked="2026-12-30")
+        self.s.run(when="2026-12-30T12:33-05:00")
+        with self.assertRaises(SystemExit) as stop:                           # still shown, so it can't be deleted
+            self.s.write()
+        self.assertIn("big-lawsuit was in the last snapshot", str(stop.exception))
+        self.s.matters(dict(SUIT, ended=old), checked="2026-12-30")
+        for day, shown in (("2027-01-13", True), ("2027-01-14", False), ("2027-01-15", False)):
+            self.s.run(when=f"{day}T09:33-05:00")
+            self.assertEqual("Settled on" in self.s.write(), shown, day)
+        self.s.matters()                                                      # long shown: now it may go
+        self.s.run(when="2027-01-16T09:33-05:00")
+        self.assertIn("**Still open:** nothing known (last checked on 2026-12-29, more than a week ago)", self.s.write())
+
+    def test_a_matter_that_was_over_from_the_start_is_not_shown(self):
+        self.s.matters(dict(SUIT, ended=ENDED))
+        for when in ("2026-12-29T15:31-05:00", "2026-12-30T09:33-05:00"):
+            self.s.run(when=when)
+            text = self.s.write()
+            self.assertIn("**Still open:** nothing known (last checked on 2026-12-29)", text)
+            self.assertIn("**还没了结的事：** 目前没有已知的（上次核对是 2026-12-29）", text)
 
     def test_an_open_matter_cannot_vanish(self):
         self.s.matters(SUIT)
@@ -185,7 +225,7 @@ class Layout(Case):
             self.s.run(when="2026-12-30T09:33-05:00")
             with self.assertRaises(SystemExit) as stop:
                 self.s.write()
-            self.assertIn("big-lawsuit was open in the last snapshot and is missing now", str(stop.exception))
+            self.assertIn("big-lawsuit was in the last snapshot and is missing now", str(stop.exception))
         self.assertEqual(self.s.snapshots(), ["2026-12-29_1531.md"])
         self.s.matters(SUIT)
         self.s.write()
@@ -197,20 +237,32 @@ class Layout(Case):
         self.s.write()
         self.s.run(when="2026-12-30T09:33-05:00")
         self.s.matters(SUIT)
-        self.assertIn("Still open", self.s.write())
+        self.assertIn("A former manager", self.s.write())
         self.s.matters()
-        self.assertNotIn("Still open", self.s.write())
+        self.assertNotIn("A former manager", self.s.write())
 
     def test_open_matters_not_checked_for_a_week_say_so(self):
         self.s.matters(SUIT, checked="2026-12-22")
-        self.assertNotIn("last checked", self.s.write())
+        self.assertNotIn("more than a week ago", self.s.write())
         self.s.matters(SUIT, checked="2026-12-21")
         en, zh = self.halves(self.s.write())
-        self.assertIn("**Still open, until there is an outcome** (last checked on 2026-12-21)", en)
-        self.assertIn("**还没了结的事，有结果才拿掉**（上次核对是 2026-12-21）", zh)
+        self.assertIn("**Still open, until there is an outcome** (last checked on 2026-12-21, more than a week ago)", en)
+        self.assertIn("**还没了结的事，有结果才拿掉**（上次核对是 2026-12-21，已经超过一周）", zh)
+
+    def test_older_news_does_not_pass_for_news_of_the_day(self):
+        old = dict(NEWS, date="2026-12-17")
+        self.s.run(notes={"news": [dict(NEWS, date="2026-12-16"), old]})
+        en, zh = self.halves(self.s.write())
+        self.assertIn("No new important news found for 2026-12-29; the newest item below is from 2026-12-17.\n\n- [Supports] 2026-12-16", en)
+        self.assertIn("2026-12-29 没有找到新的重要新闻，下面最新的一条是 2026-12-17 的。\n\n- [支持] 2026-12-16", zh)
+        self.assertIn(" ｜ 12-17 的消息：AAA 拿到大订单", self.s.call("--notify") + " ")
+        self.s.run(notes={"news": [old, NEWS]})
+        self.assertNotIn("No new important", self.s.write())
+        self.s.run(notes={"news": [old], "news_unavailable": True})           # then the search failed, which is said instead
+        self.assertNotIn("No new important", self.s.write())
 
     def test_dates_not_checked_for_a_week_say_so(self):
-        self.assertNotIn("last checked", self.s.write())
+        self.assertNotIn("dates last checked", self.s.write())
         self.s.run(when="2027-01-06T15:31-05:00")
         self.assertIn("(dates last checked on 2026-12-29)", self.s.write())
 
@@ -269,13 +321,13 @@ class Layout(Case):
         self.assertEqual([sn.rank_zh(p) for p in (1.0, 0.998, 0.0)], ["两年里最贵", "比两年里 99% 的日子贵", "两年里最便宜"])
 
     def test_thesis_follows_the_notes_and_the_owner(self):
-        note = {"id": 2, "effect": "against", "en": "payments are late", "zh": "收款推迟"}
-        self.s.run(notes={"news": [], "thesis": [note]})
+        note = {"id": 2, "date": "2026-12-20", "effect": "against", "en": "payments are late", "zh": "收款推迟"}
+        self.s.run(notes={"news": [NEWS, dict(NEWS, date="2026-12-20")], "thesis": [note]})
         en, zh = self.halves(self.s.write())
         self.assertIn("**Investment thesis (draft)**", en)
         self.assertIn("1. Demand grows: not touched by the news above", en)
-        self.assertIn("2. Cash follows: **weakened**, payments are late (wrong if it does not)", en)
-        self.assertIn("2. 现金跟上：**受到冲击**，收款推迟（推翻条件：没有跟上）", zh)
+        self.assertIn("2. Cash follows: **weakened** by the news of 2026-12-20, payments are late (wrong if it does not)", en)
+        self.assertIn("2. 现金跟上：**受到冲击**（2026-12-20 的新闻），收款推迟（推翻条件：没有跟上）", zh)
         thesis = json.loads((self.s.folder / "thesis.json").read_text(encoding="utf-8"))
         Stock.put(self.s.folder / "thesis.json", dict(thesis, status="final"))
         self.assertIn("**Investment thesis**", self.s.write())
@@ -329,16 +381,17 @@ class Notes(Case):
     def test_bad_notes_are_refused_and_nothing_is_written(self):
         for change, said in (({"effect": "good"}, "news 1: effect"), ({"url": "http://example.com"}, "news 1: url"),
                              ({"zh": ""}, "news 1: zh is missing"), ({"zh": "English"}, "must be in Chinese"),
-                             ({"date": None}, "news 1: date"), ({"date": "2026-12-30"}, "in the future"), ({"date": "2026-12-14"}, "more than 14 days ago"),
+                             ({"date": None}, "news 1: date"), ({"date": "20261229"}, "news 1: date"), ({"date": "2026-12-30"}, "in the future"), ({"date": "2026-12-14"}, "more than 14 days ago"),
                              ({"en": "a\nb"}, "one line"), ({"push_zh": None}, "push_zh is missing"),
                              ({"push_zh": "长" * 41}, "at most 40"), ({"source": "a](b"}, "source")):
             self.bad({"news": [dict(NEWS, **change)]}, said)
         self.bad({"news": [NEWS] * 5}, "at most 4")
         self.bad({"news": [], "verdict": "low"}, "unknown: verdict")
         self.bad({"thesis": []}, "need \"news\"")
-        point = {"id": 1, "effect": "supports", "en": "a", "zh": "好"}
-        self.bad({"news": [], "thesis": [dict(point, id=9)]}, "thesis 1: id")
-        self.bad({"news": [], "thesis": [point, point]}, "thesis 2: id")
+        point = {"id": 1, "date": "2026-12-29", "effect": "supports", "en": "a", "zh": "好"}
+        self.bad({"news": [NEWS], "thesis": [dict(point, id=9)]}, "thesis 1: id")
+        self.bad({"news": [NEWS], "thesis": [point, point]}, "thesis 2: id")
+        self.bad({"news": [NEWS], "thesis": [dict(point, date="2026-12-28")]}, "thesis 1: date")     # no item of that day
 
     def test_news_of_the_past_14_days_is_accepted(self):
         self.s.run(notes={"news": [dict(NEWS, date="2026-12-15")]})
@@ -346,12 +399,18 @@ class Notes(Case):
 
     def test_bad_open_matters_are_refused(self):
         for change, said in (({"id": "Big suit"}, "id must be short"), ({"since": "2026-11"}, "since must be a day"), ({"latest": None}, "latest must be a day"),
-                             ({"latest": "2026-12-30"}, "in the future"), ({"since": "2026-11-27"}, "older than since"), ({"zh": "English"}, "must be in Chinese"),
-                             ({"ends_en": ""}, "ends_en is missing"), ({"ends_zh": "长" * 121}, "at most 120"), ({"url": "http://x.y"}, "url must be"),
-                             ({"source": ""}, "source must be"), ({"ended": "yes"}, "expected shape"), ({"ended": dict(ENDED, date="2026-11-01")}, "before it began"),
-                             ({"ended": dict(ENDED, url=None)}, "ended: url"), ({"ended": dict(ENDED, zh="")}, "ended: zh is missing")):
+                             ({"since": "20261125"}, "since must be a day"), ({"latest": "2026-12-30"}, "in the future"), ({"since": "2026-11-27"}, "older than since"),
+                             ({"zh": "English"}, "must be in Chinese"), ({"en": "No full stop"}, "en must end with a full stop"), ({"zh": "没有句号"}, "zh must end with"),
+                             ({"title_zh": "长" * 25}, "title_zh must be one line of at most 24"), ({"en": "a" * 220 + "."}, "at most 220"), ({"zh": "长" * 90 + "。"}, "at most 90"),
+                             ({"means_en": ""}, "means_en is missing"), ({"means_zh": "长" * 51}, "at most 50"), ({"ends_en": ""}, "ends_en is missing"),
+                             ({"ends_zh": "长" * 31}, "at most 30"), ({"url": "http://x.y"}, "url must be"), ({"source": ""}, "source must be"),
+                             ({"thesis": [3]}, "thesis must list points of thesis.json (1, 2)"), ({"thesis": 2}, "thesis must list"), ({"ended": "yes"}, "expected shape"),
+                             ({"ended": dict(ENDED, date="2026-11-24")}, "before it began"), ({"ended": dict(ENDED, url=None)}, "ended: url"),
+                             ({"ended": dict(ENDED, zh="")}, "ended: zh is missing"), ({"ended": dict(ENDED, en="No full stop")}, "ended: en must end")):
             self.s.matters(dict(SUIT, **change))
             self.bad({"news": []}, said)
+        self.s.matters({k: v for k, v in SUIT.items() if k != "thesis"})
+        self.bad({"news": []}, "expected shape")
         self.s.matters(SUIT, SUIT)
         self.bad({"news": []}, "used once")
         many = [dict(SUIT, id=f"case-{i}") for i in range(6)]
@@ -359,7 +418,15 @@ class Notes(Case):
         self.bad({"news": []}, "at most 5 open matters, got 6")
         self.s.matters(*many[:5], dict(many[5], ended=ENDED))                 # settled ones don't count
         self.s.run()
-        self.assertEqual(self.s.write().count("- Since "), 5)
+        self.assertEqual(self.s.write().count("(since 2026-11-25)"), 5)
+        self.s.matters(dict(SUIT, latest=SUIT["since"], ended=dict(ENDED, date=SUIT["since"])))      # all on one day
+        self.s.write()
+        self.s.run(when="2026-12-30T09:33-05:00")
+        self.s.matters(dict(SUIT, thesis=[]))
+        self.s.write()
+        (self.s.folder / "thesis.json").write_text("{oops")                   # only the owner can fix that file
+        self.s.matters(SUIT)
+        self.s.write()
 
     def test_unreadable_open_matters(self):
         for text in ("[", "[]", '{"matters": []}', '{"checked": "2026-12-32", "matters": []}', '{"checked": "2026-12-30", "matters": []}',
@@ -422,7 +489,7 @@ class WhatIsNew(Case):
     def test_a_story_is_sent_once_while_it_can_be_in_the_news(self):
         again = dict(NEWS, url="https://EXAMPLE.com/a/")
         later = lambda day, **kw: {"news": [dict(NEWS, date=day, **kw)]}  # noqa: E731
-        self.assertTrue(self.message(notes={"news": [NEWS]}).endswith(" ｜ AAA 拿到大订单"))
+        self.assertTrue(self.message(notes={"news": [NEWS]}).endswith(" ｜ 12-29 的消息：AAA 拿到大订单"))
         self.s.run(when="2026-12-30T12:31-05:00", notes={"news": [again]})
         self.assertIn("A large order came in.", self.s.write())                 # still in the snapshot
         self.assertNotIn("大订单", self.s.call("--notify"))                      # but not in the message again
