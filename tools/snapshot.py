@@ -46,6 +46,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import math
 import os
 import re
 import sys
@@ -97,12 +98,19 @@ TEXT = {
         "cad": " ({})", "q_limits": "Where does the verdict change?", "limits": "about {low} and {high}", "limits_means": "Low at the first price or below, high above the second",
         "q_growth": "How fast must revenue grow to justify the price?", "growth": "about {g}% a year for {n} years",
         "growth_if": "If free cash flow goes from {m0}% to {m1}% of revenue{same}. ", "growth_same": "; about {g}% a year if it stays at {m0}%",
-        "growth_means": "Latest quarter: {} on a year earlier",
+        "growth_na": "A figure for it is missing, or can't be used for this calculation",
+        "from_guidance": "Counted from the company's revenue guidance for fiscal {}, so growth up to then is in it already. ", "from_quarters": "Counted from the revenue of the last four quarters. ",
+        "q_own": "How fast does revenue grow?", "own": "{} in the latest quarter, on a year earlier", "own_none": "One quarter only. No recently bought company in it",
+        "own_missing": "One quarter only. Whether it includes acquisitions can't be said: the new company figures couldn't be downloaded",
+        "own_unchecked": "One quarter only. May include acquisitions: not looked into yet", "own_unknown": "One quarter only. Includes acquisitions; the company doesn't say how much",
+        "own_most": "One quarter only. Includes acquisitions: at most {} without them, the real figure is lower",
+        "own_falling": "One quarter only. Includes acquisitions: down at least {} without them", "own_about": "One quarter only. Includes acquisitions: about {} without them",
+        "own_together": "One quarter only, with acquisitions. With {names} in both years, the fiscal year to {month} grew {rate} ({reported} as reported)",
         "q_range": "Where in its 1-year price range?", "range_means": "Lowest {low}, highest {high}",
         "q_dip": "If you wait for a further fall ({}x a typical daily swing)?", "dip": "{level}, {depth}% below the last close",
         "dip_means": "Reached within {n} trading days in {p}% of past cases. Counting the misses, waiting cost {cost}% {side} on average than buying at once",
         "more": "more", "less": "less",
-        "q_conditions": "Your conditions", "conditions": "{met} of {total} met", "names": ": {}", "join": ", ", "met_on": "{name} ({day} close)", "met_live": "{name} ({day}, during the session)",
+        "q_conditions": "Your conditions", "conditions": "{met} of {total} met", "names": ": {}", "join": ", ", "and": " and ", "met_on": "{name} ({day} close)", "met_live": "{name} ({day}, during the session)",
         "cond_new": "Newly met: {}", "cond_gone": "No longer met: {}", "cond_not": "Not met yet: {}", "cond_join": ". ",
         "cond_now": "At today's price, a close now would also meet: {}",
         "q_market": "Market on the day",
@@ -152,12 +160,19 @@ TEXT = {
         "cad": "（{}）", "q_limits": "到什么价格结论会变？", "limits": "约 {low} 和 {high}", "limits_means": "跌到第一个价格算偏低，超过第二个算偏高",
         "q_growth": "营收要长多快，才配得上这个价格？", "growth": "每年约 {g}%，连续 {n} 年",
         "growth_if": "前提是自由现金流从营收的 {m0}% 升到 {m1}%{same}。", "growth_same": "；如果一直是 {m0}%，要每年约 {g}%",
-        "growth_means": "最近一季同比 {}",
+        "growth_na": "缺少需要的数据，或者数字不适合这样算",
+        "from_guidance": "从公司对 {} 财年的营收预期往后算，那年的增长已算在内。", "from_quarters": "从最近四季的营收往后算。",
+        "q_own": "营收实际长多快？", "own": "最近一季同比 {}", "own_none": "只是一个季度；里面没有近期收购的公司",
+        "own_missing": "只是一个季度；是不是含收购来的说不准，这次没下载到新的公司数据",
+        "own_unchecked": "只是一个季度；可能含收购来的，还没查", "own_unknown": "只是一个季度；含收购来的，公司没说有多少",
+        "own_most": "只是一个季度，含收购来的；不算的话最多 {}，实际更低",
+        "own_falling": "只是一个季度，含收购来的；不算的话至少下降 {}", "own_about": "只是一个季度，含收购来的；不算的话约 {}",
+        "own_together": "只是一个季度，含收购来的。把 {names} 两年都算进去，到 {month} 的财年是 {rate}（公布的是 {reported}）",
         "q_range": "股价在近 1 年区间的什么位置？", "range_means": "最低 {low}，最高 {high}",
         "q_dip": "如果等它再跌一截（日常波动的 {} 倍）？", "dip": "{level}，比上一个收盘价低 {depth}%",
         "dip_means": "过去有 {p}% 的情况在 {n} 个交易日内跌到过。但算上没等到的，等待比直接买平均{side} {cost}%",
         "more": "贵", "less": "便宜",
-        "q_conditions": "你的条件", "conditions": "{total} 个里满足 {met} 个", "names": "：{}", "join": "、", "met_on": "{name}（{day} 收盘）", "met_live": "{name}（{day} 盘中）",
+        "q_conditions": "你的条件", "conditions": "{total} 个里满足 {met} 个", "names": "：{}", "join": "、", "and": " 和 ", "met_on": "{name}（{day} 收盘）", "met_live": "{name}（{day} 盘中）",
         "cond_new": "新满足：{}", "cond_gone": "不再满足：{}", "cond_not": "还没满足：{}", "cond_join": "。",
         "cond_now": "如果按现价收盘，还会满足：{}",
         "q_market": "当天大盘",
@@ -182,8 +197,8 @@ TEXT = {
         "since": "**和上一份快照（{date}）相比：** {verdict}，价格 {chg}", "same": "结论不变", "moved": "结论从{}变为{}",
         "first": "**和上一份快照相比：** 这是新格式的第一份，没有可以比较的",
         "end": "*这是信息，不是投资建议。*",
-        "checks": {"where the profit comes from": "利润是不是主业赚的", "cash behind the profit": "利润有没有变成现金", "cash left over": "投资和股权激励之后还剩多少现金",
-                   "unpaid sales": "客户还没付的钱", "customer concentration": "客户集中度"},
+        "checks": {"where the profit comes from": "利润是不是主业赚的", "where the growth comes from": "增长有多少是收购来的", "cash behind the profit": "利润有没有变成现金", "cash left over": "投资和股权激励之后还剩多少现金",
+                   "unpaid sales": "客户还没付的钱", "customer concentration": "客户集中度", "new shares": "股数增加了多少", "promised payments": "答应要付的钱多不多"},
     },
 }
 
@@ -522,6 +537,36 @@ def cheap_reasons(d: dict, T: dict) -> list[str]:
     return out
 
 
+def growth_start(start: str | None, T: dict) -> str:
+    """The revenue that the needed growth is counted from. Growth up to there is in the price's sum already, so a reader who
+    doesn't know the start takes one strong quarter for far more than is needed. Data saved before 2027 doesn't have it."""
+    if not start:
+        return ""
+    year = re.search(r"\b20\d\d\b", start)
+    return T["from_guidance"].format(year[0]) if year else T["from_quarters"]
+
+
+def own_growth_text(growth: float, own: dict | None, T: dict) -> str:
+    """How much of the latest growth is the company's own, from the best figure there is. Bought growth doesn't show how
+    fast the company itself can grow, so it never stands next to the growth that the price needs without a word."""
+    if own is None:
+        return T["own_unchecked"]
+    if own.get("missing"):
+        return T["own_missing"]
+    if not own["any"]:
+        return T["own_none"]
+    t = own["together"]
+    if t and t["reported"] is not None:
+        return T["own_together"].format(names=T["and"].join(t["names"]), month=t["year_end"][:7], reported=signed(t["reported"]), rate=signed(t["rate"]))
+    if own["open"] and math.ceil(100 * own["own"]) >= round(100 * growth):          # a limit no lower than the growth itself says nothing
+        return T["own_unknown"]
+    if not own["open"]:
+        return T["own_about"].format(signed(own["own"]))
+    if math.ceil(100 * own["own"]) < 0:
+        return T["own_falling"].format(f"{math.floor(-100 * own['own'])}%")
+    return T["own_most"].format(signed(math.ceil(100 * own["own"]) / 100))
+
+
 def data_rows(d: dict, before: dict | None, lang: str) -> list[tuple[str, str, str]]:
     T, level, rows = TEXT[lang], d["level"], []
     ratio = d["cdr"]["ratio"] if d["cdr"] else None
@@ -549,14 +594,15 @@ def data_rows(d: dict, before: dict | None, lang: str) -> list[tuple[str, str, s
         else:
             low, high = (usd(v, 0) + in_cad(v * ratio if ratio else None) for v in (level["low_below"], level["high_above"]))
             rows.append((T["q_limits"], T["limits"].format(low=low, high=high), T["limits_means"]))
-        g, means = level["implied_growth"], ""
+        g, means = level["implied_growth"], T["growth_na"]
         if g is not None:
             m0, m1, same = level["growth_inputs"]["fcf_margin_now"], level["growth_inputs"]["fcf_margin"], level["implied_growth_same_margin"]
-            means = T["growth_if"].format(m0=f"{100 * m0:.0f}", m1=f"{100 * m1:.0f}", same="" if same is None or f"{same:.2f}" == f"{g:.2f}"
-                                          else T["growth_same"].format(m0=f"{100 * m0:.0f}", g=f"{100 * same:.0f}"))
-        if level.get("latest_growth") is not None:
-            means += T["growth_means"].format(signed(level["latest_growth"]))
+            means = growth_start(level["growth_inputs"].get("start"), T)
+            means += T["growth_if"].format(m0=f"{100 * m0:.0f}", m1=f"{100 * m1:.0f}", same="" if same is None or f"{same:.2f}" == f"{g:.2f}"
+                                           else T["growth_same"].format(m0=f"{100 * m0:.0f}", g=f"{100 * same:.0f}"))
         rows.append((T["q_growth"], T["na"] if g is None else T["growth"].format(g=f"{100 * g:.0f}", n=YEARS), means))
+        if level.get("latest_growth") is not None:
+            rows.append((T["q_own"], T["own"].format(signed(level["latest_growth"])), own_growth_text(level["latest_growth"], level.get("own_growth"), T)))
         r = level["range_52w"]
         rows.append((T["q_range"], T["na"] if r["pos"] is None else f"{100 * r['pos']:.0f}%",
                      T["range_means"].format(low=usd(r["low"]), high=usd(r["high"]))))

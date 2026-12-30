@@ -198,10 +198,11 @@ class Growth(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             path = Path(d, "filing_notes.json")
             cfg = {"fundamentals": {"fcf_margins": [0.1, 0.3, 0.2], "discount_rates": [0.13, 0.09, 0.11]}}
-            self.assertEqual(pl.growth_inputs(cfg, path, self.FIGURES)["revenue"], 1000.0)
-            path.write_text(json.dumps({"quarters": {"2026-06-30": {"guidance": {"low": 1100, "high": 1300}}, "2027-03-31": {}}}))
             g = pl.growth_inputs(cfg, path, self.FIGURES)
-            self.assertEqual((g["revenue"], g["fcf_margin"], g["discount_rate"], g["net_debt"]), (1200, 0.2, 0.11, 30.0))
+            self.assertEqual((g["revenue"], g["start"]), (1000.0, "four quarters"))
+            path.write_text(json.dumps({"quarters": {"2026-06-30": {"guidance": {"low": 1100, "high": 1300, "label": "2026 revenue guidance"}}, "2027-03-31": {}}}))
+            g = pl.growth_inputs(cfg, path, self.FIGURES)
+            self.assertEqual((g["revenue"], g["fcf_margin"], g["discount_rate"], g["net_debt"], g["start"]), (1200, 0.2, 0.11, 30.0, "2026 revenue guidance"))
 
     def test_a_higher_price_assumes_more_growth(self):
         g = {"shares": 100.0, "net_debt": 0.0, "revenue": 1000.0, "fcf_margin_now": 0.1, "fcf_margin": 0.2, "discount_rate": 0.11}
@@ -210,6 +211,25 @@ class Growth(unittest.TestCase):
         self.assertGreater(pl.growth_in_price(50.0, g, 0.1), pl.growth_in_price(50.0, g))      # thinner margins need more sales
         self.assertIsNone(pl.growth_in_price(50.0, g, -0.1))
 
+    def test_growth_without_acquisitions_is_passed_on(self):
+        q = {"revenue": {"2025-09-30": 100e6, "2025-12-31": 1.0, "2026-03-31": 1.0, "2026-06-30": 1.0, "2026-09-30": 139e6}}
+        part = lambda acquired: self.company(q, acquired)["own_growth"]  # noqa: E731
+        got = part([{"name": "B", "closed": "2026-02-11", "usd": 14e6}])
+        self.assertEqual((round(got["own"], 3), got["open"], got["bought"], got["together"], got["any"]), (0.25, False, 14e6, None, True))
+        self.assertTrue(part([{"name": "C", "closed": "2026-02-11", "usd": None}])["open"])
+        self.assertFalse(part([])["any"])                                       # nothing was bought
+        self.assertIsNone(part(None))                                           # nobody has looked: the snapshot says so
+        self.assertIn("own_growth", pl.COMPANY_KEYS)                            # kept for a run without the SEC
+
+    def company(self, q, acquired):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(pl.sec_facts, "quarterly", return_value=q), mock.patch.object(pl, "filings_from", return_value=[]), \
+                mock.patch.object(pl.quarterly_report, "run_checks", return_value=[]), mock.patch.object(pl.valuation, "fetch_fundamentals", side_effect=OSError("off")):
+            source = "https://www.sec.gov/x"
+            entry = {} if acquired is None else {"growth": {"parts": [{"name": "All", "now": 139e6, "ago": 100e6}], "acquired": acquired, "what": "x", "source": source}}
+            path = Path(d, "filing_notes.json")
+            path.write_text(json.dumps({"quarters": {"2026-09-30": entry}}))
+            return pl.company_part({"underlying": "X"}, path, 1.0, "2026-12-29", {})
+
     def test_a_split_does_not_change_the_growth_in_the_price(self):
         g = {"shares": 100.0, "net_debt": 0.0, "revenue": 1000.0, "fcf_margin_now": 0.1, "fcf_margin": 0.2, "discount_rate": 0.11}
         company = {"filings": [filing("2019-12-31", "2020-01-05")], "growth_inputs": g}
@@ -217,6 +237,11 @@ class Growth(unittest.TestCase):
         after = pl.build("X", bars([25.0] * 40), [("2020-02-01", 2.0)], company)
         self.assertAlmostEqual(after["implied_growth"], before)
         self.assertEqual(after["splits"], [["2020-02-01", 2.0]])
+
+    def test_data_saved_without_the_companys_own_growth_is_not_taken_for_not_looked_into(self):
+        own = lambda **saved: pl.build("X", bars([50.0] * 40), [], saved)["own_growth"]  # noqa: E731
+        self.assertEqual(own(), {"missing": True})
+        self.assertIsNone(own(own_growth=None))
 
 
 class SecOutage(unittest.TestCase):

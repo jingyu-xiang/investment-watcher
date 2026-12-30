@@ -5,7 +5,10 @@
       "customers": {
         "period": "Fiscal year to 2026-07-31 (from the 10-K; the 10-Q gives no figure)",
         "kind": "distributor",
-        "shares_pct": [15, 15],
+        "shares_pct": [
+          15,
+          15
+        ],
         "comment": "Distributors resell to many companies; no single end customer was above 10%.",
         "source": "https://www.sec.gov/Archives/edgar/data/1327567/000132756726000023/R9.htm"
       },
@@ -34,6 +37,92 @@
       "margin": {
         "what": "Costs grew faster than revenue: staff and yearly write-offs that came with CyberArk and other acquisitions, supply problems that made hardware dearer, and higher cloud hosting costs.",
         "source": "https://www.sec.gov/Archives/edgar/data/1327567/000132756726000033/panw-20261031.htm"
+      },
+      "growth": {
+        "parts": [
+          {
+            "name": "Network & AI Security",
+            "now": 2282000000,
+            "ago": 1904000000
+          },
+          {
+            "name": "Cortex",
+            "now": 647000000,
+            "ago": 422000000
+          },
+          {
+            "name": "Idira (identity security from CyberArk)",
+            "now": 353000000,
+            "ago": 0
+          },
+          {
+            "name": "Corporate and other",
+            "now": 163000000,
+            "ago": 148000000
+          }
+        ],
+        "acquired": [
+          {
+            "name": "CyberArk",
+            "closed": "2026-02-11",
+            "usd": 353000000,
+            "at_least": true
+          },
+          {
+            "name": "Chronosphere",
+            "closed": "2026-01-29",
+            "usd": null
+          }
+        ],
+        "what": "Idira is CyberArk's identity security. Cortex grew mainly with Chronosphere. Together the two brought in US$930 million from their purchase to July 2026.",
+        "source": "https://www.sec.gov/Archives/edgar/data/1327567/000132756726000033/panw-20261031.htm",
+        "also": "https://www.sec.gov/Archives/edgar/data/1327567/000132756726000023/panw-20260731.htm",
+        "together": {
+          "year_end": "2026-07-31",
+          "now": 12312000000,
+          "ago": 10486000000,
+          "source": "https://www.sec.gov/Archives/edgar/data/1327567/000132756726000023/R77.htm",
+          "names": [
+            "CyberArk",
+            "Chronosphere"
+          ]
+        }
+      },
+      "shares": {
+        "what": "112 million shares paid for CyberArk in February 2026. In the fiscal year to July 2026, 13 million more went to staff and 7 million were bought back. Old warrants (rights to buy shares at a fixed price) added 27 million, 20 million of them during the quarter a year ago, which already counts a part.",
+        "source": "https://www.sec.gov/Archives/edgar/data/1327567/000132756726000023/panw-20260731.htm",
+        "also": "https://www.sec.gov/Archives/edgar/data/1327567/000132756726000033/R6.htm"
+      },
+      "promises": {
+        "total": 7993000000,
+        "due": [
+          {
+            "by": "2027-07-31",
+            "usd": 504000000
+          },
+          {
+            "by": "2028-07-31",
+            "usd": 1260000000
+          },
+          {
+            "by": "2029-07-31",
+            "usd": 1277000000
+          },
+          {
+            "by": "2030-07-31",
+            "usd": 1421000000
+          },
+          {
+            "by": "2031-07-31",
+            "usd": 1738000000
+          },
+          {
+            "by": null,
+            "usd": 1793000000
+          }
+        ],
+        "what": "Mostly cloud hosting (US$7.4 billion); the rest is for making its firewalls and for software subscriptions.",
+        "source": "https://www.sec.gov/Archives/edgar/data/1327567/000132756726000033/R64.htm"
       }
     }
   }

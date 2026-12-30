@@ -177,7 +177,7 @@ def growth_inputs(cfg: dict, notes_path: Path, figures: dict) -> dict:
         if quarters:
             guidance = (quarterly_report.notes_for(notes_path, max(quarters)) or {}).get("guidance")
     return {"shares": figures["shares"], "net_debt": (figures["debt"] or 0) - (figures["cash"] or 0),
-            "revenue": (guidance["low"] + guidance["high"]) / 2 if guidance else figures["ttm_revenue"],
+            "revenue": (guidance["low"] + guidance["high"]) / 2 if guidance else figures["ttm_revenue"], "start": guidance["label"] if guidance else "four quarters",
             "fcf_margin_now": figures["ttm_fcf_margin"] or 0.0,
             "fcf_margin": statistics.median(settings.get("fcf_margins", [0.15, 0.20, 0.25])),
             "discount_rate": statistics.median(settings.get("discount_rates", [0.09, 0.11, 0.13]))}
@@ -201,7 +201,9 @@ def company_part(cfg: dict, notes_path: Path, price: float, day: str, facts: dic
     ago = q["revenue"].get(sec_facts.year_before(last, ends))
     part = {"sec_date": day, "filings": filings_from(facts), "quarter_end": last,
             "latest_growth": q["revenue"][last] / ago - 1 if ago else None}
-    checks = quarterly_report.run_checks(q, ends, quarterly_report.notes_for(notes_path, last))
+    notes = quarterly_report.notes_for(notes_path, last)
+    checks, own = quarterly_report.run_checks(q, ends, notes), quarterly_report.own_growth(q, ends, notes)
+    part["own_growth"] = {k: own[k] for k in ("any", "own", "open", "bought", "together")} if own else None       # None: nobody has looked yet
     part["checks"] = [{"short": quarterly_report.SHORT[c["name"]], "status": c["status"]} for c in checks]
     try:
         figures = valuation.company_figures(tk, valuation.fetch_fundamentals(tk, facts), price, day)
@@ -213,7 +215,7 @@ def company_part(cfg: dict, notes_path: Path, price: float, day: str, facts: dic
 
 # -------------------------------------------------------------- result
 
-COMPANY_KEYS = ("sec_date", "filings", "quarter_end", "latest_growth", "checks", "growth_inputs")
+COMPANY_KEYS = ("sec_date", "filings", "quarter_end", "latest_growth", "own_growth", "checks", "growth_inputs")
 
 
 def build(ticker: str, bars: list[dict], splits: list[tuple[str, float]], company: dict, partial: bool = False) -> dict:
@@ -241,6 +243,7 @@ def build(ticker: str, bars: list[dict], splits: list[tuple[str, float]], compan
         "implied_growth_same_margin": growth_in_price(price, growth, growth["fcf_margin_now"]) if growth else None,
         "range_52w": {"low": low, "high": high, "pos": (price - low) / (high - low) if high > low else None},
         **{k: company.get(k) for k in COMPANY_KEYS}, "growth_inputs": growth,
+        "own_growth": company.get("own_growth", {"missing": True}),             # data saved before 2027 doesn't have it
     }
 
 

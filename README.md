@@ -15,7 +15,7 @@ Each snapshot is in English first, then the same in Chinese, and has two parts.
 **1. What the data says.** A script gives one of three verdicts: low ("worth a serious look"), normal or high ("keep watching"). Under it:
 
 - How the price-to-sales ratio ranks in the past 1, 2 and 3 years, and at which prices the verdict would change
-- How fast revenue would have to grow to justify the price, and on what condition, next to the latest quarter's growth
+- How fast revenue would have to grow to justify the price, and on what condition, and how fast it does grow, with and without the companies it bought
 - The place in the 1-year price range
 - What waiting for a further dip has brought in the past, including the times it never came
 - The owner's watch conditions, with the day each one was met, and SPY and QQQ
@@ -41,7 +41,7 @@ One per run on trading days, in Chinese, for all stocks together, with each stoc
 
 Snapshots follow the price and the news. The quarterly report looks at the company behind it, once per 10-Q or 10-K, and is saved in `research/<stock>/quarterly/`:
 
-- Five checks, each marked OK or LOOK CLOSER, with the numbers and why they matter: does the profit come from the main business (with the one-off items the filing names, this year and a year ago), does profit turn into cash, is there cash left after investment and stock pay, is the company waiting longer to be paid, and does revenue depend on a few customers
+- Eight checks, each marked OK or LOOK CLOSER, with the numbers and why they matter: does the profit come from the main business (with the one-off items the filing names, this year and a year ago), did the growth come from the company itself or from acquisitions, does profit turn into cash, is there cash left after investment and stock pay, is the company waiting longer to be paid, does revenue depend on a few customers, are there many more shares than a year ago, and how much has the company promised to pay for things that haven't arrived yet
 - The last five quarters side by side
 - Valuation next to similar companies, and how fast revenue would have to grow for today's price to make sense
 
@@ -52,7 +52,7 @@ LOOK CLOSER means a fixed rule was triggered, not that something is wrong. The r
 1. The routine runs on weekdays at 9:30, 12:30, 14:30 and 15:30 Toronto time and follows [`ROUTINE_PROMPT.md`](ROUTINE_PROMPT.md). Every run writes the snapshots and sends the message. The one at 9:30 comes right after the open, because most watch conditions look at the last completed close and so are known by then. The one at 15:30 leaves time to react before the 16:00 close.
 2. It runs [`tools/run_watch.py`](tools/run_watch.py) once. That script runs the Python tools for every stock in the watchlist, in order. They download prices from Yahoo Finance and company figures from the SEC, and calculate every number.
 3. The AI model running the routine searches the news and writes what it found, in both languages, to a small notes file. [`tools/snapshot.py`](tools/snapshot.py) checks the notes, writes the snapshots and the phone message, and keeps the state that the next run compares with. The model commits the result.
-4. It then checks whether a company has filed a new 10-Q or 10-K. If so, it copies the customer shares, one-off items and revenue guidance from the filing into `filing_notes.json`, with links, and [`tools/quarterly_report.py`](tools/quarterly_report.py) writes the report. Once a week it also updates the coming dates and checks the open matters.
+4. It then checks whether a company has filed a new 10-Q or 10-K. If so, it copies the customer shares, one-off items, acquired revenue, promised payments and revenue guidance from the filing into `filing_notes.json`, with links, and [`tools/quarterly_report.py`](tools/quarterly_report.py) writes the report. Once a week it also updates the coming dates and checks the open matters.
 5. A GitHub Action, [`land-routine-runs.yml`](.github/workflows/land-routine-runs.yml), makes sure every run reaches `main`. A cloud session starts on its own `claude/...` branch, and the model has sometimes pushed there instead. When that happens, the Action adds the run to `main`. It only accepts changes under `research/`, and shows as failed in the Actions tab if it can't add a run.
 
 Because the numbers in part 1 and in the quarterly reports come from code, they are repeatable and covered by tests.
@@ -96,7 +96,7 @@ Used for the dip in the snapshots, and in research:
 | `research/price-level/` | What the low, normal and high verdicts mean, and the test that shows they don't predict |
 | `research/<stock>/entry-levels/` | Dip-level research and backtest results |
 | `research/<stock>/quarterly/` | One report per quarterly filing |
-| `research/<stock>/filing_notes.json` | Customer shares, one-off items and revenue guidance copied from each filing, with links |
+| `research/<stock>/filing_notes.json` | Customer shares, one-off items, parts of revenue and what came with acquisitions, the reason for new shares, promised payments and revenue guidance, copied from each filing, with links |
 | `research/<stock>/catalysts.md`, `valuation.md` | Events and the first valuation, from November 2026, no longer updated |
 
 ## Adding a stock
@@ -144,6 +144,6 @@ The `watcher-review` skill in `.claude/skills/` tells Claude how to review a cha
 - The verdict compares a stock only with itself. It says nothing about whether the company is any good, and "low" doesn't mean the price will rise.
 - It says nothing about when to buy or sell. The test found no sign that it predicts gains.
 - The cloud session can only open sites that its environment's network settings allow, and some news sites refuse programs altogether. The model then works from search results and hasn't opened the article. Follow the link before relying on an item.
-- The AI model copies the customer shares and one-off items from the filings, and it may miss a one-off. Check them against the linked page before relying on them.
+- The AI model copies the customer shares, one-off items, acquired revenue and promised payments from the filings, and it may miss some; the growth without acquisitions and the check on promised payments rest on them. Check them against the linked page before relying on them.
 - The limits behind LOOK CLOSER are rules of thumb. They haven't been tested against later share prices.
 - The chances are measured on past prices and may not hold in the future.

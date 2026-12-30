@@ -57,6 +57,39 @@ class Quarters(unittest.TestCase):
         self.assertIsNone(sf.year_before("2026-06-30", ends))
 
 
+class CoverCounts(unittest.TestCase):
+    def test_each_report_gives_the_count_of_its_quarter(self):
+        row = lambda filed, val, form="10-Q": {"filed": filed, "val": val, "form": form}  # noqa: E731
+        rows = [row("2026-02-09", 280, "10-K"), row("2026-02-20", 999, "10-K"), row("2025-10-28", 236), row("2026-01-20", 5, "8-K"), row("2026-08-20", 300), row("2025-10-20", 0)]
+        facts = {"facts": {"dei": {"EntityCommonStockSharesOutstanding": {"units": {"shares": rows}}}}}
+        ends = ["2025-09-30", "2025-12-31", "2026-03-31"]
+        self.assertEqual(sf.cover_counts(facts, ends), {"2025-09-30": 236, "2025-12-31": 280})       # August is too late for March
+        self.assertEqual(sf.cover_counts({"facts": {}}, ends), {})
+
+
+class FourthQuarters(unittest.TestCase):
+    ENDS = ("2025-03-31", "2025-06-30", "2025-09-30", "2025-12-31")
+
+    def average(self, cover, year=105.0, quarters=(100.0, 102.0, 104.0)):
+        row = lambda s, e, v, f: {"start": s, "end": e, "val": v, "filed": f, "form": "10-K"}  # noqa: E731
+        starts = ("2025-01-01", "2025-04-01", "2025-07-01", "2025-10-01")
+        shares = [row(s, e, v, e[:7] + "-31") for s, e, v in zip(starts, self.ENDS, quarters) if v] + [row("2025-01-01", "2025-12-31", year, "2026-02-09")]
+        revenue = [row(s, e, 1.0, "2026-02-09") for s, e in zip(starts, self.ENDS)]
+        facts = {"facts": {"us-gaap": {"Revenues": {"units": {"USD": revenue}}, "WeightedAverageNumberOfSharesOutstandingBasic": {"units": {"shares": shares}}},
+                           "dei": {"EntityCommonStockSharesOutstanding": {"units": {"shares": [{"filed": "2026-02-09", "val": cover, "form": "10-K"}] if cover else []}}}}}
+        return sf.quarterly(facts)
+
+    def test_worked_out_from_the_year(self):
+        q = self.average(cover=115.0)
+        self.assertEqual(q["average_shares"], {"2025-03-31": 100.0, "2025-06-30": 102.0, "2025-09-30": 104.0, "2025-12-31": 114.0})     # 4 x 105 - 306
+        self.assertIn("2025-12-31", self.average(cover=134.0)["average_shares"])                         # shares sold between the quarter and the report
+        self.assertNotIn("2025-12-31", q["shares"])                                                      # other tools only see what was reported
+
+    def test_nonsense_is_left_out(self):
+        for change in ({"cover": 91.0}, {"cover": 143.0}, {"cover": None}, {"cover": 115.0, "quarters": (100.0, None, 104.0)}, {"cover": 1050.0, "year": 1050.0}):
+            self.assertNotIn("2025-12-31", self.average(**change)["average_shares"], change)
+
+
 class LatestReport(unittest.TestCase):
     def test_picks_the_newest_quarter_and_skips_amendments_and_other_forms(self):
         s = {"cik": "0001664703", "filings": {"recent": {

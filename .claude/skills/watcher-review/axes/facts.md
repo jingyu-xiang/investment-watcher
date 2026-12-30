@@ -11,7 +11,7 @@ Everything that comes from outside is true, current, and shows its date. Open th
    | Stock, SPY and QQQ prices | the running session, or the last completed one |
    | CDR price | the same, except on a day only one of the two markets was open |
    | Revenue, cash flow, shares | the newest 10-Q or 10-K filed before that day |
-   | Customer shares, one-off items, guidance (`filing_notes.json`) | the same quarter as that filing |
+   | Customer shares, one-off items, acquired revenue, reasons for new shares, promised payments, guidance (`filing_notes.json`) | the same quarter as that filing |
    | News | the event was at most 14 days ago, and searched for in this run |
    | `dates.json`, `open_matters.json` | one week |
    | Figures inside `thesis.json` and `watch_config.json` | until the company replaces them |

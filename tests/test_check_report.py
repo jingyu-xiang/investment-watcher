@@ -12,6 +12,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "tests"), str(ROOT / "tools")]
@@ -126,6 +127,126 @@ class Checker(unittest.TestCase):
         cr.results.clear()
         cr.check_message(message.replace("12-17 的消息：", ""), "AAA", en.replace("] 2026-12-29", "] 2026-12-28").strip(), zh.strip())
         self.assertIn("message news", [r[1] for r in cr.results if r[0] == "WRONG"])                               # none is from today
+
+
+def tagged(values: dict, unit="USD", kind="us-gaap") -> dict:
+    """Five quarters of each tag, the latest last. A single number is a balance at the end of the last quarter."""
+    ends = [("2025-07-01", "2025-09-30"), ("2025-10-01", "2025-12-31"), ("2026-01-01", "2026-03-31"), ("2026-04-01", "2026-06-30"), ("2026-07-01", "2026-09-30")]
+    row = lambda s, e, v: {"start": s, "end": e, "val": v, "filed": e[:8] + "30" if e[5:7] != "12" else "2026-01-30", "form": "10-Q"}  # noqa: E731
+    out = {}
+    for tag, v in values.items():
+        rows = [{"end": "2026-09-30", "val": v, "filed": "2026-10-22", "form": "10-Q"}] if not isinstance(v, list) else [row(s, e, x) for (s, e), x in zip(ends, v)]
+        out[tag] = {"units": {"shares" if "Shares" in tag else unit: rows}}
+    return out
+
+
+class CompanyChecks(unittest.TestCase):
+    """Growth, shares and promised payments, worked out from tagged data and the copied notes."""
+
+    def wrong(self, listed="where the growth comes from, new shares, promised payments", own="Includes acquisitions: at most +25% without them, the real figure is lower", unchecked="", tags=None, pages=(), older=None, **notes):
+        m = 1e6
+        entry = {"growth": {"parts": [{"now": 139 * m, "ago": 100 * m}], "acquired": [{"name": "B", "usd": 14.5 * m}, {"name": "C", "usd": None}]}, "promises": {"total": 400 * m}, **notes}
+        facts = {"facts": {"us-gaap": tagged({"Revenues": [100 * m, 110 * m, 120 * m, 130 * m, 139 * m], "OperatingIncomeLoss": [25 * m] * 5,
+                                              "NetCashProvidedByUsedInOperatingActivities": [30 * m] * 5, "PaymentsToAcquirePropertyPlantAndEquipment": [5 * m] * 5,
+                                              "WeightedAverageNumberOfSharesOutstandingBasic": [100 * m] * 4 + [106 * m], "CashAndCashEquivalentsAtCarryingValue": 50 * m,
+                                              "LongTermDebtCurrent": 5 * m, **(tags or {})}),
+                           "dei": {"EntityCommonStockSharesOutstanding": {"units": {"shares": [{"val": v, "filed": f, "form": "10-Q"} for v, f in pages]}}}}}
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, "filing_notes.json").write_text(json.dumps({"quarters": {"2025-06-30": {"growth": {"acquired": [{"name": "A", "closed": older}]}} if older else {}, "2026-09-30": entry}}))
+            cr.results.clear()
+            cr.check_growth_shares_promises(f"| How fast does revenue grow? | +39% in the latest quarter, on a year earlier | {own} |\n**Latest quarterly report (to 2026-09-30):** 3 of 8 checks need a closer look: {listed}" + (f"; not checked yet: {unchecked}" if unchecked else ""),
+                                            Path(d), facts)
+        return [what for status, what, _ in cr.results if status == "WRONG"]
+
+    def test_a_right_report_passes(self):
+        self.assertEqual(self.wrong(), [])
+
+    def test_each_check_is_missed_when_it_should_be_there(self):
+        for name in ("where the growth comes from", "new shares", "promised payments"):
+            listed = ", ".join(n for n in ("where the growth comes from", "new shares", "promised payments") if n != name)
+            self.assertEqual(self.wrong(listed=listed), [name])
+
+    def test_each_check_is_missed_when_it_should_not_be_there(self):
+        self.assertEqual(self.wrong(growth={"parts": [{"now": 139e6, "ago": 100e6}], "acquired": [{"name": "B", "usd": 9e6}]}, own="Includes acquisitions: about +30% without them"),
+                         ["where the growth comes from"])
+        near = lambda usd: {"parts": [{"now": 139e6, "ago": 100e6}], "acquired": [{"name": "B", "usd": usd}]}  # noqa: E731
+        self.assertEqual(self.wrong(growth=near(9.8e6), own="Includes acquisitions: about +29% without them"), [])               # a quarter of 39 is 9.75
+        only_named = {"parts": [{"now": 139e6, "ago": 100e6}], "acquired": [{"name": "C", "usd": None}]}
+        self.assertEqual(self.wrong(growth=only_named, own="Includes acquisitions; the company doesn't say how much"), [])
+        self.assertEqual(self.wrong(growth=only_named, own="Includes acquisitions: at most +39% without them"), ["growth without acquisitions"])
+        tiny = {"parts": only_named["parts"], "acquired": [{"name": "B", "usd": 0.4e6}, *only_named["acquired"]]}                # +38.6%: no lower than the +39% shown
+        self.assertEqual(self.wrong(growth=tiny, own="Includes acquisitions; the company doesn't say how much"), [])
+        self.assertEqual(self.wrong(growth=tiny, own="Includes acquisitions: at most +39% without them"), ["growth without acquisitions"])
+        self.assertEqual(self.wrong(tags={"WeightedAverageNumberOfSharesOutstandingBasic": [100e6] * 4 + [104e6]}), ["new shares"])
+        self.assertEqual(self.wrong(promises={"total": 390e6}), ["promised payments"])                 # costs are 499 - 100 = 399
+        self.assertEqual(self.wrong(promises={"total": 100e6}, tags={"NetCashProvidedByUsedInOperatingActivities": [1e6] * 5}), [])      # burning cash
+        self.assertEqual(self.wrong(promises={"total": 99e6}, tags={"NetCashProvidedByUsedInOperatingActivities": [1e6] * 5}), ["promised payments"])
+
+    def test_a_split_between_two_reports_is_not_taken_for_new_shares(self):
+        without = {"tags": {"WeightedAverageNumberOfSharesOutstandingBasic": 1.0}, "listed": "where the growth comes from, promised payments"}      # no averages
+        both = lambda now: ((100e6, "2025-10-28"), (now, "2026-10-22"))  # noqa: E731
+        self.assertEqual(self.wrong(**without, pages=both(103e6)), [])
+        self.assertEqual(self.wrong(**without, pages=both(106e6)), ["new shares"])
+        self.assertEqual(self.wrong(**without, pages=both(400e6)), ["new shares"])                      # "not checked" is what it has to say
+        self.assertEqual(self.wrong(**without, pages=both(400e6), unchecked="new shares"), [])
+
+    def test_wrong_figures_are_noticed(self):
+        for own in ("Includes acquisitions: about +25% without them", "Includes acquisitions: at most +24% without them", "Includes acquisitions: at most +26% without them",
+                    "No recently bought company in it", "May include acquisitions: not looked into yet", "Includes acquisitions; the company doesn't say how much"):
+            self.assertEqual(self.wrong(own=own), ["growth without acquisitions"], own)
+        self.assertEqual(self.wrong(growth={"parts": [{"now": 130e6, "ago": 100e6}], "acquired": [{"name": "B", "usd": 14.5e6}, {"name": "C", "usd": None}]}), ["parts of revenue"])
+        self.assertEqual(self.wrong(tags={"PurchaseObligation": 500e6}), ["promised payments, total"])
+        self.assertEqual(self.wrong(tags={"PurchaseObligation": 401e6}), [])
+
+    def test_each_way_to_say_what_was_bought(self):
+        m, parts = 1e6, [{"now": 139e6, "ago": 100e6}]
+        bought = lambda usd, **c: [{"name": "B", "closed": "2026-02-11", "usd": usd, **c}]  # noqa: E731
+        for acquired, good, bad in ((bought(14 * m), "about +25%", "at most +25%"), (bought(24 * m, ago_usd=10 * m), "about +25%", "about +15%"),
+                                    (bought(14 * m, at_least=True), "at most +25%", "about +25%"), (bought(42.4 * m, at_least=True), "down at least 3%", "down at least 4%")):
+            g = {"parts": parts, "acquired": acquired}
+            self.assertEqual(self.wrong(growth=g, own=f"Includes acquisitions: {good} without them"), [], good)
+            self.assertEqual(self.wrong(growth=g, own=f"Includes acquisitions: {bad} without them"), ["growth without acquisitions"], bad)
+        none = {"parts": parts, "acquired": []}
+        self.assertEqual(self.wrong("new shares, promised payments", growth=none, own="No recently bought company in it"), [])
+        self.assertEqual(self.wrong("new shares, promised payments", growth=none), ["growth without acquisitions"])
+
+    def test_the_last_fiscal_year_with_the_bought_companies(self):
+        ends = [f"{y}-{m}" for y in (2024, 2025, 2026) for m in ("03-31", "06-30", "09-30", "12-31")][2:11]
+        rows = [{"start": (cr.day(e) - cr.dt.timedelta(days=90)).isoformat(), "end": e, "val": v * 1e6, "filed": e, "form": "10-Q"} for e, v in zip(ends, (20, 20, 20, 20, 100, 25, 25, 25, 139))]
+        year = [{"start": s, "end": e, "val": v * 1e6, "filed": e, "form": "10-K"} for s, e, v in (("2024-07-01", "2025-06-30", 80), ("2025-07-01", "2026-06-30", 100))]
+        tags = {"Revenues": 1.0}
+        def wrong(closed, own, older=None, at_least=True, now=117e6):
+            g = {"parts": [{"now": 139e6, "ago": 100e6}], "acquired": [{"name": "B", "closed": closed, "usd": 14e6, "at_least": at_least}],
+                 "together": {"year_end": "2026-06-30", "names": ["B", "Other"], "now": now, "ago": 100e6}}
+            with mock.patch(__name__ + ".tagged", side_effect=lambda v, real=tagged: {**real(v), "Revenues": {"units": {"USD": rows + year}}}):
+                return self.wrong(growth=g, own=own, tags=tags, promises={"total": 0}, listed="where the growth comes from, new shares", older=older)
+        said, most = "With B and Other in both years, the fiscal year to 2026-06 grew +17% (+25% as reported)", "Includes acquisitions: at most +25% without them"
+        self.assertEqual(wrong("2026-02-11", said), [])
+        for a, b in (("+25%", "+27%"), ("+17%", "+19%"), ("2026-06", "2025-06"), ("B and Other", "B")):
+            self.assertEqual(wrong("2026-02-11", said.replace(a, b)), ["growth without acquisitions"], b)
+        self.assertEqual(wrong("2026-02-11", said, older="2024-05-11"), [])
+        self.assertEqual(wrong("2026-02-11", said, older="2025-02-11"), ["growth without acquisitions"])        # bought in the fiscal year before
+        self.assertEqual(wrong("2026-02-11", most, older="2025-02-11"), [])
+        self.assertEqual(wrong("2026-02-11", said, at_least=False), ["growth without acquisitions"])            # the quarter's own figure is exact
+        self.assertEqual(wrong("2026-02-11", "about +25% without them", at_least=False), [])
+        self.assertEqual(wrong("2026-02-11", said.replace("+17%", "+26%"), now=126e6), ["growth without acquisitions"])      # the quarter's limit is lower
+        self.assertEqual(wrong("2026-02-11", most, now=126e6), [])
+        for day in ("2025-09-30", "2026-07-01"):                                                        # in the quarter a year ago, or bought after that year
+            self.assertEqual(wrong(day, said), ["growth without acquisitions"])
+            self.assertEqual(wrong(day, most), [])
+
+    def test_company_data_from_before_these_checks_is_not_called_wrong(self):
+        self.assertEqual(self.wrong(own="Whether it includes acquisitions can't be said"), [])
+        self.assertIn("STALE", [status for status, *_ in cr.results])
+        with mock.patch.object(cr, "results", []):
+            cr.check_growth_shares_promises("**Latest quarterly report (to 2026-09-30):** 1 of 5 checks need a closer look: x", Path("."), {})
+            self.assertEqual([status for status, *_ in cr.results], ["NOT CHECKED"])
+
+    def test_what_was_not_copied_has_to_be_named(self):
+        both = "where the growth comes from, promised payments"
+        self.assertEqual(self.wrong(listed="new shares", unchecked=both, growth=None, promises=None, own="May include acquisitions: not looked into yet"), [])
+        self.assertEqual(self.wrong(listed="new shares", unchecked=both, growth=None, promises=None, own="No recently bought company in it"), ["growth without acquisitions"])
+        self.assertEqual(self.wrong(listed="new shares", growth=None, promises=None, own="May include acquisitions: not looked into yet"), ["where the growth comes from", "promised payments"])
 
 
 if __name__ == "__main__":

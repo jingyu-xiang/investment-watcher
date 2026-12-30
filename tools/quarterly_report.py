@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Quarterly company report: where the profit comes from, cash flow, customers and what the price assumes.
+"""Quarterly company report: where profit and growth come from, cash flow, customers, shares, promises and what the price assumes.
 
 The snapshots follow the price. This report looks at the company behind it, once per
 quarterly filing. It gives no rating, price target or advice to buy or sell.
@@ -7,22 +7,25 @@ quarterly filing. It gives no rating, price target or advice to buy or sell.
   --due            says which stocks have a new 10-Q or 10-K without a report yet
   --write <slug>   writes research/<slug>/quarterly/<quarter end>.md
 
-Five checks, each with a fixed rule (the constants below) and a plain explanation:
+Eight checks, each with a fixed rule (the constants below) and a plain explanation:
   1. Does the profit come from the main business?
-  2. Does profit turn into cash?
-  3. Is there cash left after investment and stock pay?
-  4. Is the company waiting longer to be paid?
-  5. Does revenue depend on a few customers?
+  2. Did the growth come from the company itself?
+  3. Does profit turn into cash?
+  4. Is there cash left after investment and stock pay?
+  5. Is the company waiting longer to be paid?
+  6. Does revenue depend on a few customers?
+  7. Are there many more shares than a year ago?
+  8. How much has the company promised to pay?
 "LOOK CLOSER" means the rule was triggered and the reason is worth finding out. It
 doesn't mean something is wrong. The limits are rules of thumb and haven't been
 tested against later share prices.
 
-Checks 1 to 4 use the SEC's tagged numbers (tools/sec_facts.py). Customer shares and
-the reasons behind one-off items aren't in that service, so they are copied by hand,
-with a link, from the filing into research/<slug>/filing_notes.json, together with the
-company's revenue guidance. ROUTINE_PROMPT.md says how. Without the customer shares
-check 5 says "NOT CHECKED"; without the one-off items check 1 says that nobody has
-looked for them.
+Checks 1, 3, 4, 5 and 7 use the SEC's tagged numbers (tools/sec_facts.py). Customer shares,
+revenue that came with acquisitions, promised payments and the reasons behind all this aren't
+in that service, or not under one name, so they are copied by hand, with a link, from the
+filing into research/<slug>/filing_notes.json, together with the company's revenue guidance.
+ROUTINE_PROMPT.md says how. Without them checks 2, 6 and 8 say "NOT CHECKED"; without the
+one-off items check 1 says that nobody has looked for them.
 
 Standard library only. Run from the project root:
   python3 -I tools/quarterly_report.py --due
@@ -31,8 +34,10 @@ Standard library only. Run from the project root:
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -46,12 +51,17 @@ TAX_RATE_MAX = 0.40          # ... or a tax rate above this, or below zero ...
 ONE_OFF_REVENUE = 0.02       # ... if the amount is at least this share of revenue; also for one-offs in operating income
 MARGIN_MOVE = 5              # check 1: points the operating margin may move in a year before the report asks for the reason
 USUAL_TAX = 0.21             # the US federal rate, to take one-off items out of profit
-CASH_TO_PROFIT_MIN = 0.8     # check 2: cash from operations below 80% of profit
-WAIT_RISE_PCT = 20           # check 4: waiting this much longer than a year ago ...
+BOUGHT_GROWTH = 0.25         # check 2: this share of the added revenue came with acquisitions
+CASH_TO_PROFIT_MIN = 0.8     # check 3: cash from operations below 80% of profit
+WAIT_RISE_PCT = 20           # check 5: waiting this much longer than a year ago ...
 WAIT_RISE_DAYS = 10          # ... and at least this many days
-TOP_CUSTOMER_PCT = 25        # check 5: one customer at this share of revenue or more
-TOP_CUSTOMERS_PCT = 50       # check 5: the listed customers together
-RELATED_PARTY_PCT = 10       # check 5: sales to related parties
+TOP_CUSTOMER_PCT = 25        # check 6: one customer at this share of revenue or more
+TOP_CUSTOMERS_PCT = 50       # check 6: the listed customers together
+RELATED_PARTY_PCT = 10       # check 6: sales to related parties
+MORE_SHARES = 0.05           # check 7: shares up this much in a year; 4 of 45 US companies were in December 2026
+SPLIT = 1.8                  # check 7: in the last quarter of a fiscal year, a jump this large is a split more often than new shares
+PROMISED_YEARS = 1.0         # check 8: promised payments worth this many years of all the company's costs
+PROMISED_LOSING = 0.25       # check 8: enough to ask when the company also burns cash
 
 LOOK, OK, NOT_CHECKED = "LOOK CLOSER", "OK", "NOT CHECKED"
 DAYS_IN_QUARTER = 91
@@ -65,10 +75,17 @@ def usd(v: float | None) -> str:
 
 
 SHORT = {"Does the profit come from the main business?": "where the profit comes from",
+         "Did the growth come from the company itself?": "where the growth comes from",
          "Does profit turn into cash?": "cash behind the profit",
          "Is there cash left after investment and stock pay?": "cash left over",
          "Is the company waiting longer to be paid?": "unpaid sales",
-         "Does revenue depend on a few customers?": "customer concentration"}
+         "Does revenue depend on a few customers?": "customer concentration",
+         "Are there many more shares than a year ago?": "new shares",
+         "How much has the company promised to pay?": "promised payments"}
+
+
+def link(i: dict) -> str:
+    return f"([source]({i['source']})" + (f", [second source]({i['also']})" if i.get("also") else "") + ")"
 
 
 def check(name: str, status: str, finding: str, why: str, follow_up: str, details: list[str] | None = None) -> dict:
@@ -156,13 +173,88 @@ def check_profit_source(q: dict, ends: list[str], notes: dict | None) -> dict:
     reason = (notes or {}).get("margin")
     moved = 100 * (now["operating"] / now["revenue"] - then["operating"] / then["revenue"]) if then else 0
     if reason:
-        details += ["", f"Why the operating margin moved: {reason['what']} ([source]({reason['source']}))"]
+        details += ["", f"Why the operating margin moved: {reason['what']} {link(reason)}"]
     elif abs(moved) >= MARGIN_MOVE:
         details += ["", f"The operating margin moved {moved:+.0f} points in a year. The reason hasn't been noted yet."]
     hidden = any(i["line"] == "operating" and abs(i["usd"]) >= ONE_OFF_REVENUE * max(s["revenue"], now["revenue"])
                  for i in items or [] for e, s in columns if e == i["quarter"])
     unusual = hidden or any(off_the_main_business(s, now) for _, s in columns)
     return check(name, LOOK if unusual else OK, finding, why, follow, details)
+
+
+def counts_from(quarter_end: str) -> str:
+    """An acquisition adds to the growth if it was completed from this day on: the middle of the quarter a year ago. One
+    completed earlier is in most of both quarters, and its growth since then is the company's own."""
+    return (dt.date.fromisoformat(quarter_end) - dt.timedelta(days=365 + DAYS_IN_QUARTER // 2)).isoformat()
+
+
+def own_growth(q: dict, ends: list[str], notes: dict | None) -> dict | None:
+    """The latest quarter's growth, and what is left of it without the revenue that came with acquisitions. "open" means that
+    more came with them than the company says, so its own growth is lower still. "together" is the last fiscal year's growth, as
+    reported and as if the bought companies had been there in both years. It is left out once one of them is in the quarter a
+    year ago or was bought after that fiscal year, and when the quarter's own figure is exact or lower: that one then says more."""
+    last, year_ago = ends[-1], sec_facts.year_before(ends[-1], ends)
+    now, ago, g = q["revenue"].get(last), q["revenue"].get(year_ago), (notes or {}).get("growth")
+    if not g or not now or not ago:
+        return None
+    bought, t = sum((a["usd"] or 0) - a.get("ago_usd", 0) for a in g["acquired"]), g.get("together")
+    if t and not all(year_ago < a["closed"] <= t["year_end"] for a in g["acquired"]):
+        t = None
+    if t:
+        years = [e for e in ends if e <= t["year_end"]]
+        year, before = total(q, "revenue", years[-4:]), total(q, "revenue", years[-8:-4])
+        t = {"year_end": t["year_end"], "names": t["names"], "rate": t["now"] / t["ago"] - 1, "reported": year / before - 1 if year and before else None}
+    own, open_ = (now - bought) / ago - 1, any(a["usd"] is None or a.get("at_least") for a in g["acquired"])
+    if t and (not open_ or own < t["rate"]):
+        t = None
+    return {"now": now, "ago": ago, "growth": now / ago - 1, "bought": bought, "own": own, "any": bool(g["acquired"]), "open": open_, "together": t}
+
+
+def own_growth_named(r: dict | None) -> str:
+    """The company's own growth in words, for the comparison with the growth that the price needs."""
+    if not r:
+        return "How much of the latest growth came with acquisitions hasn't been looked into yet"
+    if r["together"]:
+        return (f"With {' and '.join(r['together']['names'])} counted in both years, revenue grew {100 * r['together']['rate']:+.1f}% in the fiscal year to "
+                f"{r['together']['year_end']}")
+    if not r["any"]:
+        return f"That is {100 * r['growth']:+.1f}% in the latest quarter, with no recent purchase in it"
+    if not r["bought"]:
+        return f"The latest quarter's {100 * r['growth']:+.1f}% includes acquisitions, and the company doesn't say how much"
+    return f"In the latest quarter that is {'at most' if r['open'] else 'about'} {100 * r['own']:+.1f}%"
+
+
+def check_growth_source(q: dict, ends: list[str], notes: dict | None) -> dict:
+    name = "Did the growth come from the company itself?"
+    why = ("Revenue can grow because customers buy more, or because the company bought another one and now counts its sales too. "
+           "Bought growth has a price, in cash, debt or new shares, and it drops out of the comparison after a year.")
+    follow = "Compare the company's own growth, not the growth in the headline, with the growth that the share price needs, and see what the acquisitions cost."
+    r, g = own_growth(q, ends, notes), (notes or {}).get("growth")
+    if not r:
+        return check(name, NOT_CHECKED, "The parts of revenue and the acquisitions haven't been copied from the filing yet.", why, follow)
+    added = r["now"] - r["ago"]
+    finding = f"Revenue {usd(r['now'])}, against {usd(r['ago'])} a year ago ({100 * r['growth']:+.1f}%)."
+    if added <= 0:
+        finding += " There was no growth."
+    known, unknown = ([a["name"] for a in g["acquired"] if (a["usd"] is None) == missing] for missing in (False, True))
+    if known:
+        share = f", {100 * r['bought'] / added:.0f}% of what was added" if added > 0 else ""
+        least = any(a.get("at_least") for a in g["acquired"])
+        finding += (f" {'At least ' if least else ''}{usd(r['bought'])} of it came with {' and '.join(known)}{share}. "
+                    f"Without that: {'at most ' if r['open'] else ''}{100 * r['own']:+.1f}%.")
+    if unknown:
+        finding += f" The company also names {' and '.join(unknown)} as a reason, without saying how much revenue came with it."
+    if not g["acquired"]:
+        finding += " The company names no acquisition behind it."
+    t = r["together"]
+    if t:
+        reported = f", against {100 * t['reported']:+.1f}% as reported" if t["reported"] is not None else ""
+        finding += f" With {' and '.join(t['names'])} counted in both years, revenue in the fiscal year to {t['year_end']} grew {100 * t['rate']:+.1f}%{reported} ([source]({g['together']['source']}))."
+    details = ["| Part of revenue | This quarter | A year ago | Added |", "|---|---|---|---|"]
+    details += [f"| {p['name']} | {usd(p['now'])} | {usd(p['ago'])} | {usd(p['now'] - p['ago'])} |" for p in g["parts"]]
+    details += ["", f"What the company says about it: {g['what']} {link(g)}"]
+    bought = r["bought"] >= BOUGHT_GROWTH * added if r["bought"] > 0 else False
+    return check(name, LOOK if bought or unknown else OK, finding, why, follow, details)
 
 
 def check_cash_conversion(q: dict, ends: list[str]) -> dict:
@@ -251,8 +343,88 @@ def check_customers(notes: dict | None) -> dict:
     return check(name, LOOK if concentrated or related >= RELATED_PARTY_PCT else OK, finding, why, follow)
 
 
+def share_counts(q: dict, ends: list[str]) -> tuple[float, float, str] | None:
+    """Shares now and a year ago, counted the same way both times: the quarter's average, or else the first page of the report."""
+    last, ago = ends[-1], sec_facts.year_before(ends[-1], ends)
+    for key, how in (("average_shares", "on average in the quarter"), ("cover_shares", "on the first page of the report, some weeks after the quarter")):
+        now, then = q.get(key, {}).get(last), q.get(key, {}).get(ago)
+        if now and then:
+            return now, then, how
+    return None
+
+
+def check_shares(q: dict, ends: list[str], notes: dict | None) -> dict:
+    name = "Are there many more shares than a year ago?"
+    why = ("Each share is a slice of the company. New shares, handed out for an acquisition, to staff or to lenders, make every existing slice "
+           "smaller, so growth counts for a shareholder only as far as it is faster than the number of shares. Some new shares bring something in return: "
+           "a bought company, or less debt, when a convertible note (a loan that can be paid back in shares) is turned into them.")
+    follow = "Look for more new shares to come, from convertible notes or from acquisitions paid in shares."
+    if ((notes or {}).get("growth") or {}).get("acquired"):
+        follow = "If the new shares paid for an acquisition, they belong together with its revenue: take both out of the growth, or neither. " + follow
+    counts, last = share_counts(q, ends), ends[-1]
+    if not counts:
+        return check(name, NOT_CHECKED, "The SEC data has no share count for this quarter or the one a year ago.", why, follow)
+    now, ago, how = counts
+    averages = how == "on average in the quarter"
+    # A 10-Q gives both quarters, already adjusted for a split. The last quarter of a fiscal year is worked out from older reports.
+    if last not in q["shares"] and not 1 / SPLIT < now / ago < SPLIT:
+        return check(name, NOT_CHECKED, f"{now / 1e6:,.1f}M shares, against {ago / 1e6:,.1f}M a year ago: the shares were probably split, so the two can't be compared.", why, follow)
+    more = now / ago - 1
+    finding = f"{now / 1e6:,.1f}M shares {how}, against {ago / 1e6:,.1f}M a year ago ({100 * more:+.1f}%)."
+    revenue, before = q["revenue"].get(last), q["revenue"].get(sec_facts.year_before(last, ends))
+    if averages and revenue and before:
+        finding += f" Revenue {100 * (revenue / before - 1):+.1f}%, revenue per share {100 * (revenue / before / (now / ago) - 1):+.1f}%."
+    could = q.get("diluted_shares", {}).get(last)
+    if could and could >= 1.01 * now:
+        finding += f" With the notes, options and staff awards that can still turn into shares: {could / 1e6:,.1f}M."
+    elif could and q["net_income"].get(last, 0) < 0:
+        finding += " Shares that notes, options and staff awards could still add aren't given, because the quarter ended with a loss."
+    elif could is None and len(ends) > 1:                       # not reported for the last quarter of a fiscal year
+        could, then = q.get("diluted_shares", {}).get(ends[-2]), q["shares"].get(ends[-2])
+        if could and then and could >= 1.01 * then:
+            finding += f" With the notes, options and staff awards that could still turn into shares, it was {could / 1e6:,.1f}M a quarter earlier."
+    reason = (notes or {}).get("shares")
+    details = []
+    if reason:
+        details = [f"Where the change comes from: {reason['what']} {link(reason)}"]
+    elif more >= MORE_SHARES:
+        details = ["The reason hasn't been noted yet."]
+    return check(name, LOOK if more >= MORE_SHARES else OK, finding, why, follow, details)
+
+
+def check_promises(q: dict, ends: list[str], notes: dict | None) -> dict:
+    name = "How much has the company promised to pay?"
+    why = ("These are signed contracts for goods and services that haven't arrived yet. Until then the money isn't a debt on the balance sheet, but most of "
+           "it has to be paid, also if sales come later than planned. A company pays them year by year out of its running business, mostly out of the "
+           "sales they go into. So compare them with a year's costs, and not with the cash in the bank or with free cash flow, from which a year's "
+           "purchases have been taken off already.")
+    follow = "Ask whether the revenue that these purchases are for is as certain as the payments, and whether orders are signed for it."
+    p, last4 = (notes or {}).get("promises"), ends[-4:]
+    if not p:
+        return check(name, NOT_CHECKED, "The promised payments haven't been copied from the filing yet.", why, follow)
+    revenue, operating, cash_in, capex = (total(q, k, last4) for k in ("revenue", "operating_income", "operating_cash_flow", "capex"))
+    costs = revenue - operating if None not in (revenue, operating) else None
+    free = cash_in - capex if None not in (cash_in, capex) else None
+    if not p["total"]:
+        return check(name, OK, "The filing names no such contracts of note.", why, follow, [f"{p['what']} {link(p)}"])
+    finding = f"{usd(p['total'])} in signed contracts" + (f", against {usd(costs)} of costs in the last four quarters." if costs else ".")
+    dated = [d for d in p["due"] if d["by"]]
+    if dated:
+        most = max(dated, key=lambda d: d["usd"])
+        finding += f" The most in one year: {usd(most['usd'])}, in the fiscal year to {most['by']}."
+    if free is not None and free < 0:
+        finding += f" The company also burned cash in these four quarters: {usd(free)} of free cash flow."
+    rest = lambda d: d["by"] and (dt.date.fromisoformat(d["by"]) - dt.date.fromisoformat(ends[-1])).days < 300  # noqa: E731
+    details = ["| Fiscal year to | To be paid in it |", "|---|---|"] + [f"| {d['by'] or 'later'}{' (what is left of it)' if rest(d) else ''} | {usd(d['usd'])} |" for d in p["due"]] + [""] if p["due"] else []
+    details += [f"What for: {p['what']} {link(p)}"]
+    large = bool(costs) and p["total"] >= PROMISED_YEARS * costs
+    burning = bool(costs) and free is not None and free < 0 and p["total"] >= PROMISED_LOSING * costs
+    return check(name, LOOK if large or burning else OK, finding, why, follow, details)
+
+
 def run_checks(q: dict, ends: list[str], notes: dict | None) -> list[dict]:
-    return [check_profit_source(q, ends, notes), check_cash_conversion(q, ends), check_cash_left(q, ends), check_waiting(q, ends), check_customers(notes)]
+    return [check_profit_source(q, ends, notes), check_growth_source(q, ends, notes), check_cash_conversion(q, ends), check_cash_left(q, ends),
+            check_waiting(q, ends), check_customers(notes), check_shares(q, ends, notes), check_promises(q, ends, notes)]
 
 
 # --------------------------------------------------------------- notes
@@ -261,7 +433,8 @@ def notes_for(path: Path, quarter_end: str) -> dict | None:
     """The hand-copied facts for one quarter, checked for typing mistakes."""
     if not path.exists():
         return None
-    notes = json.loads(path.read_text(encoding="utf-8"))["quarters"].get(quarter_end)
+    entries = json.loads(path.read_text(encoding="utf-8"))["quarters"]
+    notes = entries.get(quarter_end)
     if notes is None:
         return None
     where = f"{path.as_posix()}, {quarter_end}"
@@ -275,17 +448,112 @@ def notes_for(path: Path, quarter_end: str) -> dict | None:
     g = notes.get("guidance")
     if g and not 0 < g["low"] <= g["high"]:
         raise ValueError(f"{where}: guidance needs low and high in US$, low first")
+    if g and (len(re.findall(r"\b20\d\d\b", g.get("label", ""))) != 1 or "quarter" in g["label"].lower()):
+        raise ValueError(f"{where}: guidance is for a full fiscal year, and its label names that year and no other, such as \"fiscal 2027 revenue guidance\"")
     for n, i in enumerate(notes.get("one_offs") or [], 1):
         check_one_off(i, f"{where}, one-off {n}", quarter_end)
-    if notes.get("margin"):
-        check_reason(notes["margin"], f"{where}, margin")
+    for key in ("margin", "shares", "growth", "promises"):
+        if notes.get(key):
+            check_reason(notes[key], f"{where}, {key}")
+    if notes.get("growth"):
+        check_parts(notes["growth"], f"{where}, growth", quarter_end)
+        t = notes["growth"].get("together")
+        if t and bought_the_year_before(entries, t["year_end"]):
+            notes = {**notes, "growth": {**notes["growth"], "together": None}}
+    if notes.get("promises"):
+        check_due(notes["promises"], f"{where}, promises", quarter_end)
     return notes
+
+
+def bought_the_year_before(entries: dict, year_end: str) -> bool:
+    """True if a company was bought in the fiscal year before the last one. Pro forma figures put what was bought in the last
+    year into both years, but not this one: it is in the earlier year only from its purchase on, so they would show bought growth."""
+    starts, ends = ((dt.date.fromisoformat(year_end) - dt.timedelta(days=d)).isoformat() for d in (730, 365))
+    return any(starts < a["closed"] <= ends for e in entries.values() for a in (e.get("growth") or {}).get("acquired", []))
+
+
+def full_amount(v, where: str, least: float = 1e6) -> None:
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or v != 0 and abs(v) < least:
+        raise ValueError(f"{where} must be the full amount in US$, not in millions")
+
+
+def check_parts(g: dict, where: str, quarter_end: str) -> None:
+    if not g["parts"]:
+        raise ValueError(f"{where}: parts must list what revenue consists of")
+    for p in g["parts"]:
+        for k in ("now", "ago"):
+            full_amount(p[k], f"{where}, {p['name']}: {k}")
+    for a in g["acquired"]:
+        if a["usd"] is None and "ago_usd" in a:
+            raise ValueError(f"{where}, {a['name']}: ago_usd says nothing without usd. Leave it out")
+        if a["usd"] is not None:
+            full_amount(a["usd"], f"{where}, {a['name']}: usd")
+            full_amount(a.get("ago_usd", 0), f"{where}, {a['name']}: ago_usd")
+            if not a["usd"] > a.get("ago_usd", 0) >= 0:
+                raise ValueError(f"{where}, {a['name']}: usd is this quarter's revenue from it, or null if the company doesn't say; ago_usd, if any, is smaller")
+        if not dt.date.fromisoformat(a["closed"]) <= dt.date.fromisoformat(quarter_end):
+            raise ValueError(f"{where}, {a['name']}: closed is the day the purchase was completed, and can't be after the quarter")
+    if sum(a["usd"] or 0 for a in g["acquired"]) > sum(p["now"] for p in g["parts"]):
+        raise ValueError(f"{where}: more revenue came with acquisitions than there was in the quarter; is it the amount for a longer period?")
+    t = g.get("together")
+    if t:
+        for k in ("now", "ago"):
+            full_amount(t[k], f"{where}, together: {k}")
+        if not t["names"] or not all(isinstance(n, str) and n for n in t["names"]):
+            raise ValueError(f"{where}, together: names must list the bought companies that the figures include")
+        if not 0 <= (dt.date.fromisoformat(quarter_end) - dt.date.fromisoformat(t["year_end"])).days < 350:
+            raise ValueError(f"{where}, together: year_end must be the end of the last full fiscal year")
+        if not t["source"].startswith("https://www.sec.gov/"):
+            raise ValueError(f"{where}, together: the source must be a page on www.sec.gov")
+
+
+def check_due(p: dict, where: str, quarter_end: str) -> None:
+    full_amount(p["total"], f"{where}: total")
+    days = [d["by"] for d in p["due"] if d["by"] is not None]
+    for d in p["due"]:
+        full_amount(d["usd"], f"{where}: usd")
+    if days != sorted(set(days)) or any(dt.date.fromisoformat(d) <= dt.date.fromisoformat(quarter_end) for d in days) or None in [d["by"] for d in p["due"][:-1]]:
+        raise ValueError(f"{where}: due needs days after {quarter_end} in order, and only the last one may have by: null")
+    if p["due"] and abs(sum(d["usd"] for d in p["due"]) - p["total"]) > 0.02 * p["total"]:
+        raise ValueError(f"{where}: the amounts in due must add up to total")
+
+
+def check_against_sec(notes: dict | None, q: dict, ends: list[str], path: Path) -> None:
+    """The parts of revenue must add up to the revenue the company reported, this quarter and a year ago. And an acquisition
+    counts until it is in both quarters: one that the entry before had can't be forgotten while it still matters."""
+    g, ago = (notes or {}).get("growth"), sec_facts.year_before(ends[-1], ends)
+    if not g or not ago:
+        return
+    for key, end in (("now", ends[-1]), ("ago", ago)):
+        reported, added = q["revenue"].get(end), sum(p[key] for p in g["parts"])
+        if reported and abs(added - reported) > 0.005 * reported:
+            raise ValueError(f"{path.as_posix()}, growth: the parts add up to {usd(added)} in the quarter to {end}, but revenue was {usd(reported)}")
+    since, start = counts_from(ends[-1]), (dt.date.fromisoformat(ago) - dt.timedelta(days=DAYS_IN_QUARTER)).isoformat()
+    for a in g["acquired"]:
+        if a["closed"] <= start or a["closed"] < since and "ago_usd" not in a:
+            raise ValueError(f"{path.as_posix()}, growth: {a['name']} was bought on {a['closed']}, before {since}, so it is in both quarters. Take it out of acquired")
+        if a["closed"] <= ago and a["usd"] is not None and "ago_usd" not in a:
+            raise ValueError(f"{path.as_posix()}, growth: {a['name']}, bought on {a['closed']}, was there for a part of the quarter to {ago}. Add ago_usd, its revenue in that part, "
+                             "or make usd null if the company doesn't give it")
+    t = g.get("together")
+    years = [e for e in ends if t and e <= t["year_end"]]
+    for key, four in (("now", years[-4:]), ("ago", years[-8:-4])):
+        reported = total(q, "revenue", four)
+        if t and reported and t[key] < 0.995 * reported:
+            raise ValueError(f"{path.as_posix()}, growth, together: {key} is {usd(t[key])}, less than the {usd(reported)} the company reported without the bought companies. "
+                             "now is the last fiscal year and ago the one before")
+    entries = json.loads(path.read_text(encoding="utf-8"))["quarters"]
+    earlier = max((e for e in entries if e < ends[-1] and entries[e].get("growth")), default=None)
+    listed = [x["name"].casefold() for x in g["acquired"]]
+    for a in entries[earlier]["growth"]["acquired"] if earlier else []:
+        if a["closed"] >= since and not any(x in a["name"].casefold() or a["name"].casefold() in x for x in listed):
+            raise ValueError(f"{path.as_posix()}, growth: {a['name']}, bought on {a['closed']}, is missing in acquired. The entry of {earlier} has it, and purchases since {since} still add to the growth")
 
 
 def check_reason(i: dict, where: str) -> None:
     if not isinstance(i["what"], str) or not i["what"].strip() or "\n" in i["what"] or len(i["what"]) > 300:
         raise ValueError(f"{where}: what must say in one line of at most 300 characters what it was")
-    if not i["source"].startswith("https://www.sec.gov/"):
+    if not all(s.startswith("https://www.sec.gov/") for s in (i["source"], i.get("also", i["source"]))):
         raise ValueError(f"{where}: the source must be a page on www.sec.gov")
 
 
@@ -326,6 +594,8 @@ def build_report(cfg: dict, filing: dict, q: dict, notes: dict | None, valuation
            f"From the [{filing['form']} filed {filing['filed']}]({filing['url']}). "
            "Information about the company, not a recommendation.", "",
            headline, "",
+           "LOOK CLOSER means that a fixed rule was triggered and the reason is worth finding out. It doesn't mean that something is wrong, "
+           "and one event, such as a large acquisition, can trigger several.", "",
            "## Checks", "", "| Check | Result |", "|---|---|"]
     out += [f"| {c['name']} | {'**' + c['status'] + '**' if c['status'] == LOOK else c['status']} |" for c in checks]
     for c in checks:
@@ -336,10 +606,11 @@ def build_report(cfg: dict, filing: dict, q: dict, notes: dict | None, valuation
     out += ["", "## Last five quarters", ""] + quarter_table(q, ends)
     out += ["", valuation_text.rstrip(), "",
             "How to read the reverse DCF: it doesn't say what the stock is worth. It shows how fast revenue would have to grow, every "
-            "year, for today's price to make sense. Compare that with the growth in the table above and ask how likely it is to last.", "",
+            "year, for today's price to make sense. Compare that with the company's own growth, not with growth that came with acquisitions. "
+            f"{own_growth_named(own_growth(q, ends, notes))}. Then ask how likely that is to last.", "",
             "## Sources and limits", "",
-            "- Revenue, operating income, tax, profit, cash flow and unpaid sales: the SEC's tagged numbers from the company's 10-Q and 10-K reports.",
-            "- Prices, debt, cash and share count: Yahoo Finance."]
+            "- Revenue, operating income, tax, profit, cash flow, unpaid sales and the shares in the checks: the SEC's tagged numbers from the company's 10-Q and 10-K reports.",
+            "- Prices, and debt, cash and share count in the valuation: Yahoo Finance."]
     g = (notes or {}).get("guidance")
     if g:
         out.append(f"- {g['label'][:1].upper() + g['label'][1:]}: {usd(g['low'])} to {usd(g['high'])} ([source]({g['source']})).")
@@ -383,7 +654,7 @@ def due_line(slug: str, research: Path, fetch=sec_facts.fetch_latest_report) -> 
     if (research / slug / "quarterly" / f"{filing['quarter_end']}.md").exists():
         return f"UP TO DATE {slug} ({ticker}): report for the quarter to {filing['quarter_end']} exists"
     return (f"DUE {slug} ({ticker}): {filing['form']} for the quarter to {filing['quarter_end']}, filed {filing['filed']} | "
-            f"filing pages: {filing['folder']}/")
+            f"filing pages: {filing['folder']}/ | acquisitions that add to the growth: completed on {counts_from(filing['quarter_end'])} or later")
 
 
 def write_report(slug: str, research: Path, print_only: bool = False, force: bool = False) -> str:
@@ -400,6 +671,7 @@ def write_report(slug: str, research: Path, print_only: bool = False, force: boo
     if filing["quarter_end"] not in q["revenue"]:
         raise SystemExit(f"{slug}: the SEC's data service doesn't have the quarter to {filing['quarter_end']} yet; try again later")
     notes = notes_for(folder / "filing_notes.json", filing["quarter_end"])
+    check_against_sec(notes, q, [e for e in sec_facts.quarter_ends(q) if e <= filing["quarter_end"]], folder / "filing_notes.json")
     text = build_report(cfg, filing, q, notes, valuation_section(cfg, facts, notes))
     if print_only:
         return text
