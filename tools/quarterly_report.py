@@ -430,7 +430,8 @@ def notes_for(path: Path, quarter_end: str) -> dict | None:
     """The hand-copied facts for one quarter, checked for typing mistakes."""
     if not path.exists():
         return None
-    notes = json.loads(path.read_text(encoding="utf-8"))["quarters"].get(quarter_end)
+    entries = json.loads(path.read_text(encoding="utf-8"))["quarters"]
+    notes = entries.get(quarter_end)
     if notes is None:
         return None
     where = f"{path.as_posix()}, {quarter_end}"
@@ -451,9 +452,19 @@ def notes_for(path: Path, quarter_end: str) -> dict | None:
             check_reason(notes[key], f"{where}, {key}")
     if notes.get("growth"):
         check_parts(notes["growth"], f"{where}, growth", quarter_end)
+        t = notes["growth"].get("together")
+        if t and bought_the_year_before(entries, t["year_end"]):
+            notes = {**notes, "growth": {**notes["growth"], "together": None}}
     if notes.get("promises"):
         check_due(notes["promises"], f"{where}, promises", quarter_end)
     return notes
+
+
+def bought_the_year_before(entries: dict, year_end: str) -> bool:
+    """True if a company was bought in the fiscal year before the last one. Pro forma figures put what was bought in the last
+    year into both years, but not this one: it is in the earlier year only from its purchase on, so they would show bought growth."""
+    starts, ends = ((dt.date.fromisoformat(year_end) - dt.timedelta(days=d)).isoformat() for d in (730, 365))
+    return any(starts < a["closed"] <= ends for e in entries.values() for a in (e.get("growth") or {}).get("acquired", []))
 
 
 def full_amount(v, where: str, least: float = 1e6) -> None:

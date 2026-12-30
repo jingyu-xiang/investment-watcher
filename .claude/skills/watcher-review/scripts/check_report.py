@@ -480,7 +480,9 @@ def check_growth_shares_promises(en: str, folder: Path, facts: dict) -> None:
         return
     end, listed = printed[1], printed[2].split("; not checked")[0]
     path = folder / "filing_notes.json"
-    noted = json.loads(path.read_text(encoding="utf-8"))["quarters"].get(end, {}) if path.exists() else {}
+    entries = json.loads(path.read_text(encoding="utf-8"))["quarters"] if path.exists() else {}
+    noted = entries.get(end, {})
+    closed = {a["closed"] for e in entries.values() for a in (e.get("growth") or {}).get("acquired", []) if a.get("closed")}      # every purchase ever noted
 
     def verdict(name: str, expected: bool | None, detail: str) -> None:
         if expected is None:
@@ -504,7 +506,10 @@ def check_growth_shares_promises(en: str, folder: Path, facts: dict) -> None:
         exact, figures = 100 * ((now - bought) / then - 1), [int(x) for x in re.findall(r"([+-]?\d+)%", words)]
         partly, t = bool(unknown) or any(a.get("at_least") for a in g["acquired"]), g.get("together")
         near = lambda i, v, up=0.51, down=0.51: len(figures) > i and -down <= figures[i] - v <= up  # noqa: E731
-        # The company's figures for its last fiscal year count while none of what it bought is in the quarter a year ago.
+        # The company's figures for its last fiscal year count while none of what it bought is in the quarter a year ago, and
+        # only if it bought nothing in the fiscal year before: that would be in one of the two years for a part only.
+        if t and any(365 <= (day(t["year_end"]) - day(c)).days < 730 for c in closed):
+            t = None
         whole = {}
         for key, until in (("now", t["year_end"]), ("ago", (day(t["year_end"]) - dt.timedelta(days=364)).isoformat())) if t else ():
             total = four_quarters([x for x in flows["revenue"] if day(x["e"]) <= day(until) + dt.timedelta(days=5)], "9999")

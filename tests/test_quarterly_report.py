@@ -375,6 +375,21 @@ class Notes(unittest.TestCase):
             self.against_sec(bought("2025-08-15"))
         self.against_sec(growth(3445e6, 2474e6), bought("2025-08-15"))                                          # a year has passed: it may go
 
+    def test_the_last_fiscal_year_is_no_use_after_a_purchase_in_the_one_before(self):
+        def together(*closed):
+            """The entry's figures for the year to June 2026, when these purchases are in an older entry."""
+            with tempfile.TemporaryDirectory() as d:
+                path = Path(d, "n.json")
+                old = growth(1e9, 1e9, *((f"A{i}", 5e6) for i in range(len(closed))))
+                for a, day in zip(old["growth"]["acquired"], closed):
+                    a["closed"] = day
+                path.write_text(json.dumps({"quarters": {"2025-12-31": old, "2026-03-31": {}, "2026-09-30": growth(1e9, 1e9, ("B", 5e6), together=TOGETHER)}}))
+                return qr.notes_for(path, "2026-09-30")["growth"]["together"]
+        for day, usable in (("2024-06-30", True), ("2024-07-01", False), ("2025-06-30", False), ("2025-07-01", True)):
+            self.assertEqual(bool(together(day)), usable, day)
+        self.assertFalse(together("2024-01-01", "2025-02-11"))
+        self.assertTrue(together())
+
     def test_the_figures_with_the_bought_companies_cannot_be_smaller_than_without(self):
         year = lambda **c: growth(3445e6, 2474e6, ("B", 5e6), together={**TOGETHER, **c})  # noqa: E731
         self.against_sec(year())

@@ -143,7 +143,7 @@ def tagged(values: dict, unit="USD", kind="us-gaap") -> dict:
 class CompanyChecks(unittest.TestCase):
     """Growth, shares and promised payments, worked out from tagged data and the copied notes."""
 
-    def wrong(self, listed="where the growth comes from, new shares, promised payments", own="Includes acquisitions: at most +25% without them, the real figure is lower", unchecked="", tags=None, pages=(), **notes):
+    def wrong(self, listed="where the growth comes from, new shares, promised payments", own="Includes acquisitions: at most +25% without them, the real figure is lower", unchecked="", tags=None, pages=(), older=None, **notes):
         m = 1e6
         entry = {"growth": {"parts": [{"now": 139 * m, "ago": 100 * m}], "acquired": [{"name": "B", "usd": 14.5 * m}, {"name": "C", "usd": None}]}, "promises": {"total": 400 * m}, **notes}
         facts = {"facts": {"us-gaap": tagged({"Revenues": [100 * m, 110 * m, 120 * m, 130 * m, 139 * m], "OperatingIncomeLoss": [25 * m] * 5,
@@ -152,7 +152,7 @@ class CompanyChecks(unittest.TestCase):
                                               "LongTermDebtCurrent": 5 * m, **(tags or {})}),
                            "dei": {"EntityCommonStockSharesOutstanding": {"units": {"shares": [{"val": v, "filed": f, "form": "10-Q"} for v, f in pages]}}}}}
         with tempfile.TemporaryDirectory() as d:
-            Path(d, "filing_notes.json").write_text(json.dumps({"quarters": {"2026-09-30": entry}}))
+            Path(d, "filing_notes.json").write_text(json.dumps({"quarters": {"2025-06-30": {"growth": {"acquired": [{"name": "A", "closed": older}]}} if older else {}, "2026-09-30": entry}}))
             cr.results.clear()
             cr.check_growth_shares_promises(f"| How fast does revenue grow? | +39% in the latest quarter, on a year earlier | {own} |\n**Latest quarterly report (to 2026-09-30):** 3 of 8 checks need a closer look: {listed}" + (f"; not checked yet: {unchecked}" if unchecked else ""),
                                             Path(d), facts)
@@ -173,6 +173,7 @@ class CompanyChecks(unittest.TestCase):
         self.assertEqual(self.wrong(growth=near(9.8e6), own="Includes acquisitions: about +29% without them"), [])               # a quarter of 39 is 9.75
         only_named = {"parts": [{"now": 139e6, "ago": 100e6}], "acquired": [{"name": "C", "usd": None}]}
         self.assertEqual(self.wrong(growth=only_named, own="Includes acquisitions; the company doesn't say how much"), [])
+        self.assertEqual(self.wrong(growth=only_named, own="Includes acquisitions: at most +39% without them"), ["growth without acquisitions"])
         self.assertEqual(self.wrong(tags={"WeightedAverageNumberOfSharesOutstandingBasic": [100e6] * 4 + [104e6]}), ["new shares"])
         self.assertEqual(self.wrong(promises={"total": 390e6}), ["promised payments"])                 # costs are 499 - 100 = 399
         self.assertEqual(self.wrong(promises={"total": 100e6}, tags={"NetCashProvidedByUsedInOperatingActivities": [1e6] * 5}), [])      # burning cash
@@ -211,15 +212,18 @@ class CompanyChecks(unittest.TestCase):
         rows = [{"start": (cr.day(e) - cr.dt.timedelta(days=90)).isoformat(), "end": e, "val": v * 1e6, "filed": e, "form": "10-Q"} for e, v in zip(ends, (20, 20, 20, 20, 100, 25, 25, 25, 139))]
         year = [{"start": s, "end": e, "val": v * 1e6, "filed": e, "form": "10-K"} for s, e, v in (("2024-07-01", "2025-06-30", 80), ("2025-07-01", "2026-06-30", 100))]
         tags = {"Revenues": 1.0}
-        def wrong(closed, own):
+        def wrong(closed, own, older=None):
             g = {"parts": [{"now": 139e6, "ago": 100e6}], "acquired": [{"name": "B", "closed": closed, "usd": 14e6}],
                  "together": {"year_end": "2026-06-30", "now": 117e6, "ago": 100e6}}
             with mock.patch(__name__ + ".tagged", side_effect=lambda v, real=tagged: {**real(v), "Revenues": {"units": {"USD": rows + year}}}):
-                return self.wrong(growth=g, own=own, tags=tags, promises={"total": 0}, listed="where the growth comes from, new shares")
+                return self.wrong(growth=g, own=own, tags=tags, promises={"total": 0}, listed="where the growth comes from, new shares", older=older)
         said = "Includes acquisitions. In the fiscal year to 2026-06 it grew +25%, or +17% with the bought companies counted in both years"
         self.assertEqual(wrong("2026-02-11", said), [])
         for a, b in (("+25%", "+27%"), ("+17%", "+19%"), ("2026-06", "2025-06")):
             self.assertEqual(wrong("2026-02-11", said.replace(a, b)), ["growth without acquisitions"], b)
+        self.assertEqual(wrong("2026-02-11", said, older="2024-05-11"), [])
+        self.assertEqual(wrong("2026-02-11", said, older="2025-02-11"), ["growth without acquisitions"])        # bought in the fiscal year before
+        self.assertEqual(wrong("2026-02-11", "Includes acquisitions: about +25% without them", older="2025-02-11"), [])
         for day in ("2025-09-30", "2026-07-01"):                                                        # in the quarter a year ago, or bought after that year
             self.assertEqual(wrong(day, said), ["growth without acquisitions"])
             self.assertEqual(wrong(day, "Includes acquisitions: about +25% without them"), [])
