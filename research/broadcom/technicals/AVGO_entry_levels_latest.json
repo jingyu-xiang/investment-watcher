@@ -1,19 +1,19 @@
 {
  "ticker": "AVGO",
- "generated_at": "2026-12-30T14:33-05:00",
+ "generated_at": "2026-12-30T15:34-05:00",
  "market_open_now": true,
  "reference": {
   "date": "2026-12-29",
   "close": 397.9800109863281,
   "why": "last completed session (today's bar is still partial)"
  },
- "live_price": 390.95,
+ "live_price": 393.6,
  "sigma_1d_pct": 3.128744249415003,
  "sigma_lookback_sessions": 252,
  "cdr": {
   "symbol": "AVGO.TO",
-  "price": 14.77,
-  "ratio_cdr_per_be": 0.03777976722492614
+  "price": 14.88,
+  "ratio_cdr_per_be": 0.03780487775329842
  },
  "history_span": {
   "from": "2010-08-06",
@@ -25,7 +25,7 @@
    "is_user_condition": false,
    "depth_pct": 1.5643721247075015,
    "be_level": 391.75412263255015,
-   "cdr_level": 14.800379562462913,
+   "cdr_level": 14.810216715474235,
    "model_touch_pct": {
     "10": 87.3382352956215,
     "20": 91.02785984902275,
@@ -67,7 +67,7 @@
    "is_user_condition": false,
    "depth_pct": 3.128744249415003,
    "be_level": 385.5282342787722,
-   "cdr_level": 14.565166949688804,
+   "cdr_level": 14.574847767353974,
    "model_touch_pct": {
     "10": 74.79978975623737,
     "20": 82.02841213462784,
@@ -109,7 +109,7 @@
    "is_user_condition": true,
    "depth_pct": 4.693116374122505,
    "be_level": 379.3023459249942,
-   "cdr_level": 14.329954336914692,
+   "cdr_level": 14.339478819233713,
    "model_touch_pct": {
     "10": 62.70853339663232,
     "20": 73.11952257431749,
@@ -158,7 +158,7 @@
    "is_user_condition": false,
    "depth_pct": 6.257488498830006,
    "be_level": 373.0764575712162,
-   "cdr_level": 14.094741724140581,
+   "cdr_level": 14.104109871113453,
    "model_touch_pct": {
     "10": 51.36855465864547,
     "20": 64.4211618103245,
@@ -200,7 +200,7 @@
    "is_user_condition": false,
    "depth_pct": 9.38623274824501,
    "be_level": 360.6246808636603,
-   "cdr_level": 13.62431649859236,
+   "cdr_level": 13.633371974872931,
    "model_touch_pct": {
     "10": 31.915092697496704,
     "20": 48.1169534309581,
