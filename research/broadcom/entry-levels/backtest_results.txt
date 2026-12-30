@@ -1,0 +1,126 @@
+AVGO: 4376 sessions 2009-08-06 to 2026-12-29. 20-session return: mean +3.0%, median +2.7%, up in 63% of windows.
+
+Window: 10 sessions. Cost per share vs buying at the close on the start day, in % (negative = cheaper).
+Start days 2010-08-06 to 2026-12-14; in-sample before 2020-01-01, out-of-sample from 2020-01-01.
+95% CI = block bootstrap of the mean (block 10 sessions).
+
+rule                                     |   mean          95% CI  median cheaper filled | in mean | out mean      out 95% CI out fill
+--------------------------------------------------------------------------------------------------------------------------------------
+buy at today's close (reference)         |  +0.00   [ +0.0, +0.0]   +0.00      0%   100% |   +0.00 |    +0.00   [ +0.0, +0.0]     100%
+DCA: equal buys over the window          |  +0.75   [ +0.5, +1.0]   +0.64     43%   100% |   +0.66 |    +0.86   [ +0.3, +1.4]     100%
+limit: close - 0.5 sigma (1y)            |  +0.39   [ +0.1, +0.6]   -1.07     80%    80% |   +0.30 |    +0.50   [ +0.1, +0.9]      79%
+limit: close - 1 sigma (1y)              |  +0.67   [ +0.3, +1.0]   -1.93     66%    64% |   +0.56 |    +0.81   [ +0.2, +1.4]      63%
+limit: close - 1.5 sigma (1y)            |  +0.80   [ +0.4, +1.2]   -2.30     57%    52% |   +0.61 |    +1.07   [ +0.4, +1.7]      50%
+limit: close - 2 sigma (1y)              |  +0.91   [ +0.4, +1.3]   -0.18     51%    41% |   +0.71 |    +1.18   [ +0.3, +1.9]      39%
+limit: close - 3 sigma (1y)              |  +1.14   [ +0.7, +1.6]   +1.11     44%    24% |   +0.90 |    +1.46   [ +0.6, +2.3]      23%
+limit: close - 1 ATR14                   |  +0.78   [ +0.4, +1.2]   -2.01     61%    57% |   +0.67 |    +0.94   [ +0.3, +1.5]      57%
+limit: close - 2 ATR14                   |  +1.10   [ +0.6, +1.5]   +0.88     45%    31% |   +0.94 |    +1.31   [ +0.4, +2.1]      30%
+limit: close - 5% (fixed)                |  +0.99   [ +0.5, +1.4]   +0.36     48%    36% |   +0.88 |    +1.14   [ +0.4, +1.9]      40%
+limit: close - 10% (fixed)               |  +1.25   [ +0.7, +1.7]   +1.29     42%    11% |   +1.12 |    +1.42   [ +0.5, +2.2]      14%
+limit: close - 15% (fixed)               |  +1.36   [ +0.8, +1.9]   +1.37     41%     4% |   +1.23 |    +1.55   [ +0.6, +2.4]       5%
+limit: close - 20% (fixed)               |  +1.46   [ +0.9, +1.9]   +1.40     40%     1% |   +1.28 |    +1.70   [ +0.6, +2.7]       2%
+limit: 20-day low                        |  +1.20   [ +0.7, +1.7]   +0.39     48%    25% |   +1.07 |    +1.37   [ +0.5, +2.2]      27%
+limit: 60-day low                        |  +1.32   [ +0.8, +1.8]   +1.08     43%    10% |   +1.17 |    +1.53   [ +0.5, +2.4]      13%
+limit: Bollinger lower band              |  +1.02   [ +0.5, +1.5]   +0.00     49%    31% |   +0.92 |    +1.16   [ +0.3, +2.0]      31%
+limit: 20-day VWAP                       |  +0.48   [ +0.2, +0.8]   -0.18     54%    66% |   +0.48 |    +0.48   [ -0.0, +1.0]      67%
+limit: 20-day average                    |  +0.49   [ +0.2, +0.8]   -0.17     54%    66% |   +0.45 |    +0.54   [ +0.0, +1.1]      66%
+ladder: thirds at 0.5/1/1.5 sigma        |  +0.58   [ +0.2, +0.9]   -1.65     63%    65% |   +0.46 |    +0.74   [ +0.2, +1.3]      64%
+ladder: thirds at 1/2/3 sigma            |  +0.86   [ +0.4, +1.3]   -0.39     53%    43% |   +0.69 |    +1.09   [ +0.3, +1.8]      42%
+re-set daily: prev close - 1 sigma       |  +0.56   [ +0.3, +0.8]   -1.04     60%    86% |   +0.40 |    +0.78   [ +0.2, +1.3]      84%
+re-set daily: prev close - 1.5 sigma     |  +0.97   [ +0.5, +1.4]   -0.14     51%    56% |   +0.78 |    +1.22   [ +0.5, +1.9]      54%
+re-set daily: prev close - 2 sigma       |  +1.08   [ +0.6, +1.5]   +0.61     46%    33% |   +0.82 |    +1.42   [ +0.5, +2.3]      29%
+signal: RSI(14) closes below 30          |  +1.38   [ +0.8, +1.9]   +1.28     41%     5% |   +1.12 |    +1.74   [ +0.7, +2.6]       3%
+signal: one-day drop of 5%+              |  +1.26   [ +0.7, +1.7]   +1.16     42%    15% |   +1.12 |    +1.45   [ +0.6, +2.3]      18%
+signal: close crosses above 5-day avg    |  +0.83   [ +0.5, +1.1]   +0.89     35%    89% |   +0.77 |    +0.91   [ +0.4, +1.4]      90%
+hindsight: lowest close in window        |  -3.23   [ -3.6, -2.9]   -2.37     78%   100% |   -2.95 |    -3.62   [ -4.2, -3.1]     100%
+
+Window: 20 sessions. Cost per share vs buying at the close on the start day, in % (negative = cheaper).
+Start days 2010-08-06 to 2026-11-30; in-sample before 2020-01-01, out-of-sample from 2020-01-01.
+95% CI = block bootstrap of the mean (block 20 sessions).
+
+rule                                     |   mean          95% CI  median cheaper filled | in mean | out mean      out 95% CI out fill
+--------------------------------------------------------------------------------------------------------------------------------------
+buy at today's close (reference)         |  +0.00   [ +0.0, +0.0]   +0.00      0%   100% |   +0.00 |    +0.00   [ +0.0, +0.0]     100%
+DCA: equal buys over the window          |  +1.39   [ +0.8, +1.9]   +1.25     39%   100% |   +1.27 |    +1.57   [ +0.6, +2.6]     100%
+limit: close - 0.5 sigma (1y)            |  +0.59   [ +0.2, +1.0]   -1.09     85%    84% |   +0.53 |    +0.67   [ +0.1, +1.3]      83%
+limit: close - 1 sigma (1y)              |  +0.95   [ +0.4, +1.5]   -2.06     74%    73% |   +0.90 |    +1.01   [ +0.2, +2.0]      71%
+limit: close - 1.5 sigma (1y)            |  +1.20   [ +0.6, +1.9]   -2.83     64%    62% |   +1.12 |    +1.31   [ +0.2, +2.5]      61%
+limit: close - 2 sigma (1y)              |  +1.47   [ +0.7, +2.2]   -3.12     57%    53% |   +1.39 |    +1.58   [ +0.2, +3.0]      51%
+limit: close - 3 sigma (1y)              |  +1.92   [ +1.0, +2.8]   +0.94     47%    37% |   +1.70 |    +2.23   [ +0.5, +3.8]      35%
+limit: close - 1 ATR14                   |  +1.12   [ +0.6, +1.8]   -2.31     68%    67% |   +1.18 |    +1.05   [ -0.1, +2.1]      67%
+limit: close - 2 ATR14                   |  +1.73   [ +0.8, +2.7]   -0.57     51%    44% |   +1.78 |    +1.67   [ +0.2, +3.0]      44%
+limit: close - 5% (fixed)                |  +1.61   [ +0.8, +2.4]   -2.02     54%    48% |   +1.62 |    +1.59   [ +0.2, +3.1]      51%
+limit: close - 10% (fixed)               |  +2.30   [ +1.3, +3.2]   +2.19     40%    20% |   +2.11 |    +2.55   [ +0.8, +4.3]      24%
+limit: close - 15% (fixed)               |  +2.51   [ +1.5, +3.6]   +2.50     38%     9% |   +2.29 |    +2.81   [ +1.1, +4.9]      11%
+limit: close - 20% (fixed)               |  +2.76   [ +1.7, +3.8]   +2.65     37%     3% |   +2.48 |    +3.14   [ +1.4, +5.0]       5%
+limit: 20-day low                        |  +1.85   [ +0.9, +2.7]   -0.12     51%    35% |   +1.67 |    +2.09   [ +0.6, +3.6]      37%
+limit: 60-day low                        |  +2.40   [ +1.5, +3.4]   +1.83     42%    15% |   +2.13 |    +2.77   [ +1.0, +4.3]      19%
+limit: Bollinger lower band              |  +1.65   [ +0.8, +2.5]   -0.25     52%    40% |   +1.50 |    +1.85   [ +0.3, +3.5]      41%
+limit: 20-day VWAP                       |  +0.74   [ +0.3, +1.3]   -0.34     57%    72% |   +0.63 |    +0.89   [ +0.2, +2.0]      73%
+limit: 20-day average                    |  +0.68   [ +0.2, +1.2]   -0.33     57%    73% |   +0.53 |    +0.89   [ +0.1, +1.8]      72%
+ladder: thirds at 0.5/1/1.5 sigma        |  +0.84   [ +0.4, +1.4]   -1.94     68%    73% |   +0.79 |    +0.91   [ +0.1, +1.9]      72%
+ladder: thirds at 1/2/3 sigma            |  +1.34   [ +0.6, +2.1]   -1.10     56%    54% |   +1.25 |    +1.47   [ +0.2, +2.7]      53%
+re-set daily: prev close - 1 sigma       |  +0.60   [ +0.2, +1.0]   -1.12     60%    96% |   +0.46 |    +0.79   [ +0.1, +1.6]      95%
+re-set daily: prev close - 1.5 sigma     |  +1.42   [ +0.8, +2.2]   -0.56     53%    76% |   +1.16 |    +1.78   [ +0.6, +3.0]      74%
+re-set daily: prev close - 2 sigma       |  +1.93   [ +1.1, +3.0]   +0.65     47%    52% |   +1.42 |    +2.63   [ +1.1, +4.4]      46%
+signal: RSI(14) closes below 30          |  +2.67   [ +1.6, +3.7]   +2.38     39%     8% |   +2.21 |    +3.29   [ +1.5, +5.0]       6%
+signal: one-day drop of 5%+              |  +2.18   [ +1.3, +3.2]   +1.64     42%    26% |   +1.87 |    +2.61   [ +1.0, +4.3]      31%
+signal: close crosses above 5-day avg    |  +0.90   [ +0.6, +1.2]   +0.89     35%   100% |   +0.84 |    +0.98   [ +0.4, +1.6]     100%
+hindsight: lowest close in window        |  -4.87   [ -5.5, -4.2]   -3.51     83%   100% |   -4.46 |    -5.44   [ -6.6, -4.4]     100%
+
+Window: 60 sessions. Cost per share vs buying at the close on the start day, in % (negative = cheaper).
+Start days 2010-08-06 to 2026-10-02; in-sample before 2020-01-01, out-of-sample from 2020-01-01.
+95% CI = block bootstrap of the mean (block 60 sessions).
+
+rule                                     |   mean          95% CI  median cheaper filled | in mean | out mean      out 95% CI out fill
+--------------------------------------------------------------------------------------------------------------------------------------
+buy at today's close (reference)         |  +0.00   [ +0.0, +0.0]   +0.00      0%   100% |   +0.00 |    +0.00   [ +0.0, +0.0]     100%
+DCA: equal buys over the window          |  +4.03   [ +2.7, +5.5]   +4.13     31%   100% |   +3.59 |    +4.66   [ +2.8, +7.6]     100%
+limit: close - 0.5 sigma (1y)            |  +1.01   [ +0.3, +1.7]   -1.10     90%    90% |   +0.60 |    +1.57   [ +0.4, +3.1]      88%
+limit: close - 1 sigma (1y)              |  +1.66   [ +0.6, +2.8]   -2.13     81%    81% |   +0.96 |    +2.64   [ +0.7, +4.9]      79%
+limit: close - 1.5 sigma (1y)            |  +2.35   [ +1.0, +4.0]   -3.09     74%    73% |   +1.48 |    +3.57   [ +1.2, +7.0]      70%
+limit: close - 2 sigma (1y)              |  +3.13   [ +1.4, +5.0]   -3.87     66%    66% |   +2.21 |    +4.41   [ +1.3, +8.2]      63%
+limit: close - 3 sigma (1y)              |  +4.43   [ +2.3, +6.9]   -4.61     54%    52% |   +3.20 |    +6.13   [ +2.6,+10.6]      49%
+limit: close - 1 ATR14                   |  +2.08   [ +0.7, +3.6]   -2.54     77%    77% |   +1.58 |    +2.78   [ +0.7, +5.9]      77%
+limit: close - 2 ATR14                   |  +3.66   [ +1.6, +5.5]   -4.07     60%    59% |   +3.04 |    +4.51   [ +1.1, +8.5]      58%
+limit: close - 5% (fixed)                |  +3.52   [ +1.9, +5.4]   -5.00     62%    62% |   +2.87 |    +4.43   [ +1.8, +8.1]      62%
+limit: close - 10% (fixed)               |  +5.85   [ +3.4, +8.3]   +5.46     41%    36% |   +4.94 |    +7.11   [ +3.5,+12.2]      38%
+limit: close - 15% (fixed)               |  +6.78   [ +3.8, +9.4]   +7.26     34%    21% |   +5.80 |    +8.16   [ +4.3,+13.9]      24%
+limit: close - 20% (fixed)               |  +7.26   [ +4.7,+10.4]   +7.71     31%    12% |   +6.23 |    +8.71   [ +4.5,+14.4]      15%
+limit: 20-day low                        |  +4.19   [ +1.9, +6.7]   -0.81     53%    48% |   +3.42 |    +5.26   [ +1.8, +9.7]      50%
+limit: 60-day low                        |  +6.30   [ +3.2, +9.1]   +5.86     38%    25% |   +5.32 |    +7.67   [ +3.4,+13.1]      28%
+limit: Bollinger lower band              |  +3.95   [ +1.8, +6.2]   -0.87     54%    52% |   +3.41 |    +4.71   [ +1.0, +8.9]      53%
+limit: 20-day VWAP                       |  +1.41   [ +0.2, +2.5]   -0.66     63%    81% |   +0.98 |    +2.03   [ -0.0, +4.7]      79%
+limit: 20-day average                    |  +1.36   [ +0.1, +2.6]   -0.63     63%    81% |   +0.86 |    +2.05   [ +0.1, +4.8]      79%
+ladder: thirds at 0.5/1/1.5 sigma        |  +1.51   [ +0.5, +2.6]   -2.11     74%    81% |   +0.90 |    +2.36   [ +0.7, +4.8]      79%
+ladder: thirds at 1/2/3 sigma            |  +2.77   [ +1.3, +4.5]   -3.14     58%    66% |   +1.89 |    +4.00   [ +1.6, +7.3]      64%
+re-set daily: prev close - 1 sigma       |  +0.69   [ +0.3, +1.2]   -1.12     60%   100% |   +0.44 |    +1.04   [ +0.2, +2.1]     100%
+re-set daily: prev close - 1.5 sigma     |  +2.25   [ +1.1, +3.8]   -0.60     53%    95% |   +1.28 |    +3.60   [ +1.4, +6.5]      92%
+re-set daily: prev close - 2 sigma       |  +4.06   [ +2.3, +6.3]   +0.13     49%    86% |   +1.84 |    +7.15   [ +4.2,+11.0]      78%
+signal: RSI(14) closes below 30          |  +6.73   [ +3.7, +9.6]   +6.64     34%    21% |   +5.23 |    +8.81   [ +4.6,+14.9]      14%
+signal: one-day drop of 5%+              |  +5.24   [ +3.2, +7.6]   +3.19     41%    55% |   +3.06 |    +8.28   [ +5.1,+12.7]      60%
+signal: close crosses above 5-day avg    |  +0.92   [ +0.6, +1.3]   +0.89     35%   100% |   +0.85 |    +1.02   [ +0.5, +1.7]     100%
+hindsight: lowest close in window        |  -7.92   [ -9.5, -6.5]   -5.67     88%   100% |   -7.32 |    -8.76   [-10.2, -5.8]     100%
+
+Fill-rate check: a buy limit k typical daily moves (1-year sigma) below the close, kept for the window.
+Share of start days from 2010-08-06 when it was reached; model = random-walk formula; before/from = start days before/from 2020-01-01, 20-session window. Windows: reached within 10 / 20 / 60 sessions.
+
+k=0.5 (now 1.6% below): reached within 80% / 84% / 90% | model 91% | before 85%, from 83%
+k=1 (now 3.1% below): reached within 64% / 73% / 81% | model 82% | before 74%, from 71%
+k=1.5 (now 4.7% below): reached within 52% / 62% / 73% | model 73% | before 63%, from 61%
+k=2 (now 6.3% below): reached within 41% / 53% / 66% | model 65% | before 54%, from 51%
+k=3 (now 9.4% below): reached within 24% / 37% / 52% | model 49% | before 38%, from 35%
+
+Daily re-set dip rule (level = previous close x (1 - k sigma)): how often it was met
+   k | sessions | a month | met at least once within 10 / 20 / 60 sessions
+ 0.5 |    47.3% |     9.9 | 99% / 100% / 100%
+   1 |    21.7% |     4.6 | 86% / 96% / 100%
+ 1.5 |    10.2% |     2.1 | 56% / 76% / 95%
+   2 |     4.9% |     1.0 | 33% / 52% / 86%
+   3 |     1.1% |     0.2 | 9% / 16% / 40%
+
+How often each condition was met, sessions 2010-08-06 to 2026-12-29 (16.4 years)
+- AVGO RSI(14) below 30: on 1% of sessions, in 22 separate spells (about 1.3 a year)
+- AVGO one-day drop of 5% or more: 80 sessions (1.9%, about 4.9 a year); most recent: 2026-11-05, 2026-11-20, 2026-12-04
+- AVGO closes back above its 5-day average: met on 14% of sessions (about 2.8 times a month)
+- AVGO trades 1.5 typical daily moves (1-sigma) below the previous close: met on 10.2% of sessions (about 2.1 a month); at least once within 10 / 20 / 60 sessions in 56% / 76% / 95% of cases

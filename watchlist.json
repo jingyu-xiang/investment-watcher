@@ -3,6 +3,7 @@
   "stocks": [
     {"slug": "bloom-energy", "enabled": true},
     {"slug": "palo-alto-networks", "enabled": true},
-    {"slug": "alphabet", "enabled": true}
+    {"slug": "alphabet", "enabled": true},
+    {"slug": "broadcom", "enabled": true}
   ]
 }

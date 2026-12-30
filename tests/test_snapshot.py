@@ -162,6 +162,9 @@ class Layout(Case):
             Stock.put(Path(d, "dates.json"), {"checked": "2026-12-22", "dates": [{"date": "2026-12", "en": "a", "zh": "甲", "source": "https://x.y"}]})
             self.assertEqual([len(x or "") for x in sn.load_dates(Path(d), "2026-12-29")], [1, 0])      # the month isn't over
             self.assertEqual(sn.load_dates(Path(d), "2027-01-01"), ([], "2026-12-22"))
+            Stock.put(Path(d, "dates.json"), {"checked": "2026-12-22", "dates": [
+                {"date": day, "en": "a", "zh": "甲", "source": "https://x.y"} for day in ("2027-03-17", "2027-03", "2027-01-27")]})
+            self.assertEqual([x["date"] for x in sn.load_dates(Path(d), "2026-12-29")[0]], ["2027-01-27", "2027-03"])      # results, day not known yet
 
     def test_an_open_matter_says_what_it_means_and_what_would_settle_it(self):
         self.s.matters(SUIT)
@@ -264,7 +267,7 @@ class Layout(Case):
                 (None, "May include acquisitions: not looked into yet", "可能含收购来的，还没查"),
                 (dict(own(0.392, bought=0, open_=True), minor=True), "or name them as a reason", "带来多少营收没有说明，也没列为增长的原因"),
                 ({"missing": True}, "acquisitions can't be said: the new", "是不是含收购来的说不准"),
-                (own(0.392, bought=0, any_=False), "One quarter only. No recently bought company in it", "只是一个季度；里面没有近期收购的公司"),
+                (own(0.392, bought=0, any_=False), "One quarter only. The company names no purchase as a reason", "只是一个季度；公司没有把收购列为增长的原因"),
                 (own(0.2498, open_=True, reported=[0.245]), "One quarter only, with acquisitions. With C and D in both years, the fiscal year to 2026-07 grew +17% (+24% as reported)",
                  "只是一个季度，含收购来的。把 C 和 D 两年都算进去，到 2026-07 的财年是 +17%（公布的是 +24%）"),
                 (own(0.386, open_=True), "acquisitions; the company doesn't say how much", "公司没说有多少"),              # a limit of +39% says nothing next to +39%
@@ -365,9 +368,35 @@ class Layout(Case):
             en, zh = self.halves(self.s.write())
             self.assertEqual("> It may be cheap for a reason" in en, expected is not None, change)
             self.assertEqual("> 便宜可能有原因" in zh, expected is not None, change)
-            self.assertEqual("便宜可能有原因" in self.s.call("--notify"), expected is not None, change)
+            self.assertEqual("可能有原因" in self.s.call("--notify"), expected is not None, change)
             if expected:
                 self.assertIn(expected, en)
+
+    def test_a_check_that_only_last_year_triggered_is_no_reason_to_be_cheap(self):
+        look = [{"short": "where the profit comes from", "status": "LOOK CLOSER", "year_ago_only": True}, {"short": "customer concentration", "status": "LOOK CLOSER"}]
+        self.s.level = dict(copy.deepcopy(LEVEL), band="low", latest_growth=0.4, checks=look)
+        self.s.run()
+        en, _ = self.halves(self.s.write())
+        self.assertIn("> It may be cheap for a reason: the quarterly report says to look closer at customer concentration.", en)
+        self.assertIn("2 of 2 checks need a closer look", en)
+
+    def test_a_low_verdict_without_a_fall_says_so(self):
+        for change, expected in (({"price_1y": 0.13, "sales_1y": 0.667}, True), ({"price_1y": -0.01, "sales_1y": 0.667}, False),
+                                 ({"price_1y": 0.13, "sales_1y": 0.1}, False), ({"price_1y": 0.13, "sales_1y": None}, False),
+                                 ({"band": "normal", "price_1y": 0.13, "sales_1y": 0.667}, False), ({}, False)):
+            self.s.level = dict(copy.deepcopy(LEVEL), **{"band": "low", **change})
+            self.s.run()
+            en, zh = self.halves(self.s.write())
+            self.assertEqual("the price is +13% from a year ago, but revenue over four quarters is +67%." in en, expected, change)
+            self.assertEqual("> Low for its sales" in en, expected, change)
+            self.assertEqual("比一年前 +13%，但近四季的营收 +67%，涨得更快。" in zh, expected, change)
+
+    def test_the_doubt_names_the_purchase_only_when_the_windows_agree(self):
+        for bands, expected in ((dict.fromkeys(("1y", "2y", "3y"), "low"), "the shares paid for Bought Inc but not all of its sales"),
+                                ({"1y": "low", "2y": "low", "3y": "normal"}, "comparisons don't agree")):
+            self.s.level = dict(copy.deepcopy(LEVEL), band="low", bands=bands, purchase_gap="Bought Inc")
+            self.s.run()
+            self.assertIn(expected, self.halves(self.s.write())[0])
 
     def test_too_little_history_and_failed_steps(self):
         self.s.level.update(band=None, bands={"1y": None, "2y": None, "3y": None}, pct={"1y": None, "2y": None, "3y": None},
@@ -396,7 +425,7 @@ class Layout(Case):
 
     def test_a_rank_of_100_means_every_day(self):
         self.assertEqual([sn.day_share(p) for p in (1.0, 0.998, 0.56, 0.001, 0.0)], [100, 99, 56, 1, 0])
-        self.assertEqual([sn.rank_zh(p) for p in (1.0, 0.998, 0.0)], ["两年里最贵", "比两年里 99% 的日子贵", "两年里最便宜"])
+        self.assertEqual([sn.rank_zh(p) for p in (1.0, 0.998, 0.0)], ["两年里最贵", "比 99% 的日子贵", "两年里最便宜"])
 
     def test_thesis_follows_the_notes_and_the_owner(self):
         note = {"id": 2, "date": "2026-12-20", "effect": "against", "en": "payments are late", "zh": "收款推迟"}
@@ -541,7 +570,7 @@ class WhatIsNew(Case):
         return self.s.call("--notify")
 
     def test_every_run_writes_a_snapshot_and_sends_a_message(self):
-        same = "AAA 正常，继续观察（把握低）$214.14 +0.8%，比两年里 56% 的日子贵"
+        same = "和自己两年来比，相对营收：AAA 正常（把握低）$214.14 +0.8%，比 56% 的日子贵"
         self.assertEqual([self.message(t) for t in ("09:33", "12:33", "14:33", "15:33")], [same] * 4)
         self.assertEqual(self.s.snapshots(), [f"2026-12-30_{t}.md" for t in ("0933", "1233", "1433", "1533")])
 
@@ -559,7 +588,7 @@ class WhatIsNew(Case):
     def test_a_changed_verdict_is_named_once(self):
         self.assertNotIn("变为", self.message("09:33"))
         self.s.level["band"] = "high"
-        self.assertIn("$214.14 +0.8%，结论从正常变为偏高，比两年里", self.message("12:33"))
+        self.assertIn("$214.14 +0.8%，结论从正常变为偏高，比 ", self.message("12:33"))
         self.assertNotIn("变为", self.message("14:33"))
         self.s.level.update(band=None, pct={"1y": None, "2y": None, "3y": None}, problem="short history", low_below=None, high_above=None)
         self.assertNotIn("变为", self.message("15:33"))                                                # no verdict is not a change of verdict
@@ -578,8 +607,8 @@ class WhatIsNew(Case):
 
 
 class Message(Case):
-    ONE = {"kind": "snapshot", "ticker": "AAA", "verdict": "正常，继续观察（把握低）", "price": "$214.14", "chg": "+0.8%",
-            "rank": "比两年里 56% 的日子贵", "moved": "", "new": [], "conditions": [], "would": [], "news": []}
+    ONE = {"kind": "snapshot", "ticker": "AAA", "band": "normal", "verdict": "正常（把握低）", "price": "$214.14", "chg": "+0.8%",
+            "rank": "比 56% 的日子贵", "moved": "", "new": [], "conditions": [], "would": [], "news": []}
 
     def test_one_line_for_all_stocks(self):
         beta = Stock(self.root, "beta", "BBB")
@@ -589,8 +618,8 @@ class Message(Case):
         self.s.write()
         beta.write()
         self.assertEqual(self.s.call("--notify"),
-                         "AAA 正常，继续观察（把握低）$214.14 +0.8%，比两年里 56% 的日子贵 ｜ "
-                         "BBB 偏高，继续观察 $500.11 +0.8%，两年里最贵，满足条件：单日跌 10% 以上（12-28 收盘） ｜ AAA 拿到大订单")
+                         "和自己两年来比，相对营收：AAA 正常（把握低）$214.14 +0.8%，比 56% 的日子贵 ｜ "
+                         "BBB 偏高 $500.11 +0.8%，两年里最贵，满足条件：单日跌 10% 以上（12-28 收盘） ｜ AAA 拿到大订单")
 
     def test_a_stock_without_a_snapshot_is_named_unless_the_market_is_closed(self):
         beta = Stock(self.root, "beta", "BBB")
@@ -609,24 +638,49 @@ class Message(Case):
 
     def test_a_long_message_is_shortened_in_order(self):
         kept = []
-        for n in range(1, 11):
+        for n in range(1, 12):
             stocks = [dict(self.ONE, ticker=f"AA{i}", news=["新闻" * 10] if i == 0 else [], conditions=["RSI 低于 30"] if i == 0 else [])
                       for i in range(n)]
             line = sn.compose(stocks)
             self.assertLessEqual(len(line), sn.NOTIFY_MAX)
-            kept.append(tuple(x in line for x in ("新闻", "两年里", "+0.8%", "$214.14", "满足条件", "正常")))
+            kept.append(tuple(x in line for x in ("新闻新闻", "的日子", "满足条件：", "$214.14", "+0.8%", "正常")))
+            self.assertTrue(("满足条件：" in line) != ("还有条件满足，见快照" in line))            # never in silence
         self.assertEqual(kept[0], (True,) * 6)
         self.assertEqual(kept[-1], (False,) * 5 + (True,))
         for shorter, longer in zip(kept[1:], kept):                 # what is gone stays gone as stocks are added
-            self.assertTrue(all(a <= b for a, b in zip(shorter, longer)))
+            self.assertTrue(all(a <= b for a, b in zip(shorter[1:], longer[1:])))     # but the news can come back once the ranks are gone
         for row in kept:                                            # and it goes in this order
-            self.assertEqual(list(row), sorted(row))
+            self.assertEqual(list(row[1:]), sorted(row[1:]))
 
     def test_a_changed_verdict_is_never_dropped(self):
         stocks = [dict(self.ONE, ticker=f"AA{i}", moved="结论从正常变为偏低", new=["RSI 低于 30"]) for i in range(5)]
         line = sn.compose(stocks)
         self.assertLessEqual(len(line), sn.NOTIFY_MAX)
-        self.assertEqual((line.count("结论从正常变为偏低"), "刚满足" in line), (5, False))
+        self.assertEqual((line.count("结论从正常变为偏低"), "刚满足" in line, "还有条件满足，见快照" in line), (5, False, True))
+
+    def test_new_conditions_outlast_the_price_and_old_ones(self):
+        stocks = [dict(self.ONE, ticker=f"AA{i}", new=["单日跌 10% 以上（12-28 收盘）"], conditions=["RSI 低于 30（12-28 收盘）"]) for i in range(4)]
+        line = sn.compose(stocks)
+        self.assertEqual((line.count("刚满足条件：单日跌 10% 以上"), "RSI" in line, line.endswith("还有条件满足，见快照")), (4, False, True))
+
+    def test_when_everything_falls_the_fall_itself_is_in_the_message(self):
+        new = ["单日跌 10% 以上（12-28 收盘）", "比前一天收盘低 1.5 个日常波动（12-28 收盘）"]
+        line = sn.compose([dict(self.ONE, ticker=f"AA{i}", chg="-10.3%", new=new) for i in range(4)])
+        self.assertEqual((line.count("$214.14 -10.3%"), line.count("刚满足"), line.endswith("还有条件满足，见快照")), (4, 0, True))
+
+    def test_news_comes_back_when_the_ranks_make_room_for_it(self):
+        stocks = [dict(self.ONE, ticker=f"AA{i}", moved="结论从正常变为偏低", news=["新闻" * 8]) for i in range(4)]
+        line = sn.compose(stocks)
+        self.assertEqual(("的日子" in line, line.count("新闻新闻新闻") > 0), (False, True))
+        self.assertIn("另有 2 条新闻，见快照", sn.compose([dict(self.ONE, news=["新闻" * 40, "新闻" * 40, "短"])]))
+
+    def test_a_low_verdict_comes_first_and_a_stock_without_one_last(self):
+        gone = {"kind": "problem", "ticker": "AAD", "text": "这次没取到股价，没有快照"}
+        none = dict(self.ONE, ticker="AAE", band=None, verdict="数据不足，无法判断", rank="")
+        line = sn.compose([gone, none, self.ONE, dict(self.ONE, ticker="AAB", band="high"), dict(self.ONE, ticker="AAC", band="low", verdict="偏低", news=["AAC 新闻"])])
+        self.assertTrue(line.startswith("和自己两年来比，相对营收：AAC 偏低 $214.14"))
+        self.assertEqual([part.removeprefix("和自己两年来比，相对营收：")[:3] for part in line.split(sn.SEP)][:5], ["AAC", "AAA", "AAB", "AAD", "AAE"])
+        self.assertTrue(sn.compose([gone, none]).startswith("AAD "))            # nothing is compared with anything
 
     def test_messages_too_long_are_cut(self):
         line = sn.compose([{"kind": "problem", "ticker": "AAA", "text": "长" * 240}])

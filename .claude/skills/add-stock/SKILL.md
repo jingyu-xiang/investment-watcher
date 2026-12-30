@@ -29,6 +29,7 @@ The CDR's Yahoo symbol usually is `<TICKER>.TO`. Alphabet's is `GOOG.TO`: look a
 - **conditions**: the owner's four. Change `id`, `label`, `ticker` and `cdr_ticker` in each to the new stock; `research` refuses what is left of the old one. The one-day drop is the size that `check` suggests, in `value`, `id`, `label`, `short` and `short_zh`. The other limits stay. They are a draft until the owner confirms them; say so in `conditions_note`.
 - **cdr_name, cdr_exchange, cdr_listed**: from the issuer (cdr.cibc.com) or the exchange's bulletin; check there that it is CAD-hedged. Yahoo's first day can be a move from one exchange to another.
 - **fundamentals**: three or four peers that sell the same kind of thing to the same customers; the company's 10-K names its competitors. `fcf_margins`: a low, middle and high case around what `check` prints for the past five years, not only for now. Alphabet makes 4% now and made 16-26% before, so it has 15, 20 and 25%. `discount_rates`: 8, 10 and 12% for a large, steady company, 9, 11 and 13% for a young one or one that moves more than about 5% on a typical day.
+- **purchase_gap** in `fundamentals`: if the company paid for a large purchase with new shares in the past three years, the share count had them months before four quarters of revenue had the sales. Give the first and last day of that (Broadcom has VMware). The verdict is then marked low confidence as long as those days are in a comparison.
 - **news**: what would change this company's sales, costs or share count, by name.
 - **note**: what a reader of the numbers has to know: fiscal year, share class, no revenue guidance.
 
@@ -68,6 +69,7 @@ What went wrong or nearly wrong with Alphabet, so look for it:
 - **Customers**: a 10-Q often says nothing; the 10-K has the sentence.
 - **What money is for**: a filing can name different purposes for different share sales. Quote the purpose of the one you write about.
 - **Several share classes**: the SEC's data may lack the count of all shares together for older years. `check` says so if the price-to-sales history has gaps, and `check_report.py` recomputes it: a WRONG rank means one of the two misses a report.
+- **Guarantees and loans to customers** (Broadcom) aren't in the table of commitments but in the text after it. For each, note the cap, what is in force now, when the peak comes, and what else the customer may draw: all of the paragraph, not only its first figure. They are an open matter, and a limit in the thesis has to allow for the peak that the filing expects already.
 - **Shares**: below 5% more, leave `shares` out, but a running program to sell new shares is an open matter.
 
 Then `python3 -I tools/quarterly_report.py --write <slug>`. Done when no check says NOT CHECKED, or you can say why the filing doesn't have it, and every figure in the report matches the page it links to.

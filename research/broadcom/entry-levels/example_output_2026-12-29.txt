@@ -1,0 +1,14 @@
+AVGO dip levels - anchored on last completed session: 2026-12-29 close US$397.98
+Typical daily move (1 sigma, last 252 sessions): 3.1% | CDR AVGO.TO C$15.06, ratio 0.03784 C$ per US$ of AVGO
+Chance figures = share of past sessions (2010-08-06 to 2026-12-29) when a level that deep was reached within N sessions; model = random-walk cross-check.
+
+  level         AVGO US$   CDR C$  below | reached within 10 / 20 / 60 sessions | model 20d | next session | if missed: price 20 sessions later (median)
+  0.5 sigma       391.75    14.82   1.6% |           80% / 84% / 90% |      91% |          47% |   +10.2%
+  1 sigma         385.53    14.59   3.1% |           64% / 73% / 81% |      82% |          22% |    +9.2%
+  1.5 sigma       379.30    14.35   4.7% |           52% / 62% / 73% |      73% |          10% |    +8.2%  <- your condition
+  2 sigma         373.08    14.12   6.3% |           41% / 53% / 66% |      64% |           5% |    +7.5%
+  3 sigma         360.62    13.65   9.4% |           24% / 37% / 52% |      48% |           1% |    +6.0%
+
+  Your dip rule (k=1.5) re-sets every session from the previous close, so it is met more often than a fixed level: on 10% of past sessions (about 2 a month), and at least once within 10 / 20 / 60 sessions in 56% / 76% / 95% of cases.
+
+Base rate (20-session window, unfilled orders bought at the market at the end): versus buying at the reference close, waiting for these levels was cheaper in 47-85% of cases, but cost +0.6% to +1.9% on average, because the missed rallies were bigger than the dips. This is information, not a recommendation.

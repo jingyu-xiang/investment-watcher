@@ -1,0 +1,41 @@
+{
+  "note": "Upcoming dates shown in the snapshots, updated by the routine in the first run of each week. date is YYYY-MM-DD, or YYYY-MM when only the month is known. Every date needs the address of the page it came from.",
+  "checked": "2026-12-29",
+  "dates": [
+    {
+      "date": "2027-01-27",
+      "confirmed": true,
+      "en": "Fed interest-rate decision",
+      "zh": "美联储利率决定",
+      "source": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+    },
+    {
+      "date": "2027-03",
+      "confirmed": false,
+      "en": "Results of fiscal Q1 2027 (Q1 of last fiscal year: March 4, 2026)",
+      "zh": "2027 财年第 1 季财报（上一财年同季：2026 年 3 月 4 日）",
+      "source": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000011/avgo-02012026x8kxex99.htm"
+    },
+    {
+      "date": "2027-03-17",
+      "confirmed": false,
+      "en": "Fed interest-rate decision",
+      "zh": "美联储利率决定",
+      "source": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+    },
+    {
+      "date": "2027-03-31",
+      "confirmed": true,
+      "en": "VMware's old program for European cloud providers ends",
+      "zh": "VMware 面向欧洲云服务商的旧合作计划结束",
+      "source": "https://www.cispe.cloud/eu-general-court-finds-for-cispe/"
+    },
+    {
+      "date": "2027-04",
+      "confirmed": false,
+      "en": "Shareholder meeting (the last one: April 20, 2026)",
+      "zh": "股东大会（上次是 2026 年 4 月 20 日）",
+      "source": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000039/avgo-20260420.htm"
+    }
+  ]
+}

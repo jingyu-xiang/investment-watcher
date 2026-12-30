@@ -123,7 +123,7 @@ class Checks(unittest.TestCase):
     def test_own_growth_in_words(self):
         q = quarters(revenue=[100e6, 1, 1, 1, 139e6])
         said = lambda *acquired, **extra: qr.own_growth_named(qr.own_growth(q, ENDS, growth(1, 1, *acquired, **extra)))  # noqa: E731
-        self.assertEqual(said(), "That is +39.0% in the latest quarter, with no recent purchase in it")
+        self.assertEqual(said(), "That is +39.0% in the latest quarter, and the company names no purchase behind it")
         self.assertEqual(said(("B", 14e6)), "In the latest quarter that is about +25.0%")
         self.assertEqual(said(("B", "14e6")), "In the latest quarter that is at most +25.0%")
         self.assertEqual(said(("B", None)), "The latest quarter's +39.0% includes acquisitions, and the company doesn't say how much")
@@ -256,6 +256,7 @@ class Checks(unittest.TestCase):
         self.assertEqual(status(income_tax=last(4.9, 2), net_income=last(7.1, 10)), qr.LOOK)       # 41% tax
         self.assertEqual(status(income_tax=last(4.7, 2), net_income=last(7.3, 10)), qr.OK)         # 39%
         self.assertEqual(status(net_income=[14, 10, 10, 10, 10]), qr.LOOK)                         # only the quarter a year ago
+        self.assertEqual([self.source(net_income=v)["year_ago_only"] for v in ([14, 10, 10, 10, 10], [14, 10, 10, 10, 14], last(13, 10))], [True, False, False])
         self.assertEqual(status(net_income=[10, 14, 14, 14, 10]), qr.OK)                           # not part of the comparison
         self.assertEqual(status(income_tax=last(None, 2)), qr.NOT_CHECKED)
         self.assertEqual(status(income_tax=[None, 2, 2, 2, 2], net_income=[14, 10, 10, 10, 10]), qr.OK)  # a year ago isn't known
@@ -492,7 +493,7 @@ class Report(unittest.TestCase):
         self.assertIn("**2 of 8 checks need a closer look: cash behind the profit, customer concentration.**", text)
         self.assertIn(f"([source]({SOURCE}))", text)
         self.assertIn("\n\nLOOK CLOSER means that a fixed rule was triggered", text)
-        self.assertIn("not with growth that came with acquisitions. That is +0.0% in the latest quarter, with no recent purchase in it. Then ask how likely that is to last.", text)
+        self.assertIn("not with growth that came with acquisitions. That is +0.0% in the latest quarter, and the company names no purchase behind it. Then ask how likely that is to last.", text)
         self.assertNotIn("Not checked:", text)
         self.assertIn("### Does the profit come from the main business?\n\nOK. Operating income US$0M, against US$0M a year ago (+0%).", text)
         self.assertIn("yet.\n\nWhy it matters: Operating income is", text)

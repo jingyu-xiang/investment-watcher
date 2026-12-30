@@ -184,10 +184,10 @@ def check_profit_source(q: dict, ends: list[str], notes: dict | None) -> dict:
         details += ["", f"Why the operating margin moved: {reason['what']} {link(reason)}"]
     elif abs(moved) >= MARGIN_MOVE:
         details += ["", f"The operating margin moved {moved:+.0f} points in a year. The reason hasn't been noted yet."]
-    hidden = any(i["line"] == "operating" and abs(i["usd"]) >= ONE_OFF_REVENUE * max(s["revenue"], now["revenue"])
-                 for i in items or [] for e, s in columns if e == i["quarter"])
-    unusual = hidden or any(off_the_main_business(s, now) for _, s in columns)
-    return check(name, LOOK if unusual else OK, finding, why, follow, details)
+    unusual = [e for e, s in columns if off_the_main_business(s, now) or any(
+        i["line"] == "operating" and i["quarter"] == e and abs(i["usd"]) >= ONE_OFF_REVENUE * max(s["revenue"], now["revenue"]) for i in items or [])]
+    # Only the quarter a year ago was unusual: that distorts the growth, but says nothing against today's profit.
+    return check(name, LOOK if unusual else OK, finding, why, follow, details) | {"year_ago_only": unusual == [ago]}
 
 
 def counts_from(quarter_end: str) -> str:
@@ -232,7 +232,7 @@ def own_growth_named(r: dict | None) -> str:
         return (f"With {' and '.join(r['together']['names'])} counted in both years, revenue grew {100 * r['together']['rate']:+.1f}% in the fiscal year to "
                 f"{r['together']['year_end']}")
     if not r["any"]:
-        return f"That is {100 * r['growth']:+.1f}% in the latest quarter, with no recent purchase in it"
+        return f"That is {100 * r['growth']:+.1f}% in the latest quarter, and the company names no purchase behind it"
     if r["minor"]:
         return f"That is {100 * r['growth']:+.1f}% in the latest quarter; the company also bought others, but doesn't name them as a reason"
     if not r["bought"]:

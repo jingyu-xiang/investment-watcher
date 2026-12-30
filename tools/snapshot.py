@@ -85,6 +85,8 @@ TEXT = {
         "cdr_day": "{cdr} (on {date})", "cdr_missing": "not available in this run",
         "why": "> Low confidence: {}.", "why_split": "the 1, 2 and 3-year comparisons don't agree",
         "why_short": "there isn't enough history for all three comparisons",
+        "why_gap": "for a while the past figures had the shares paid for {} but not all of its sales, so older days look too expensive",
+        "risen_less": "> Low for its sales, not because the shares fell over the year: the price is {} from a year ago, but revenue over four quarters is {}.",
         "cheap": "> It may be cheap for a reason: {}.", "cheap_join": "; ",
         "cheap_revenue": "the latest quarter's revenue is {} from a year earlier", "cheap_checks": "the quarterly report says to look closer at {}",
         "part1": "## 1. What the data says", "head": ["Question", "Data", "What it means"],
@@ -100,7 +102,7 @@ TEXT = {
         "growth_if": "If free cash flow goes from {m0}% (the last four quarters) to {m1}% of revenue{same}. ", "growth_same": "; about {g}% a year if it stays at {m0}%",
         "growth_na": "A figure for it is missing, or can't be used for this calculation",
         "from_guidance": "Counted from the company's revenue guidance for fiscal {}, so growth up to then is in it already. ", "from_quarters": "Counted from the revenue of the last four quarters. ",
-        "q_own": "How fast does revenue grow?", "own": "{} in the latest quarter, on a year earlier", "own_none": "One quarter only. No recently bought company in it",
+        "q_own": "How fast does revenue grow?", "own": "{} in the latest quarter, on a year earlier", "own_none": "One quarter only. The company names no purchase as a reason",
         "own_missing": "One quarter only. Whether it includes acquisitions can't be said: the new company figures couldn't be downloaded",
         "own_minor": "One quarter only. It bought companies in that time. It doesn't say how much revenue came with them, or name them as a reason for the growth",
         "own_unchecked": "One quarter only. May include acquisitions: not looked into yet", "own_unknown": "One quarter only. Includes acquisitions; the company doesn't say how much",
@@ -144,12 +146,14 @@ TEXT = {
         "title": "# {name}（{ticker}）：{verdict}{marks}", "mark_join": "，", "marks": "（{}）",
         "verdict": {"low": "偏低，值得认真研究", "normal": "正常，继续观察", "high": "偏高，继续观察", None: "数据不足，无法判断"},
         "band": {"low": "偏低", "normal": "正常", "high": "偏高", None: "无结论"},
-        "low_confidence": "把握低", "near_edge": "接近分界", "cheap_mark": "便宜可能有原因",
+        "low_confidence": "把握低", "near_edge": "接近分界", "cheap_mark": "可能有原因",
         "open": "{date} {time}（美东时间），盘中", "closed": "{date} 收盘",
         "price": "{when} · {price}（当天 {chg}） · CDR {cdr}", "price_no_cdr": "{when} · {price}（当天 {chg}）",
         "cdr_day": "{cdr}（{date}）", "cdr_missing": "这次没有取到",
         "why": "> 把握低：{}。", "why_split": "和 1 年、2 年、3 年比，结论不一致",
         "why_short": "历史太短，凑不齐三段比较",
+        "why_gap": "收购 {} 之后有一段时间，股数算上了新发的股票，营收却还没算全，所以那段日子显得偏贵",
+        "risen_less": "> 偏低不是因为这一年股价跌了：比一年前 {}，但近四季的营收 {}，涨得更快。",
         "cheap": "> 便宜可能有原因：{}。", "cheap_join": "；",
         "cheap_revenue": "最近一季营收同比 {}", "cheap_checks": "季度报告提醒要细看{}",
         "part1": "## 1. 数据怎么说", "head": ["问题", "数据", "说明"],
@@ -164,7 +168,7 @@ TEXT = {
         "growth_if": "前提是自由现金流从营收的 {m0}%（最近四季）变为 {m1}%{same}。", "growth_same": "；如果一直是 {m0}%，要每年约 {g}%",
         "growth_na": "缺少需要的数据，或者数字不适合这样算",
         "from_guidance": "从公司对 {} 财年的营收预期往后算，那年的增长已算在内。", "from_quarters": "从最近四季的营收往后算。",
-        "q_own": "营收实际长多快？", "own": "最近一季同比 {}", "own_none": "只是一个季度；里面没有近期收购的公司",
+        "q_own": "营收实际长多快？", "own": "最近一季同比 {}", "own_none": "只是一个季度；公司没有把收购列为增长的原因",
         "own_missing": "只是一个季度；是不是含收购来的说不准，这次没下载到新的公司数据",
         "own_minor": "只是一个季度；这期间收购了公司，带来多少营收没有说明，也没列为增长的原因",
         "own_unchecked": "只是一个季度；可能含收购来的，还没查", "own_unknown": "只是一个季度；含收购来的，公司没说有多少",
@@ -289,7 +293,8 @@ def load_dates(folder: Path, today: str) -> tuple[list[dict], str | None]:
             check_url(d.get("source"), where, "source")
     except (TypeError, AttributeError) as exc:
         raise ValueError(f"{path.as_posix()}: not in the expected shape ({exc!r})") from exc
-    coming = sorted((d for d in rows if d["date"] >= today[:len(d["date"])]), key=lambda d: (d["date"] + "-99")[:10])[:2]
+    # A date with only its month comes first in that month: it may be any day of it, and it is usually the results.
+    coming = sorted((d for d in rows if d["date"] >= today[:len(d["date"])]), key=lambda d: (d["date"] + "-00")[:10])[:2]
     return coming, checked.isoformat() if too_old(checked, today) else None
 
 
@@ -491,8 +496,18 @@ def read_notes(path: Path, thesis: dict | None, today: dt.date) -> dict:
 
 # --------------------------------------------------------------- layout
 
-def check_names(level: dict, status: str, T: dict) -> list[str]:
-    return [T["checks"].get(c["short"], c["short"]) for c in level.get("checks") or [] if c["status"] == status]
+def check_names(level: dict, status: str, T: dict, now_only: bool = False) -> list[str]:
+    """now_only leaves out a check that only the quarter a year ago triggered."""
+    return [T["checks"].get(c["short"], c["short"]) for c in level.get("checks") or [] if c["status"] == status and not (now_only and c.get("year_ago_only"))]
+
+
+def risen_less(d: dict, T: dict) -> str | None:
+    """A low verdict sounds like a fall. If the price is up on the year, the verdict comes from revenue that grew faster."""
+    level = d["level"]
+    if not level or level["band"] != "low":
+        return None
+    price, sales = level.get("price_1y"), level.get("sales_1y")
+    return T["risen_less"].format(signed(price), signed(sales)) if price is not None and sales is not None and 0 <= price < sales else None
 
 
 def condition_names(d: dict, ids: list[str], lang: str, dated: bool = False) -> list[str]:
@@ -524,6 +539,8 @@ def doubt(d: dict, T: dict) -> str | None:
     level = d["level"]
     if not level or level["band"] is None or not level["low_confidence"]:
         return None
+    if len(set(level["bands"].values())) == 1:
+        return T["why_gap"].format(level["purchase_gap"])
     return T["why_short" if None in level["bands"].values() else "why_split"]
 
 
@@ -535,7 +552,7 @@ def cheap_reasons(d: dict, T: dict) -> list[str]:
     out = []
     if level.get("latest_growth") is not None and level["latest_growth"] < 0:
         out.append(T["cheap_revenue"].format(signed(level["latest_growth"])))
-    closer = check_names(level, LOOK, T)
+    closer = check_names(level, LOOK, T, now_only=True)
     if closer:
         out.append(T["cheap_checks"].format(T["join"].join(closer)))
     return out
@@ -693,6 +710,8 @@ def render(d: dict, notes: dict, dates: tuple[list[dict], str | None], matters: 
     why, reasons = doubt(d, T), cheap_reasons(d, T)
     if why:
         out += ["", T["why"].format(why)]
+    if risen_less(d, T):
+        out += ["", risen_less(d, T)]
     if reasons:
         out += ["", T["cheap"].format(T["cheap_join"].join(reasons))]
 
@@ -780,11 +799,12 @@ def headline(d: dict, n: dict) -> str:
 
 
 def rank_zh(p: float | None) -> str:
+    """The rank for the phone message, whose first words (MEASURE) say what is compared with what."""
     if p is None:
         return ""
     if p in (0, 1):
         return "两年里最贵" if p else "两年里最便宜"
-    return f"比两年里 {day_share(p)}% 的日子贵" if p >= 0.5 else f"比两年里 {day_share(1 - p)}% 的日子便宜"
+    return f"比 {day_share(p)}% 的日子贵" if p >= 0.5 else f"比 {day_share(1 - p)}% 的日子便宜"
 
 
 def price_then(before: dict, d: dict) -> float:
@@ -831,8 +851,8 @@ def write_snapshot(d: dict, notes: dict, dates: tuple[list[dict], str | None], m
     T = TEXT["zh"]
     marks = [T[m] for m in marks] + ([T["cheap_mark"]] if cheap_reasons(d, T) else [])
     save(out / "message.json", {
-        "kind": "snapshot", "ticker": d["ticker"],
-        "verdict": T["verdict"][band] + (T["marks"].format(T["mark_join"].join(marks)) if marks else ""),
+        "kind": "snapshot", "ticker": d["ticker"], "band": band,
+        "verdict": T["band" if band else "verdict"][band] + (T["marks"].format(T["mark_join"].join(marks)) if marks else ""),
         "price": f"${d['price']:,.2f}", "chg": "" if d["chg"] is None else signed(d["chg"], 1),
         "rank": rank_zh(d["level"]["pct"]["2y"] if band else None),
         "moved": T["moved"].format(T["band"][before["band"]], T["band"][band]) if moved else "",
@@ -845,17 +865,27 @@ def write_snapshot(d: dict, notes: dict, dates: tuple[list[dict], str | None], m
 
 
 SEP = " ｜ "
+MEASURE = "和自己两年来比，相对营收："      # without it, "cheaper than on 85% of days" passes for a low share price
+
+
+# What the phone message still has when it is too long, in the order in which it is tried: rank, conditions that were met
+# before, change on the day, price, new conditions. On a day when many new ones don't fit, the fall itself comes back.
+ROOM = ((1, 1, 1, 1, 1), (0, 1, 1, 1, 1), (0, 0, 1, 1, 1), (0, 0, 1, 0, 1), (0, 0, 0, 0, 1), (0, 0, 1, 1, 0), (0, 0, 1, 0, 0), (0, 0, 0, 0, 0))
 
 
 def compose(messages: list[dict], limit: int = NOTIFY_MAX) -> str | None:
-    """One line for all stocks. When it is too long, it drops the news first, then the rank, the day's change, the
-    price and the conditions; the verdicts stay, and so does a change of verdict."""
+    """One line for all stocks, a low verdict first, and last what has no verdict. When it is too long, it drops the news first,
+    then what ROOM says. The verdicts stay, and so does a change of verdict. Left-out conditions are never passed over in silence: a day without a word
+    about them reads as a day on which none was met."""
     if not messages:
         return None
+    messages = sorted(messages, key=lambda m: 0 if m.get("band") == "low" else 1 if m.get("band") else 2)
+    measure = MEASURE if messages[0].get("band") else ""
     news = [n for m in messages for n in m.get("news", [])]
 
-    def line(stories: int, rank=True, chg=True, price=True, conditions=True) -> str:
-        parts = []
+    def line(stories: int, room: tuple, hint: bool) -> str:
+        rank, before, chg, price, new = room
+        parts, left_out = [], False
         for m in messages:
             if m["kind"] == "problem":
                 parts.append(f"{m['ticker']} {m['text']}")
@@ -865,16 +895,18 @@ def compose(messages: list[dict], limit: int = NOTIFY_MAX) -> str | None:
             tail = [m["moved"]] if m["moved"] else []
             if rank and m["rank"]:
                 tail.append(m["rank"])
-            if conditions and m["new"]:
-                tail.append("刚满足条件：" + "、".join(m["new"]))
-            if conditions and m["conditions"]:
-                tail.append("满足条件：" + "、".join(m["conditions"]))
-            if conditions and m["would"]:
-                tail.append("按现价收盘会满足：" + "、".join(m["would"]))
+            for shown, words, names in ((new, "刚满足条件：", m["new"]), (before, "满足条件：", m["conditions"]), (before, "按现价收盘会满足：", m["would"])):
+                if names and shown:
+                    tail.append(words + "、".join(names))
+                left_out = left_out or bool(names) and not shown
             parts.append("，".join([head] + tail))
-        return SEP.join(parts + news[:stories])
-    tries = [line(n) for n in range(len(news), -1, -1)]
-    tries += [line(0, rank=False), line(0, False, chg=False), line(0, False, False, price=False), line(0, False, False, False, False)]
+        parts += news[:stories]
+        if left_out:
+            parts.append("还有条件满足，见快照")
+        if hint and stories < len(news):
+            parts.append(f"另有 {len(news) - stories} 条新闻，见快照")
+        return measure + SEP.join(parts)
+    tries = [line(n, room, hint) for room in ROOM for n in range(len(news), -1, -1) for hint in (True, False)]
     return next((t for t in tries if len(t) <= limit), tries[-1][:limit - 1] + "…")
 
 

@@ -215,7 +215,7 @@ def company_part(cfg: dict, notes_path: Path, price: float, day: str, facts: dic
     notes = quarterly_report.notes_for(notes_path, last)
     checks, own = quarterly_report.run_checks(q, ends, notes), quarterly_report.own_growth(q, ends, notes)
     part["own_growth"] = {k: own[k] for k in ("any", "own", "open", "bought", "together", "minor")} if own else None       # None: nobody has looked yet
-    part["checks"] = [{"short": quarterly_report.SHORT[c["name"]], "status": c["status"]} for c in checks]
+    part["checks"] = [{"short": quarterly_report.SHORT[c["name"]], "status": c["status"], "year_ago_only": c.get("year_ago_only", False)} for c in checks]
     try:
         figures = valuation.company_figures(tk, valuation.fetch_fundamentals(tk, facts), price, day)
         part["growth_inputs"] = growth_inputs(cfg, notes_path, figures)
@@ -229,7 +229,16 @@ def company_part(cfg: dict, notes_path: Path, price: float, day: str, facts: dic
 COMPANY_KEYS = ("sec_date", "filings", "quarter_end", "latest_growth", "own_growth", "checks", "growth_inputs")
 
 
-def build(ticker: str, bars: list[dict], splits: list[tuple[str, float]], company: dict, partial: bool = False) -> dict:
+def sales_change(filings: list[dict]) -> float | None:
+    """How much larger the four-quarter revenue is than a year earlier, both as first reported."""
+    now = filings[-1] if filings else None
+    ago = [f for f in filings if 350 <= (dt.date.fromisoformat(now["quarter_end"]) - dt.date.fromisoformat(f["quarter_end"])).days <= 380] if now else []
+    return now["revenue_4q"] / ago[0]["revenue_4q"] - 1 if ago else None
+
+
+def build(ticker: str, bars: list[dict], splits: list[tuple[str, float]], company: dict, partial: bool = False, gap: dict | None = None) -> dict:
+    """gap: the days ("from", "to") on which the share count had the shares paid for a purchase ("name") but the
+    four-quarter revenue didn't have all of its sales yet. They look too expensive, so today looks too cheap next to them."""
     filings, price = company.get("filings") or [], bars[-1]["close"]
     ps = ps_series(bars, filings, splits)
     last = len(ps) - 1
@@ -242,6 +251,8 @@ def build(ticker: str, bars: list[dict], splits: list[tuple[str, float]], compan
     if pct[MAIN] is None:
         problem = "no company data" if not filings else "old report" if ps[-1] is None else "short history"
     year = bars[-WINDOWS["1y"]:]
+    # A high verdict is reached in spite of those days, so they are no reason to doubt it.
+    skewed = gap["name"] if gap and bands[MAIN] != "high" and any(gap["from"] <= b["date"] <= gap["to"] for b in bars[max(0, last - WINDOWS["3y"]):]) else None
     low, high = min(b["low"] for b in year), max(b["high"] for b in year)
     return {
         "ticker": ticker, "generated_at": dt.datetime.now().astimezone().isoformat(timespec="minutes"),
@@ -249,7 +260,8 @@ def build(ticker: str, bars: list[dict], splits: list[tuple[str, float]], compan
         "band": bands[MAIN], "bands": bands,
         "near_edge": pct[MAIN] is not None and min(abs(pct[MAIN] - LOW), abs(pct[MAIN] - HIGH)) < NEAR_EDGE,
         "low_below": limits[0] * per_ps if limits else None, "high_above": limits[1] * per_ps if limits else None,
-        "low_confidence": len(set(bands.values())) > 1, "splits": [list(x) for x in splits[-3:]],
+        "low_confidence": len(set(bands.values())) > 1 or bool(skewed), "purchase_gap": skewed,
+        "price_1y": price / bars[last - WINDOWS["1y"]]["close"] - 1 if last >= WINDOWS["1y"] else None, "sales_1y": sales_change(filings), "splits": [list(x) for x in splits[-3:]],
         "implied_growth": growth_in_price(price, growth),
         "implied_growth_same_margin": growth_in_price(price, growth, growth["fcf_margin_now"]) if growth else None,
         "range_52w": {"low": low, "high": high, "pos": (price - low) / (high - low) if high > low else None},
@@ -302,7 +314,8 @@ def main() -> None:
     if company.get("growth_error"):
         print(f"(growth in the price unavailable: {company['growth_error']})")
     today = dt.datetime.fromtimestamp(time.time() + meta.get("gmtoffset", 0), dt.timezone.utc).date().isoformat()
-    r = build(tk, bars, splits_from(payload), company, market_open(meta) and bars[-1]["date"] == today)
+    r = build(tk, bars, splits_from(payload), company, market_open(meta) and bars[-1]["date"] == today,
+              cfg.get("fundamentals", {}).get("purchase_gap"))
     print(text(r))
     if a.out:
         Path(a.out).parent.mkdir(parents=True, exist_ok=True)

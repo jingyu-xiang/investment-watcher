@@ -129,6 +129,18 @@ class Checker(unittest.TestCase):
         self.assertIn("message news", [r[1] for r in cr.results if r[0] == "WRONG"])                               # none is from today
 
 
+    def test_the_message_has_the_verdict_the_rank_and_what_they_compare(self):
+        self.s.run()
+        en, zh = self.s.write().split("\n---\n")
+        message = self.s.call("--notify")
+        for change, wrong in (((), []), (("正常", "偏低"), ["message verdict"]), (("（把握低）", " "), ["message verdict"]), (("和自己两年来比，相对营收：", ""), ["message measure"]),
+                              (("56%", "57%"), ["message rank"]), (("日子贵", "日子便宜"), ["message rank"]), (("比 56% 的日子贵", "两年里最贵"), ["message rank"]), (("（把握低）", "（把握低，可能有原因）"), ["message verdict"]), (("+0.8%", "+0.9%"), ["message, change on the day"]),
+                              (("，比", "，结论从偏低变为正常，比"), ["message, change of verdict"]), (("比 56% 的日子贵", "比 56% 的日子贵 ｜ BBB 偏低 $1.00"), ["message order"]), (("$214.14", "$214.15"), ["message price"])):
+            cr.results.clear()
+            cr.check_message(message.replace(*change) if change else message, "AAA", en.strip(), zh.strip())
+            self.assertEqual([r[1] for r in cr.results if r[0] == "WRONG"], wrong, change)
+
+
 def tagged(values: dict, unit="USD", kind="us-gaap") -> dict:
     """Five quarters of each tag, the latest last. A single number is a balance at the end of the last quarter."""
     ends = [("2025-07-01", "2025-09-30"), ("2025-10-01", "2025-12-31"), ("2026-01-01", "2026-03-31"), ("2026-04-01", "2026-06-30"), ("2026-07-01", "2026-09-30")]
@@ -248,7 +260,7 @@ class CompanyChecks(unittest.TestCase):
 
     def test_wrong_figures_are_noticed(self):
         for own in ("Includes acquisitions: about +25% without them", "Includes acquisitions: at most +24% without them", "Includes acquisitions: at most +26% without them",
-                    "No recently bought company in it", "May include acquisitions: not looked into yet", "Includes acquisitions; the company doesn't say how much"):
+                    "The company names no purchase as a reason", "May include acquisitions: not looked into yet", "Includes acquisitions; the company doesn't say how much"):
             self.assertEqual(self.wrong(own=own), ["growth without acquisitions"], own)
         self.assertEqual(self.wrong(growth={"parts": [{"now": 130e6, "ago": 100e6}], "acquired": [{"name": "B", "usd": 14.5e6}, {"name": "C", "usd": None}]}), ["parts of revenue"])
         self.assertEqual(self.wrong(tags={"PurchaseObligation": 500e6}), ["promised payments, total"])
@@ -265,9 +277,9 @@ class CompanyChecks(unittest.TestCase):
         minor = {"parts": parts, "acquired": [{"name": "B", "closed": "2026-02-11", "usd": None, "reason": False}]}
         self.assertEqual(self.wrong("new shares, promised payments", growth=minor, own="It doesn't say how much revenue came with them, or name them as a reason for the growth"), [])
         self.assertEqual(self.wrong("new shares, promised payments", growth=minor, own="Includes acquisitions; the company doesn't say how much"), ["growth without acquisitions"])
-        self.assertEqual(self.wrong("new shares, promised payments", growth=minor, own="No recently bought company in it"), ["growth without acquisitions"])
+        self.assertEqual(self.wrong("new shares, promised payments", growth=minor, own="The company names no purchase as a reason"), ["growth without acquisitions"])
         none = {"parts": parts, "acquired": []}
-        self.assertEqual(self.wrong("new shares, promised payments", growth=none, own="No recently bought company in it"), [])
+        self.assertEqual(self.wrong("new shares, promised payments", growth=none, own="The company names no purchase as a reason"), [])
         self.assertEqual(self.wrong("new shares, promised payments", growth=none), ["growth without acquisitions"])
 
     def test_the_last_fiscal_year_with_the_bought_companies(self):
@@ -305,7 +317,7 @@ class CompanyChecks(unittest.TestCase):
     def test_what_was_not_copied_has_to_be_named(self):
         both = "where the growth comes from, promised payments"
         self.assertEqual(self.wrong(listed="new shares", unchecked=both, growth=None, promises=None, own="May include acquisitions: not looked into yet"), [])
-        self.assertEqual(self.wrong(listed="new shares", unchecked=both, growth=None, promises=None, own="No recently bought company in it"), ["growth without acquisitions"])
+        self.assertEqual(self.wrong(listed="new shares", unchecked=both, growth=None, promises=None, own="The company names no purchase as a reason"), ["growth without acquisitions"])
         self.assertEqual(self.wrong(listed="new shares", growth=None, promises=None, own="May include acquisitions: not looked into yet"), ["where the growth comes from", "promised payments"])
 
 

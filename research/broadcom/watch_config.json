@@ -1,0 +1,94 @@
+{
+  "name": "Broadcom",
+  "underlying": "AVGO",
+  "benchmarks": "SPY,QQQ",
+  "cdr_ticker": "AVGO",
+  "cdr_yahoo_symbol": "AVGO.TO",
+  "cdr_exchange": "TSX",
+  "cdr_name": "Broadcom CDR (CAD Hedged), issued by CIBC",
+  "cdr_listed": "2023-09 on Cboe Canada; moved to the TSX in December 2025 (Yahoo's AVGO.TO history starts 2025-12-22)",
+  "note": "The CDR tracks AVGO closely after a daily CAD hedge, so its moving-average picture mirrors AVGO's. To express an AVGO level in CDR terms, multiply it by (CDR price / AVGO price) taken at the same time. The CDR trades only during TSX hours (9:30-16:00 ET); on US holidays when the TSX is open it trades without a live AVGO price. Broadcom's fiscal year ends on the Sunday closest to October 31, so its fiscal Q1 ends around February 1. It gives total revenue guidance for the next quarter only, and for the fiscal year only its AI chip revenue (US$125 billion for fiscal 2027, on December 9, 2026), so the growth that the price needs is counted from the last four quarters.",
+  "news": {
+    "company": "Broadcom",
+    "example_searches": [
+      "Broadcom news <today's date>",
+      "Broadcom AI chip OR Anthropic OR OpenAI OR Google TPU deal <month year>",
+      "why Broadcom stock moved <yesterday's and today's dates>"
+    ],
+    "material": [
+      "earnings, the outlook for AI chip revenue, the company's own operating margin, or the growth of recurring software revenue (ARR)",
+      "contracts for custom AI chips or racks, and customers that delay, cancel, or design the chips without Broadcom (for example Google, Anthropic, OpenAI, Meta, Apple)",
+      "new guarantees or loans to customers, and the finances of the customers behind them",
+      "US rules on exports of AI chips, and tariffs on chips",
+      "decisions by courts or regulators, in the EU above all, on VMware",
+      "supply of chips and memory (TSMC, high-bandwidth memory)",
+      "purchases of companies, buybacks and large bond sales",
+      "security flaws in VMware or other Broadcom products that are being attacked",
+      "executive changes",
+      "big moves in chip stocks (Nvidia, Marvell) that clearly moved Broadcom"
+    ]
+  },
+  "fundamentals": {
+    "peers": [
+      "NVDA",
+      "MRVL",
+      "AMD"
+    ],
+    "fcf_margins": [
+      0.35,
+      0.4,
+      0.45
+    ],
+    "purchase_gap": {
+      "name": "VMware",
+      "from": "2023-12-15",
+      "to": "2025-03-12",
+      "why": "The report of 2023-12-14 has the shares paid for VMware on its first page, but revenue only had four full quarters with VMware in the 10-Q of 2025-03-12. On the days between, price-to-sales looks too high. As long as they are in a comparison, the verdict is marked low confidence."
+    },
+    "discount_rates": [
+      0.08,
+      0.1,
+      0.12
+    ]
+  },
+  "conditions_note": "Copied on 2026-12-29 from the owner's conditions for BE, PANW and GOOGL; the owner confirmed them the same day. Only the one-day drop differs: 5%, because it has come about 6 or 7 times a year on AVGO since 2020, about as often as 10% on BE and 5% on PANW (see research/broadcom/entry-levels/README.md). To change the dip size, change only the number in \"k\" below. Report whether each is met; never turn them into a buy/sell recommendation. Evaluated by tools/conditions.py.",
+  "conditions": [
+    {
+      "id": "avgo_rsi_below_30",
+      "label": "AVGO RSI(14) below 30",
+      "short": "RSI<30",
+      "short_zh": "RSI 低于 30",
+      "type": "rsi_below",
+      "ticker": "AVGO",
+      "value": 30
+    },
+    {
+      "id": "avgo_drop_5pct",
+      "label": "AVGO one-day drop of 5% or more",
+      "short": "5% drop day",
+      "short_zh": "单日跌 5% 以上",
+      "type": "day_change_at_or_below",
+      "ticker": "AVGO",
+      "value": -5
+    },
+    {
+      "id": "avgo_cross_above_5d",
+      "label": "AVGO closes back above its 5-day average",
+      "short": "back above 5d avg",
+      "short_zh": "重新站上 5 日均线",
+      "type": "close_crosses_above_sma",
+      "ticker": "AVGO",
+      "sma": 5
+    },
+    {
+      "id": "avgo_dip_k_sigma",
+      "label": "AVGO trades {k} typical daily moves (1-sigma) below the previous close",
+      "short": "{k}-sigma dip",
+      "short_zh": "比前一天收盘低 {k} 个日常波动",
+      "type": "dip_below_prev_close",
+      "ticker": "AVGO",
+      "k": 1.5,
+      "cdr_ticker": "AVGO.TO"
+    }
+  ]
+}

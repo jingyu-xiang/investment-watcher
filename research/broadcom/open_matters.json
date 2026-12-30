@@ -1,0 +1,87 @@
+{
+  "note": "Things that have begun and have no outcome yet. The snapshots show them until they are settled; the routine checks them in the first run of each week. since is the day of the event that left it open, latest the day of the newest report on it, thesis the points of thesis.json it bears on. When there is an outcome, the entry gets \"ended\" and stays here. Never delete one.",
+  "checked": "2026-12-29",
+  "matters": [
+    {
+      "id": "customer-lease-guarantees",
+      "since": "2026-10-26",
+      "latest": "2026-12-16",
+      "title_en": "Guarantees for customers' AI racks",
+      "title_zh": "为客户的 AI 机柜担保",
+      "en": "On October 26 Broadcom guaranteed up to US$43 billion of a customer's leases for AI racks, after up to US$29 billion in June. US$1.5 billion applied on November 1, with peaks in 2027 and 2028. It calls paying unlikely.",
+      "zh": "10 月 26 日，它为客户租 AI 机柜担保，上限 430 亿美元；6 月那笔上限 290 亿。11 月 1 日生效的有 15 亿，2027、2028 年到高峰。它说多半不用赔。",
+      "means_en": "customers can buy more of its chips, but if one stops paying and the racks don't cover the rest, Broadcom has to pay",
+      "means_zh": "客户能多买它的芯片；但客户付不起、机柜又抵不够时，它要赔钱",
+      "ends_en": "the guarantees have run out, or Broadcom has to pay",
+      "ends_zh": "担保到期，或者它要赔钱",
+      "thesis": [
+        1,
+        3
+      ],
+      "source": "Broadcom 10-K",
+      "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000094/avgo-20261101.htm",
+      "also": {
+        "source": "Broadcom 8-K",
+        "url": "https://www.sec.gov/Archives/edgar/data/1730168/000119312526434271/d148323d8k.htm"
+      }
+    },
+    {
+      "id": "customer-loan",
+      "since": "2026-12-16",
+      "latest": "2026-12-16",
+      "title_en": "Loans to customers for AI racks",
+      "title_zh": "借钱给客户用 AI 机柜",
+      "en": "On December 16 Broadcom reported a loan of up to US$15.7 billion for a customer's AI racks. If needed, a customer can also pay its rent with up to US$42 billion of convertible notes. Neither was used by November 1.",
+      "zh": "12 月 16 日年报披露：答应借客户最多 157 亿美元买 AI 机柜；必要时，租机柜的客户还可向它发行最多 420 亿可转债，用来付租金。到 11 月 1 日都没动用。",
+      "means_en": "it helps to sell chips, but each part of the loan runs five years, and Broadcom carries the risk that customers can't pay",
+      "means_zh": "有助于卖芯片，但那 157 亿每笔要五年才收回，还要承担客户付不起的风险",
+      "ends_en": "the loan and notes are repaid or turned into shares, or go unused",
+      "ends_zh": "借款和可转债还清或转成股票，或没动用就到期",
+      "thesis": [
+        3
+      ],
+      "source": "Broadcom 10-K",
+      "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000094/avgo-20261101.htm"
+    },
+    {
+      "id": "eu-vmware-inquiry",
+      "since": "2026-02-26",
+      "latest": "2026-09-07",
+      "title_en": "EU inquiry into VMware's licenses",
+      "title_zh": "欧盟调查 VMware 授权",
+      "en": "On February 26 the EU demanded documents from Broadcom after complaints about VMware's bundles, prices and terms. Trade groups want the EU to halt some practices now. Broadcom rejects the accusations.",
+      "zh": "2 月 26 日，欧盟要求它交出文件，因为有人投诉 VMware 的捆绑、价格和条款。几个行业组织还要求欧盟先叫停部分做法。Broadcom 否认这些指控。",
+      "means_en": "if it is true, it may have to change VMware's prices and terms in Europe, and could be fined",
+      "means_zh": "如果属实，可能要改 VMware 在欧洲的价格和条款，还可能被罚款",
+      "ends_en": "the Commission decides, or drops the inquiry",
+      "ends_zh": "欧盟委员会作出决定，或者停止调查",
+      "thesis": [
+        4
+      ],
+      "source": "Macfarlanes",
+      "url": "https://www.macfarlanes.com/insights/102o0cz/broadcom-vmware-eu-general-court-again-weighs-in-favour-of-commissions-broad-in/",
+      "also": {
+        "source": "Reuters, in The Star",
+        "url": "https://www.thestar.com.my/tech/tech-news/2026/07/15/five-cloud-business-groups-urge-eu-interim-measures-against-broadcom"
+      }
+    },
+    {
+      "id": "eu-merger-challenge",
+      "since": "2025-07-23",
+      "latest": "2026-11-02",
+      "title_en": "EU court case on the VMware purchase",
+      "title_zh": "欧盟法院审 VMware 收购案",
+      "en": "In July 2025 CISPE, a group of European cloud providers, asked an EU court to cancel the approval of Broadcom's purchase of VMware. In October 2026 the court let it keep the names of the members behind the case secret.",
+      "zh": "2025 年 7 月，欧洲云服务商组织 CISPE 请欧盟法院撤销对收购 VMware 的批准。2026 年 10 月，法院同意对 Broadcom 保密支持这起诉讼的会员名单。",
+      "means_en": "if the approval is cancelled, the EU would have to examine the purchase again and could set other conditions",
+      "means_zh": "如果批准被撤销，欧盟要重新审查这笔收购，可能附加别的条件",
+      "ends_en": "the court rules",
+      "ends_zh": "法院作出判决",
+      "thesis": [
+        4
+      ],
+      "source": "CISPE",
+      "url": "https://www.cispe.cloud/eu-general-court-finds-for-cispe/"
+    }
+  ]
+}
