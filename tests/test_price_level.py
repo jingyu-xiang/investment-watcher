@@ -191,12 +191,17 @@ class Confidence(unittest.TestCase):
         self.assertEqual((set(r["bands"].values()), r["low_confidence"], r["near_edge"]), ({"high"}, False, False))
 
     def test_days_with_a_purchase_only_in_the_share_count_lower_the_confidence(self):
-        closes = [100.0 + i % 7 for i in range(1600)] + [200.0]
+        closes = [100.0 + i % 7 for i in range(1600)] + [50.0]
         days = [b["date"] for b in bars(closes)]
         def result(first, last):
             return pl.build("X", bars(closes), [], always(closes), gap={"name": "Bought Inc", "from": first, "to": last})
         for r, name in ((result(days[-757], days[-757]), "Bought Inc"), (result(days[-770], days[-758]), None)):
-            self.assertEqual((r["purchase_gap"], r["low_confidence"], r["band"]), (name, bool(name), "high"))
+            self.assertEqual((r["purchase_gap"], r["low_confidence"], r["band"]), (name, bool(name), "low"))
+
+        low = [100.0 + i % 7 for i in range(1600)] + [50.0]
+        for closes, name in ((low, "Bought Inc"), (low[:-1] + [200.0], None)):              # a high verdict is reached in spite of those days
+            r = pl.build("X", bars(low[:-1] + closes[-1:]), [], always(closes), gap={"name": "Bought Inc", "from": days[-300], "to": days[-290]})
+            self.assertEqual((r["purchase_gap"], r["low_confidence"]), (name, bool(name)))
 
     def test_price_and_sales_against_a_year_ago(self):
         row = lambda end, sales: {"quarter_end": end, "revenue_4q": sales}  # noqa: E731

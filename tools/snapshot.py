@@ -803,7 +803,7 @@ def rank_zh(p: float | None) -> str:
     if p is None:
         return ""
     if p in (0, 1):
-        return "最贵" if p else "最便宜"
+        return "两年里最贵" if p else "两年里最便宜"
     return f"比 {day_share(p)}% 的日子贵" if p >= 0.5 else f"比 {day_share(1 - p)}% 的日子便宜"
 
 
@@ -869,16 +869,19 @@ MEASURE = "和自己两年来比，相对营收："      # without it, "cheaper 
 
 
 def compose(messages: list[dict], limit: int = NOTIFY_MAX) -> str | None:
-    """One line for all stocks, a low verdict first, and last what has no verdict. When it is too long, it drops the news first, then the rank, the day's change, the
-    price and the conditions; the verdicts stay, and so does a change of verdict."""
+    """One line for all stocks, a low verdict first, and last what has no verdict. When it is too long, it drops the news first,
+    then the rank, the conditions that were met before, the day's change, the price, and at last the new conditions. The verdicts
+    stay, and so does a change of verdict. Left-out conditions are never passed over in silence: a day without a word
+    about them reads as a day on which none was met."""
     if not messages:
         return None
     messages = sorted(messages, key=lambda m: 0 if m.get("band") == "low" else 1 if m.get("band") else 2)
     measure = MEASURE if messages[0].get("band") else ""
     news = [n for m in messages for n in m.get("news", [])]
 
-    def line(stories: int, rank=True, chg=True, price=True, conditions=True) -> str:
-        parts = []
+    def line(stories: int, dropped: int, hint: bool) -> str:
+        rank, before, chg, price, new = (dropped < n for n in range(1, 6))
+        parts, left_out = [], False
         for m in messages:
             if m["kind"] == "problem":
                 parts.append(f"{m['ticker']} {m['text']}")
@@ -888,16 +891,18 @@ def compose(messages: list[dict], limit: int = NOTIFY_MAX) -> str | None:
             tail = [m["moved"]] if m["moved"] else []
             if rank and m["rank"]:
                 tail.append(m["rank"])
-            if conditions and m["new"]:
-                tail.append("刚满足条件：" + "、".join(m["new"]))
-            if conditions and m["conditions"]:
-                tail.append("满足条件：" + "、".join(m["conditions"]))
-            if conditions and m["would"]:
-                tail.append("按现价收盘会满足：" + "、".join(m["would"]))
+            for shown, words, names in ((new, "刚满足条件：", m["new"]), (before, "满足条件：", m["conditions"]), (before, "按现价收盘会满足：", m["would"])):
+                if names and shown:
+                    tail.append(words + "、".join(names))
+                left_out = left_out or bool(names) and not shown
             parts.append("，".join([head] + tail))
-        return measure + SEP.join(parts + news[:stories])
-    tries = [line(n) for n in range(len(news), -1, -1)]
-    tries += [line(0, rank=False), line(0, False, chg=False), line(0, False, False, price=False), line(0, False, False, False, False)]
+        parts += news[:stories]
+        if left_out:
+            parts.append("还有条件满足，见快照")
+        if hint and stories < len(news):
+            parts.append(f"另有 {len(news) - stories} 条新闻，见快照")
+        return measure + SEP.join(parts)
+    tries = [line(n, dropped, hint) for dropped in range(6) for n in range(len(news), -1, -1) for hint in (True, False)]
     return next((t for t in tries if len(t) <= limit), tries[-1][:limit - 1] + "…")
 
 

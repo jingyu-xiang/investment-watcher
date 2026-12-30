@@ -375,7 +375,7 @@ def check_numbers(en: str, folder: Path, cfg: dict, s: Stock, cdr_bars: list[dic
     say("OK" if printed_band == band(ranks["2y"]) else "WRONG", "verdict", f"report {printed_band}, recomputed {band(ranks['2y'])}")
     if ranks["2y"] is not None:
         gap = cfg.get("fundamentals", {}).get("purchase_gap")
-        skewed = bool(gap) and any(gap["from"] <= b["d"] <= gap["to"] for b in s.before[-756:])
+        skewed = bool(gap) and band(ranks["2y"]) != "high" and any(gap["from"] <= b["d"] <= gap["to"] for b in s.before[-756:])
         doubt = len({band(v) for v in ranks.values()}) > 1 or skewed
         say("OK" if doubt == ("low confidence" in title) else "WRONG", "low confidence mark", f"recomputed {doubt}")
         distance = min(abs(ranks["2y"] - 1 / 3), abs(ranks["2y"] - 2 / 3))
@@ -809,19 +809,32 @@ def check_message(message: str, ticker: str, en: str, zh: str) -> None:
     verdict = zh.splitlines()[0].split("：", 1)[1]
     words, _, marks = verdict.partition("（")                                    # the message has the first word and the marks
     short = words if words.startswith("数据不足") else words.split("，")[0]
-    right = mine.startswith(f"{ticker} {short}") and all(x in mine for x in marks.rstrip("）").split("，"))
+    marks = [x for x in marks.rstrip("）").split("，") if x] + (["可能有原因"] if "> 便宜可能有原因：" in zh else [])
+    begin = f"{ticker} {short}" + (f"（{'，'.join(marks)}）" if marks else "")
+    right = mine == begin or mine.startswith(begin) and mine[len(begin)] in ("，" if marks else " ，") + ("$" if marks else "")
     say("OK" if right else "WRONG", "message verdict", f"snapshot \"{verdict}\", message \"{mine}\"")
     say("OK" if said or short == words else "WRONG", "message measure", "says what the verdicts compare" if said else "doesn't say what the verdicts compare")
     price = re.search(r"\$([\d,.]+)", mine)
     if price:
         say("OK" if f"US${price[1]} " in en else "WRONG", "message price", price[0])
-    rank = re.search(r"比 (\d+)% 的日子(便宜|贵)|，最(便宜|贵)", mine)
+    day_change = re.search(r"\$[\d,.]+ ([+-]?[\d.]+%)", mine)
+    if day_change:
+        say("OK" if f"（当天 {day_change[1]}）" in zh else "WRONG", "message, change on the day", day_change[1])
+    moves = [re.search(r"结论从\S+?变为(?:偏低|正常|偏高)", x) for x in (mine, next((x for x in zh.splitlines() if x.startswith("**和上一份快照")), ""))]
+    if any(moves):
+        say("OK" if all(moves) and moves[0][0] == moves[1][0] else "WRONG", "message, change of verdict", f"message {moves[0] and moves[0][0]}, snapshot {moves[1] and moves[1][0]}")
+    lows = [bool(re.match(r"[A-Z.]+ 偏低", p)) for p in message.split(" ｜ ")]
+    say("OK" if lows == sorted(lows, reverse=True) else "WRONG", "message order", "a low verdict comes first")
+    rank = re.search(r"比 (\d+)% 的日子(便宜|贵)|，两年里最(便宜|贵)", mine)
     if rank:
         side = "cheaper" if "便宜" in rank[0] else "dearer"
         say("OK" if f"{side} than on {rank[1] or 100}% of days" in en else "WRONG", "message rank", rank[0])
     today = re.search(r"^\d{4}-\d{2}-\d{2}", en, re.M)[0]
     events = re.findall(r"^- \[\w+\] (\d{4}-\d{2}-\d{2}): ", en, re.M)
     left = [d[5:] if d < today else "" for d in events]                         # one headline per item, with its day unless it is today's
+    met = re.search(r"\| 你的条件 \| \d+ 个里满足 (\d+) 个", zh)
+    if met and int(met[1]) and "满足条件：" not in mine:
+        say("OK" if "还有条件满足，见快照" in message else "WRONG", "message, conditions", f"{met[1]} met, and the message doesn't name them")
     for story in (p for p in message.split(" ｜ ") if ticker in p and p != mine):
         dated = re.match(r"(\d\d-\d\d) 的消息：", story)
         ok = (dated[1] if dated else "") in left

@@ -251,7 +251,8 @@ def build(ticker: str, bars: list[dict], splits: list[tuple[str, float]], compan
     if pct[MAIN] is None:
         problem = "no company data" if not filings else "old report" if ps[-1] is None else "short history"
     year = bars[-WINDOWS["1y"]:]
-    skewed = gap["name"] if gap and any(gap["from"] <= b["date"] <= gap["to"] for b in bars[max(0, last - WINDOWS["3y"]):]) else None
+    # A high verdict is reached in spite of those days, so they are no reason to doubt it.
+    skewed = gap["name"] if gap and bands[MAIN] != "high" and any(gap["from"] <= b["date"] <= gap["to"] for b in bars[max(0, last - WINDOWS["3y"]):]) else None
     low, high = min(b["low"] for b in year), max(b["high"] for b in year)
     return {
         "ticker": ticker, "generated_at": dt.datetime.now().astimezone().isoformat(timespec="minutes"),

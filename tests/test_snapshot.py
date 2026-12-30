@@ -425,7 +425,7 @@ class Layout(Case):
 
     def test_a_rank_of_100_means_every_day(self):
         self.assertEqual([sn.day_share(p) for p in (1.0, 0.998, 0.56, 0.001, 0.0)], [100, 99, 56, 1, 0])
-        self.assertEqual([sn.rank_zh(p) for p in (1.0, 0.998, 0.0)], ["最贵", "比 99% 的日子贵", "最便宜"])
+        self.assertEqual([sn.rank_zh(p) for p in (1.0, 0.998, 0.0)], ["两年里最贵", "比 99% 的日子贵", "两年里最便宜"])
 
     def test_thesis_follows_the_notes_and_the_owner(self):
         note = {"id": 2, "date": "2026-12-20", "effect": "against", "en": "payments are late", "zh": "收款推迟"}
@@ -619,7 +619,7 @@ class Message(Case):
         beta.write()
         self.assertEqual(self.s.call("--notify"),
                          "和自己两年来比，相对营收：AAA 正常（把握低）$214.14 +0.8%，比 56% 的日子贵 ｜ "
-                         "BBB 偏高 $500.11 +0.8%，最贵，满足条件：单日跌 10% 以上（12-28 收盘） ｜ AAA 拿到大订单")
+                         "BBB 偏高 $500.11 +0.8%，两年里最贵，满足条件：单日跌 10% 以上（12-28 收盘） ｜ AAA 拿到大订单")
 
     def test_a_stock_without_a_snapshot_is_named_unless_the_market_is_closed(self):
         beta = Stock(self.root, "beta", "BBB")
@@ -638,24 +638,36 @@ class Message(Case):
 
     def test_a_long_message_is_shortened_in_order(self):
         kept = []
-        for n in range(1, 14):
+        for n in range(1, 12):
             stocks = [dict(self.ONE, ticker=f"AA{i}", news=["新闻" * 10] if i == 0 else [], conditions=["RSI 低于 30"] if i == 0 else [])
                       for i in range(n)]
             line = sn.compose(stocks)
             self.assertLessEqual(len(line), sn.NOTIFY_MAX)
-            kept.append(tuple(x in line for x in ("新闻", "的日子", "+0.8%", "$214.14", "满足条件", "正常")))
+            kept.append(tuple(x in line for x in ("新闻新闻", "的日子", "满足条件：", "+0.8%", "$214.14", "正常")))
+            self.assertTrue(("满足条件：" in line) != ("还有条件满足，见快照" in line))            # never in silence
         self.assertEqual(kept[0], (True,) * 6)
         self.assertEqual(kept[-1], (False,) * 5 + (True,))
         for shorter, longer in zip(kept[1:], kept):                 # what is gone stays gone as stocks are added
-            self.assertTrue(all(a <= b for a, b in zip(shorter, longer)))
+            self.assertTrue(all(a <= b for a, b in zip(shorter[1:], longer[1:])))     # but the news can come back once the ranks are gone
         for row in kept:                                            # and it goes in this order
-            self.assertEqual(list(row), sorted(row))
+            self.assertEqual(list(row[1:]), sorted(row[1:]))
 
     def test_a_changed_verdict_is_never_dropped(self):
         stocks = [dict(self.ONE, ticker=f"AA{i}", moved="结论从正常变为偏低", new=["RSI 低于 30"]) for i in range(5)]
         line = sn.compose(stocks)
         self.assertLessEqual(len(line), sn.NOTIFY_MAX)
-        self.assertEqual((line.count("结论从正常变为偏低"), "刚满足" in line), (5, False))
+        self.assertEqual((line.count("结论从正常变为偏低"), "刚满足" in line, "还有条件满足，见快照" in line), (5, False, True))
+
+    def test_new_conditions_outlast_the_price_and_old_ones(self):
+        stocks = [dict(self.ONE, ticker=f"AA{i}", new=["单日跌 10% 以上（12-28 收盘）"], conditions=["RSI 低于 30（12-28 收盘）"]) for i in range(4)]
+        line = sn.compose(stocks)
+        self.assertEqual((line.count("刚满足条件：单日跌 10% 以上"), "RSI" in line, line.endswith("还有条件满足，见快照")), (4, False, True))
+
+    def test_news_comes_back_when_the_ranks_make_room_for_it(self):
+        stocks = [dict(self.ONE, ticker=f"AA{i}", moved="结论从正常变为偏低", news=["新闻" * 8]) for i in range(4)]
+        line = sn.compose(stocks)
+        self.assertEqual(("的日子" in line, line.count("新闻新闻新闻") > 0), (False, True))
+        self.assertIn("另有 2 条新闻，见快照", sn.compose([dict(self.ONE, news=["新闻" * 40, "新闻" * 40, "短"])]))
 
     def test_a_low_verdict_comes_first_and_a_stock_without_one_last(self):
         gone = {"kind": "problem", "ticker": "AAD", "text": "这次没取到股价，没有快照"}

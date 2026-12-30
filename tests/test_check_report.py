@@ -134,7 +134,8 @@ class Checker(unittest.TestCase):
         en, zh = self.s.write().split("\n---\n")
         message = self.s.call("--notify")
         for change, wrong in (((), []), (("正常", "偏低"), ["message verdict"]), (("（把握低）", " "), ["message verdict"]), (("和自己两年来比，相对营收：", ""), ["message measure"]),
-                              (("56%", "57%"), ["message rank"]), (("日子贵", "日子便宜"), ["message rank"]), (("比 56% 的日子贵", "最贵"), ["message rank"]), (("$214.14", "$214.15"), ["message price"])):
+                              (("56%", "57%"), ["message rank"]), (("日子贵", "日子便宜"), ["message rank"]), (("比 56% 的日子贵", "两年里最贵"), ["message rank"]), (("（把握低）", "（把握低，可能有原因）"), ["message verdict"]), (("+0.8%", "+0.9%"), ["message, change on the day"]),
+                              (("，比", "，结论从偏低变为正常，比"), ["message, change of verdict"]), (("比 56% 的日子贵", "比 56% 的日子贵 ｜ BBB 偏低 $1.00"), ["message order"]), (("$214.14", "$214.15"), ["message price"])):
             cr.results.clear()
             cr.check_message(message.replace(*change) if change else message, "AAA", en.strip(), zh.strip())
             self.assertEqual([r[1] for r in cr.results if r[0] == "WRONG"], wrong, change)
