@@ -1,0 +1,103 @@
+{
+ "ticker": "GOOGL",
+ "generated_at": "2026-12-29T21:42-05:00",
+ "last_bar_date": "2026-12-29",
+ "partial": false,
+ "crossovers": [
+  [
+   "SMA10 x SMA20",
+   "2026-12-07",
+   "up"
+  ],
+  [
+   "SMA10 x SMA20",
+   "2026-12-15",
+   "down"
+  ],
+  [
+   "SMA5 x SMA10",
+   "2026-12-09",
+   "down"
+  ],
+  [
+   "SMA5 x SMA10",
+   "2026-12-21",
+   "up"
+  ],
+  [
+   "SMA5 x SMA20",
+   "2026-12-01",
+   "up"
+  ],
+  [
+   "SMA5 x SMA20",
+   "2026-12-10",
+   "down"
+  ],
+  [
+   "SMA5 x SMA20",
+   "2026-12-22",
+   "up"
+  ],
+  [
+   "SMA50 x SMA200",
+   "2026-10-29",
+   "down"
+  ],
+  [
+   "close x SMA10",
+   "2026-12-08",
+   "down"
+  ],
+  [
+   "close x SMA10",
+   "2026-12-17",
+   "up"
+  ],
+  [
+   "close x SMA20",
+   "2026-12-08",
+   "down"
+  ],
+  [
+   "close x SMA20",
+   "2026-12-17",
+   "up"
+  ],
+  [
+   "close x SMA5",
+   "2026-12-04",
+   "down"
+  ],
+  [
+   "close x SMA5",
+   "2026-12-17",
+   "up"
+  ],
+  [
+   "close x SMA5",
+   "2026-12-28",
+   "down"
+  ],
+  [
+   "close x SMA50",
+   "2026-10-05",
+   "up"
+  ],
+  [
+   "close x SMA50",
+   "2026-10-16",
+   "down"
+  ],
+  [
+   "close x SMA50",
+   "2026-12-24",
+   "up"
+  ],
+  [
+   "close x SMA50",
+   "2026-12-28",
+   "down"
+  ]
+ ]
+}

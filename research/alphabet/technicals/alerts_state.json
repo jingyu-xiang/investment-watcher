@@ -1,0 +1,28 @@
+{
+ "news": [
+  {
+   "url": "https://www.sec.gov/Archives/edgar/data/0001652044/000165204426000091/goog-20261224.htm",
+   "date": "2026-12-29",
+   "run": "2026-12-29T21:42-05:00",
+   "zh": "Alphabet 披露，有攻击者在 12 月 24 日和 25 日通过员工登录凭证的漏洞，复制了两个 Gemini AI 模型的代码。公司说没有迹象显示客户或用户数据被访问，产品照常运行。文件没有估计损失。"
+  },
+  {
+   "url": "https://thedefensepost.com/2026/12/21/us-army-google-cloud-order",
+   "date": "2026-12-29",
+   "run": "2026-12-29T21:42-05:00",
+   "zh": "美国陆军把谷歌云订单的上限提高了约 3.96 亿美元，到约 4.43 亿美元。这是最多可以花的金额，不是已经付的钱，也不是确定的采购。"
+  },
+  {
+   "url": "https://www.cpuc.ca.gov/news-and-updates/all-news/cpuc-staff-issue-proposal-penalizing-waymo-millions-for-violations",
+   "date": "2026-12-29",
+   "run": "2026-12-29T21:42-05:00",
+   "zh": "加州公用事业监管机构的工作人员提议，因未成年人乘车问题对 Alphabet 旗下的无人出租车公司 Waymo 罚款 250 万美元。Waymo 不同意，委员们还没有表决。"
+  },
+  {
+   "url": "https://docs.cloud.google.com/gemini/platform/models/gemini/helium",
+   "date": "2026-12-29",
+   "run": "2026-12-29T21:42-05:00",
+   "zh": "谷歌发布了面向企业和开发者的新 AI 模型 Gemini Helium。单看发布，还看不出能不能带来更多销售。"
+  }
+ ]
+}
