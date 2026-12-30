@@ -112,11 +112,14 @@ def describe_cross(pair: str, direction: str) -> str:
 # ---------------------------------------------------------------- blocks
 
 def session_kind(t: dict, et: dt.datetime) -> str:
-    """open | waiting (open, but no prices for today yet) | closed_today | pre_open | weekend | no_session (a weekday holiday)."""
+    """open | waiting (open, but no prices for today yet) | missing (closed, but the last session's bar isn't there) |
+    closed_today | pre_open | weekend | no_session (a weekday holiday)."""
     if t.get("last_bar_is_partial"):
         return "open"
     if t.get("market_open_now"):
         return "waiting"
+    if (t.get("last_trade_date") or "") > t["last_bar_date"]:
+        return "missing"
     if t["last_bar_date"] == et.date().isoformat():
         return "closed_today"
     if et.weekday() >= 5:
@@ -131,6 +134,7 @@ def market_status(t: dict, et: dt.datetime) -> str:
     return {
         "open": "US market open: today's bar is partial, so the averages use the live price as today's close",
         "waiting": f"US market open, but there are no prices for today yet: figures are from the last session, {last}",
+        "missing": f"US market closed, but there are no prices for {t.get('last_trade_date')}: figures are from the session of {last}",
         "closed_today": "US market closed: today's session is complete",
         "weekend": f"US market closed (weekend): figures are from the last session, {last}",
         "pre_open": f"before the US open: figures are from the last session, {last}",

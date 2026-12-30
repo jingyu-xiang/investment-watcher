@@ -18,23 +18,24 @@ MONDAY = dt.datetime(2026, 11, 9, 11, 45, tzinfo=dt.timezone(dt.timedelta(hours=
 class FakeRunner:
     """Records each tool call and writes the files the real tool would write."""
 
-    def __init__(self, research: Path, last_bar="2026-11-09", partial=True, fail=(), today_after=0):
+    def __init__(self, research: Path, last_bar="2026-11-09", partial=True, fail=(), today_after=0, trade=None, error="HTTP Error 403: Forbidden", heals=99):
         self.calls, self.research, self.last_bar, self.partial, self.fail = [], research, last_bar, partial, set(fail)
+        self.trade, self.error, self.heals = trade, error, heals
         self.today_after = today_after      # downloads before Yahoo has a bar for today
 
     def __call__(self, args, out_file, env):
         tool = Path(args[0]).name
         flag = lambda name: args[args.index(name) + 1] if name in args else None  # noqa: E731
         self.calls.append((tool, flag("--ticker")))
-        if (tool, flag("--ticker")) in self.fail or tool in self.fail:
-            Path(out_file).write_text("HTTP Error 403: Forbidden\n")
+        if ((tool, flag("--ticker")) in self.fail or tool in self.fail) and self.calls.count(self.calls[-1]) <= self.heals:
+            Path(out_file).write_text(self.error + "\n")
             return 1
         if tool == "technicals.py":
             ticker = flag("--ticker")
             waiting = self.calls.count((tool, ticker)) <= self.today_after
             Path(flag("--out-dir"), ticker.replace(".", "_") + "_technicals_latest.json").write_text(json.dumps(
                 {"ticker": ticker, "generated_at": MONDAY.isoformat(), "last_bar_date": "2026-11-06" if waiting else self.last_bar,
-                 "last_bar_is_partial": self.partial and not waiting, "market_open_now": self.partial}))
+                 "last_trade_date": self.trade, "last_bar_is_partial": self.partial and not waiting, "market_open_now": self.partial}))
         Path(out_file).write_text("ok\n")
         return 0
 
@@ -149,6 +150,19 @@ class RunWatch(unittest.TestCase):
         self.assertIn("no prices for today yet", rw.summary([res], MONDAY))
         self.assertEqual(runner.calls, [("technicals.py", "AAA")] * (1 + rw.WAIT_FOR_TODAY))
         self.assertEqual(self.logged, [])
+
+    def test_a_missing_close_is_tried_again_and_never_called_a_holiday(self):
+        gone = "ValueError: Yahoo has no closing price for 2026-11-06"
+        runner = FakeRunner(self.research, fail={("technicals.py", "AAA")}, error=gone, heals=3)
+        self.assertEqual(self.run_one("alpha", runner)["status"], "ok")
+        self.assertEqual(runner.calls.count(("technicals.py", "AAA")), 4)
+        every = [("technicals.py", "AAA")] * (1 + rw.WAIT_FOR_TODAY)
+        for runner, day in ((FakeRunner(self.research, fail={("technicals.py", "AAA")}, error=gone), "2026-11-06"),
+                            (FakeRunner(self.research, last_bar="2026-11-06", partial=False, trade="2026-11-09"), "2026-11-09")):
+            res = self.run_one("alpha", runner)
+            self.assertEqual((res["status"], runner.calls, self.logged), ("data failed", every, []))
+            self.assertIn(f"Yahoo has no closing price for {day}", res["error"])
+            self.assertIn("没拿到完整的股价", Path(res["note"]).read_text(encoding="utf-8"))
 
     def test_failed_later_step_is_reported(self):
         res = self.run_one("alpha", FakeRunner(self.research, fail={"conditions.py"}))

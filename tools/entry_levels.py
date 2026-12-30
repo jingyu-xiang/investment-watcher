@@ -70,7 +70,20 @@ def load_chart(ticker: str, data_dir: str | None, max_age_s: int = 6 * 3600) -> 
     return payload
 
 
+def last_trade_date(meta: dict) -> str | None:
+    """The day of the last regular trade, on the exchange's calendar."""
+    t = meta.get("regularMarketTime")
+    return dt.datetime.fromtimestamp(t + meta.get("gmtoffset", 0), dt.timezone.utc).date().isoformat() if t else None
+
+
+NO_CLOSE = "Yahoo has no closing price for"
+RECENT = 10  # sessions; a gap further back hardly changes a figure
+
+
 def parse_chart(payload: dict) -> tuple[dict, list[dict]]:
+    """(meta, complete daily bars). In the evening Yahoo sometimes leaves out the close of the day that has just ended, and
+    has it only as the last trade price: that one is used. If a recent close can't be known, this raises: without that
+    day, the day before it would pass for the last session, and changes would span two days."""
     result = payload["chart"]["result"][0]
     meta = result["meta"]
     if meta.get("dataGranularity") not in (None, "1d"):
@@ -78,13 +91,23 @@ def parse_chart(payload: dict) -> tuple[dict, list[dict]]:
     quote = result["indicators"]["quote"][0]
     offset = meta.get("gmtoffset", 0)
     by_date: dict[str, dict] = {}
+    broken = set()
     for i, ts in enumerate(result.get("timestamp") or []):
         o, h, l, c = (quote[k][i] for k in ("open", "high", "low", "close"))
-        if None in (o, h, l, c):
-            continue
         day = dt.datetime.fromtimestamp(ts + offset, dt.timezone.utc).date().isoformat()
+        if c is None and None not in (o, h, l) and day == last_trade_date(meta) and meta.get("regularMarketPrice"):
+            c = meta["regularMarketPrice"]
+            h, l = max(h, c), min(l, c)
+        if None in (o, h, l, c):
+            if any((o, h, l, c)):       # a row without any price is a day without trades
+                broken.add(day)
+            continue
         vol = (quote.get("volume") or [None] * (i + 1))[i]
         by_date[day] = {"date": day, "open": o, "high": h, "low": l, "close": c, "volume": vol or 0}
+    recent = sorted(by_date)[-RECENT:]
+    gaps = [d for d in broken - by_date.keys() if not recent or d > recent[0]]
+    if gaps:
+        raise ValueError(f"{NO_CLOSE} {max(gaps)}")
     return meta, [by_date[d] for d in sorted(by_date)]
 
 

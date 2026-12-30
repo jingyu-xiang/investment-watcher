@@ -272,6 +272,7 @@ class SecOutage(unittest.TestCase):
             self.assertIn("using the figures saved on 2026-05-01", said)
             self.assertEqual((r["sec_date"], r["latest_growth"], r["ps"]), ("2026-05-01", -0.05, 10.0))
             self.assertEqual(r["band"], "low")
+            self.assertEqual(r["own_growth"], {"missing": True})    # saved before it existed, so nobody can say it wasn't looked into
             self.assertEqual(r["filings"], saved["filings"])        # kept for the next outage
 
 

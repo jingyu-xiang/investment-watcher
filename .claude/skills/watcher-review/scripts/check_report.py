@@ -82,6 +82,9 @@ def prices(symbol: str) -> tuple[list[dict], list[tuple[str, float]]]:
     local = lambda t: dt.datetime.fromtimestamp(t + j["meta"]["gmtoffset"], dt.timezone.utc).date().isoformat()  # noqa: E731
     q = j["indicators"]["quote"][0]
     rows = {}
+    final = j["meta"].get("regularMarketTime")
+    if final and q["low"] and q["close"][-1] is None and q["low"][-1] is not None and local(final) == local(j["timestamp"][-1]):
+        q["close"][-1] = j["meta"]["regularMarketPrice"]        # Yahoo sometimes has the newest close only here
     for i, t in enumerate(j["timestamp"]):
         if q["close"][i] is not None and q["low"][i] is not None:
             rows[local(t)] = {"d": local(t), "o": q["open"][i], "c": q["close"][i], "l": q["low"][i], "h": q["high"][i]}

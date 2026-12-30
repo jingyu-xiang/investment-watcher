@@ -21,9 +21,13 @@ import json
 import math
 import os
 import statistics
+import sys
 import time
 import urllib.parse
 import urllib.request
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from entry_levels import last_trade_date, parse_chart  # noqa: E402
 
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/124.0 Safari/537.36")
@@ -39,25 +43,6 @@ def fetch_chart(ticker: str, interval: str = "1d") -> dict:
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
     with urllib.request.urlopen(req, timeout=30) as resp:
         return json.load(resp)
-
-
-def parse_chart(payload: dict, interval: str = "1d") -> tuple[dict, list[dict]]:
-    result = payload["chart"]["result"][0]
-    meta = result["meta"]
-    if meta.get("dataGranularity") != interval:
-        raise ValueError(f"expected {interval} bars, Yahoo returned {meta.get('dataGranularity')}")
-    stamps = result.get("timestamp") or []
-    quote = result["indicators"]["quote"][0]
-    offset = meta.get("gmtoffset", 0)
-    by_date: dict[str, dict] = {}
-    for i, ts in enumerate(stamps):
-        o, h, l, c = (quote[k][i] for k in ("open", "high", "low", "close"))
-        if None in (o, h, l, c):
-            continue
-        day = dt.datetime.fromtimestamp(ts + offset, dt.timezone.utc).date().isoformat()
-        by_date[day] = {"date": day, "open": o, "high": h, "low": l, "close": c,
-                        "volume": quote["volume"][i] or 0}
-    return meta, [by_date[d] for d in sorted(by_date)]
 
 
 def load_bars(ticker: str, data_dir: str | None) -> tuple[dict, list[dict]]:
@@ -473,7 +458,7 @@ def build(ticker: str, meta: dict, bars: list, benches: dict, chart_bars: int) -
     return {
         "ticker": ticker, "currency": meta.get("currency"), "exchange": meta.get("fullExchangeName") or meta.get("exchangeName"),
         "generated_at": dt.datetime.now().astimezone().isoformat(timespec="minutes"),
-        "last_bar_date": dates[last], "market_open_now": market_open,
+        "last_bar_date": dates[last], "last_trade_date": last_trade_date(meta), "market_open_now": market_open,
         "last_bar_is_partial": partial, "live_price": live_px,
         "first_bar_date": dates[0], "bars": n,
         "last": {"open": bars[last]["open"], "high": bars[last]["high"], "low": bars[last]["low"],
