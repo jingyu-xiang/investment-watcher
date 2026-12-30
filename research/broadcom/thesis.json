@@ -13,15 +13,15 @@
       "id": 2,
       "en": "It keeps its high margin while AI chips become a larger part of sales",
       "zh": "AI 芯片占比变大，利润率仍然很高",
-      "broken_if_en": "its operating margin, as the company reports it without stock pay and purchase costs, falls below 60%",
-      "broken_if_zh": "公司自己公布的营业利润率（不算股票薪酬和收购成本）低于 60%"
+      "broken_if_en": "its operating margin, as the company reports it without stock pay and purchase costs, falls below 60% (66% in the quarter to November 2026)",
+      "broken_if_zh": "公司自己公布的营业利润率（不算股票薪酬和收购成本）低于 60%（到 2026 年 11 月的一季是 66%）"
     },
     {
       "id": 3,
-      "en": "Its AI customers can pay for the chips themselves",
-      "zh": "买芯片的 AI 客户自己付得起钱",
-      "broken_if_en": "Broadcom has to pay on a guarantee, or expects its guarantees to go above US$50 billion",
-      "broken_if_zh": "Broadcom 要为担保赔钱，或者预计担保金额会超过 500 亿美元"
+      "en": "The AI customers whose financing it backs can keep paying",
+      "zh": "它帮忙融资的 AI 客户一直付得起钱",
+      "broken_if_en": "Broadcom has to pay on a guarantee, or a customer has to borrow from it to pay the rent for its racks",
+      "broken_if_zh": "Broadcom 要为担保赔钱，或者客户要向它借钱才付得起机柜租金"
     },
     {
       "id": 4,

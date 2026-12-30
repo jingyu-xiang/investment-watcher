@@ -374,7 +374,9 @@ def check_numbers(en: str, folder: Path, cfg: dict, s: Stock, cdr_bars: list[dic
     printed_band = next((b for words, b in WORDS.items() if words in title.split(": ", 1)[1]), "?")
     say("OK" if printed_band == band(ranks["2y"]) else "WRONG", "verdict", f"report {printed_band}, recomputed {band(ranks['2y'])}")
     if ranks["2y"] is not None:
-        doubt = len({band(v) for v in ranks.values()}) > 1
+        gap = cfg.get("fundamentals", {}).get("purchase_gap")
+        skewed = bool(gap) and any(gap["from"] <= b["d"] <= gap["to"] for b in s.before[-756:])
+        doubt = len({band(v) for v in ranks.values()}) > 1 or skewed
         say("OK" if doubt == ("low confidence" in title) else "WRONG", "low confidence mark", f"recomputed {doubt}")
         distance = min(abs(ranks["2y"] - 1 / 3), abs(ranks["2y"] - 2 / 3))
         if abs(distance - 0.05) > 0.01:
@@ -382,6 +384,18 @@ def check_numbers(en: str, folder: Path, cfg: dict, s: Stock, cdr_bars: list[dic
 
     revenue = periods(facts, REVENUE)
     revenue = [x for x in revenue if x["f"] < s.today]
+    year_sales = four_quarters(revenue, s.today)
+    old_sales = four_quarters([x for x in revenue if x["e"] <= (day(year_sales[0]) - dt.timedelta(days=350)).isoformat()], s.today) if year_sales else None
+    risen = 100 * (s.price / s.before[-252]["c"] - 1) if len(s.before) >= 252 else None
+    grown = 100 * (year_sales[1] / old_sales[1] - 1) if old_sales else None
+    told = re.search(r"the price is ([+-]?\d+)% from a year ago, but revenue over four quarters is ([+-]?\d+)%", en)
+    if risen is not None and grown is not None:
+        should = band(ranks["2y"]) == "low" and 0 <= risen < grown
+        if told:
+            compare("price in a year", float(told[1]), risen, 1.1, "%")
+            compare("four-quarter revenue in a year", float(told[2]), grown, 1.6, "%")
+        if bool(told) != should and min(abs(risen), abs(risen - grown)) > 1:
+            say("WRONG", "a low verdict without a fall", f"report {'says' if told else 'does not say'} that the price rose less than revenue; price {risen:+.1f}%, revenue {grown:+.1f}%")
     r = row("must revenue grow")
     if r and s.quarter:
         ago = max((x["e"] for x in revenue if 350 <= (day(s.quarter) - day(x["e"])).days <= 380), default=None)
@@ -551,7 +565,7 @@ def check_growth_shares_promises(en: str, folder: Path, facts: dict) -> None:
         elif g["acquired"] and all(a.get("reason") is False for a in g["acquired"]):
             right, want = "or name them as a reason" in words, "that the purchases aren't named as a reason"
         elif not g["acquired"]:
-            right, want = "No recently bought company in it" in words, "that there is no recently bought company in it"
+            right, want = "names no purchase as a reason" in words or "No recently bought company in it" in words, "that no purchase is named as a reason"
         elif not bought or partly and math.ceil(exact) >= round(100 * (now / then - 1)):
             right, want = "doesn't say how much" in words, "that the amount isn't given"
         elif not partly:

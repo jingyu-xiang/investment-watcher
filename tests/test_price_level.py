@@ -190,6 +190,22 @@ class Confidence(unittest.TestCase):
         r = self.result([100.0 + i % 7 for i in range(1600)] + [200.0])
         self.assertEqual((set(r["bands"].values()), r["low_confidence"], r["near_edge"]), ({"high"}, False, False))
 
+    def test_days_with_a_purchase_only_in_the_share_count_lower_the_confidence(self):
+        closes = [100.0 + i % 7 for i in range(1600)] + [200.0]
+        days = [b["date"] for b in bars(closes)]
+        def result(first, last):
+            return pl.build("X", bars(closes), [], always(closes), gap={"name": "Bought Inc", "from": first, "to": last})
+        for r, name in ((result(days[-757], days[-757]), "Bought Inc"), (result(days[-770], days[-758]), None)):
+            self.assertEqual((r["purchase_gap"], r["low_confidence"], r["band"]), (name, bool(name), "high"))
+
+    def test_price_and_sales_against_a_year_ago(self):
+        row = lambda end, sales: {"quarter_end": end, "revenue_4q": sales}  # noqa: E731
+        self.assertAlmostEqual(pl.sales_change([row("2025-11-02", 60), row("2026-08-02", 90), row("2026-11-01", 105)]), 0.75)
+        self.assertIsNone(pl.sales_change([row("2026-08-02", 90), row("2026-11-01", 105)]))
+        self.assertIsNone(pl.sales_change([]))
+        self.assertAlmostEqual(self.result([50.0] * 100 + [100.0] * 252 + [110.0])["price_1y"], 0.1)
+        self.assertAlmostEqual(self.result([50.0] * 100 + [100.0] * 251 + [110.0])["price_1y"], 1.2)
+
     def test_near_edge(self):
         closes = [100.0 + i % 100 for i in range(800)]
         for price, near in ((135.5, True), (137.5, True), (139.5, False), (150.5, False), (160.5, False), (162.5, True)):

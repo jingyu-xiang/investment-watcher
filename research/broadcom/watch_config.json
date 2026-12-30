@@ -7,7 +7,7 @@
   "cdr_exchange": "TSX",
   "cdr_name": "Broadcom CDR (CAD Hedged), issued by CIBC",
   "cdr_listed": "2023-09 on Cboe Canada; moved to the TSX in December 2025 (Yahoo's AVGO.TO history starts 2025-12-22)",
-  "note": "The CDR tracks AVGO closely after a daily CAD hedge, so its moving-average picture mirrors AVGO's. To express an AVGO level in CDR terms, multiply it by (CDR price / AVGO price) taken at the same time. The CDR trades only during TSX hours (9:30-16:00 ET); on US holidays when the TSX is open it trades without a live AVGO price. Broadcom's fiscal year ends on the Sunday closest to October 31, so its fiscal Q1 ends around February 1. It gives revenue guidance for the next quarter only, so the growth that the price needs is counted from the last four quarters.",
+  "note": "The CDR tracks AVGO closely after a daily CAD hedge, so its moving-average picture mirrors AVGO's. To express an AVGO level in CDR terms, multiply it by (CDR price / AVGO price) taken at the same time. The CDR trades only during TSX hours (9:30-16:00 ET); on US holidays when the TSX is open it trades without a live AVGO price. Broadcom's fiscal year ends on the Sunday closest to October 31, so its fiscal Q1 ends around February 1. It gives total revenue guidance for the next quarter only, and for the fiscal year only its AI chip revenue (US$125 billion for fiscal 2027, on December 9, 2026), so the growth that the price needs is counted from the last four quarters.",
   "news": {
     "company": "Broadcom",
     "example_searches": [
@@ -39,6 +39,12 @@
       0.4,
       0.45
     ],
+    "purchase_gap": {
+      "name": "VMware",
+      "from": "2023-12-15",
+      "to": "2024-12-20",
+      "why": "The report of 2023-12-14 has the shares paid for VMware on its first page, but revenue only had four full quarters with VMware in the 10-K of 2024-12-20. On the days between, price-to-sales looks too high. As long as they are in a comparison, the verdict is marked low confidence."
+    },
     "discount_rates": [
       0.08,
       0.1,

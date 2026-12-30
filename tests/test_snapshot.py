@@ -267,7 +267,7 @@ class Layout(Case):
                 (None, "May include acquisitions: not looked into yet", "可能含收购来的，还没查"),
                 (dict(own(0.392, bought=0, open_=True), minor=True), "or name them as a reason", "带来多少营收没有说明，也没列为增长的原因"),
                 ({"missing": True}, "acquisitions can't be said: the new", "是不是含收购来的说不准"),
-                (own(0.392, bought=0, any_=False), "One quarter only. No recently bought company in it", "只是一个季度；里面没有近期收购的公司"),
+                (own(0.392, bought=0, any_=False), "One quarter only. The company names no purchase as a reason", "只是一个季度；公司没有把收购列为增长的原因"),
                 (own(0.2498, open_=True, reported=[0.245]), "One quarter only, with acquisitions. With C and D in both years, the fiscal year to 2026-07 grew +17% (+24% as reported)",
                  "只是一个季度，含收购来的。把 C 和 D 两年都算进去，到 2026-07 的财年是 +17%（公布的是 +24%）"),
                 (own(0.386, open_=True), "acquisitions; the company doesn't say how much", "公司没说有多少"),              # a limit of +39% says nothing next to +39%
@@ -371,6 +371,31 @@ class Layout(Case):
             self.assertEqual("便宜可能有原因" in self.s.call("--notify"), expected is not None, change)
             if expected:
                 self.assertIn(expected, en)
+
+    def test_a_check_that_only_last_year_triggered_is_no_reason_to_be_cheap(self):
+        look = [{"short": "where the profit comes from", "status": "LOOK CLOSER", "year_ago_only": True}, {"short": "customer concentration", "status": "LOOK CLOSER"}]
+        self.s.level = dict(copy.deepcopy(LEVEL), band="low", latest_growth=0.4, checks=look)
+        self.s.run()
+        en, _ = self.halves(self.s.write())
+        self.assertIn("> It may be cheap for a reason: the quarterly report says to look closer at customer concentration.", en)
+        self.assertIn("2 of 2 checks need a closer look", en)
+
+    def test_a_low_verdict_without_a_fall_says_so(self):
+        for change, expected in (({"price_1y": 0.13, "sales_1y": 0.667}, True), ({"price_1y": -0.01, "sales_1y": 0.667}, False),
+                                 ({"price_1y": 0.13, "sales_1y": 0.1}, False), ({"price_1y": 0.13, "sales_1y": None}, False),
+                                 ({"band": "normal", "price_1y": 0.13, "sales_1y": 0.667}, False), ({}, False)):
+            self.s.level = dict(copy.deepcopy(LEVEL), **{"band": "low", **change})
+            self.s.run()
+            en, zh = self.halves(self.s.write())
+            self.assertEqual("the price is +13% from a year ago, but revenue over four quarters is +67%." in en, expected, change)
+            self.assertEqual("比一年前 +13%，但近四季的营收 +67%，涨得更快。" in zh, expected, change)
+
+    def test_the_doubt_names_the_purchase_only_when_the_windows_agree(self):
+        for bands, expected in ((dict.fromkeys(("1y", "2y", "3y"), "low"), "the shares paid for Bought Inc but not all of its sales"),
+                                ({"1y": "low", "2y": "low", "3y": "normal"}, "comparisons don't agree")):
+            self.s.level = dict(copy.deepcopy(LEVEL), band="low", bands=bands, purchase_gap="Bought Inc")
+            self.s.run()
+            self.assertIn(expected, self.halves(self.s.write())[0])
 
     def test_too_little_history_and_failed_steps(self):
         self.s.level.update(band=None, bands={"1y": None, "2y": None, "3y": None}, pct={"1y": None, "2y": None, "3y": None},

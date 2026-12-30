@@ -12,8 +12,8 @@
     {
       "date": "2027-03",
       "confirmed": false,
-      "en": "Results of fiscal Q1 2027 (last year: March 4, 2026)",
-      "zh": "2027 财年第 1 季财报（去年是 2026 年 3 月 4 日）",
+      "en": "Results of fiscal Q1 2027 (Q1 of last fiscal year: March 4, 2026)",
+      "zh": "2027 财年第 1 季财报（上一财年同季：2026 年 3 月 4 日）",
       "source": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000011/avgo-02012026x8kxex99.htm"
     },
     {
@@ -33,8 +33,8 @@
     {
       "date": "2027-04",
       "confirmed": false,
-      "en": "Shareholder meeting (last year: April 20, 2026)",
-      "zh": "股东大会（去年是 2026 年 4 月 20 日）",
+      "en": "Shareholder meeting (the last one: April 20, 2026)",
+      "zh": "股东大会（上次是 2026 年 4 月 20 日）",
       "source": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000039/avgo-20260420.htm"
     }
   ]

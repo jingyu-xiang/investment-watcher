@@ -85,6 +85,8 @@ TEXT = {
         "cdr_day": "{cdr} (on {date})", "cdr_missing": "not available in this run",
         "why": "> Low confidence: {}.", "why_split": "the 1, 2 and 3-year comparisons don't agree",
         "why_short": "there isn't enough history for all three comparisons",
+        "why_gap": "for a while the past figures had the shares paid for {} but not all of its sales, so older days look too expensive",
+        "risen_less": "> Low for its sales, not because the shares fell over the year: the price is {} from a year ago, but revenue over four quarters is {}.",
         "cheap": "> It may be cheap for a reason: {}.", "cheap_join": "; ",
         "cheap_revenue": "the latest quarter's revenue is {} from a year earlier", "cheap_checks": "the quarterly report says to look closer at {}",
         "part1": "## 1. What the data says", "head": ["Question", "Data", "What it means"],
@@ -100,7 +102,7 @@ TEXT = {
         "growth_if": "If free cash flow goes from {m0}% (the last four quarters) to {m1}% of revenue{same}. ", "growth_same": "; about {g}% a year if it stays at {m0}%",
         "growth_na": "A figure for it is missing, or can't be used for this calculation",
         "from_guidance": "Counted from the company's revenue guidance for fiscal {}, so growth up to then is in it already. ", "from_quarters": "Counted from the revenue of the last four quarters. ",
-        "q_own": "How fast does revenue grow?", "own": "{} in the latest quarter, on a year earlier", "own_none": "One quarter only. No recently bought company in it",
+        "q_own": "How fast does revenue grow?", "own": "{} in the latest quarter, on a year earlier", "own_none": "One quarter only. The company names no purchase as a reason",
         "own_missing": "One quarter only. Whether it includes acquisitions can't be said: the new company figures couldn't be downloaded",
         "own_minor": "One quarter only. It bought companies in that time. It doesn't say how much revenue came with them, or name them as a reason for the growth",
         "own_unchecked": "One quarter only. May include acquisitions: not looked into yet", "own_unknown": "One quarter only. Includes acquisitions; the company doesn't say how much",
@@ -150,6 +152,8 @@ TEXT = {
         "cdr_day": "{cdr}（{date}）", "cdr_missing": "这次没有取到",
         "why": "> 把握低：{}。", "why_split": "和 1 年、2 年、3 年比，结论不一致",
         "why_short": "历史太短，凑不齐三段比较",
+        "why_gap": "收购 {} 之后有一段时间，股数算上了新发的股票，营收却还没算全，所以那段日子显得偏贵",
+        "risen_less": "> 偏低不是因为这一年股价跌了：比一年前 {}，但近四季的营收 {}，涨得更快。",
         "cheap": "> 便宜可能有原因：{}。", "cheap_join": "；",
         "cheap_revenue": "最近一季营收同比 {}", "cheap_checks": "季度报告提醒要细看{}",
         "part1": "## 1. 数据怎么说", "head": ["问题", "数据", "说明"],
@@ -164,7 +168,7 @@ TEXT = {
         "growth_if": "前提是自由现金流从营收的 {m0}%（最近四季）变为 {m1}%{same}。", "growth_same": "；如果一直是 {m0}%，要每年约 {g}%",
         "growth_na": "缺少需要的数据，或者数字不适合这样算",
         "from_guidance": "从公司对 {} 财年的营收预期往后算，那年的增长已算在内。", "from_quarters": "从最近四季的营收往后算。",
-        "q_own": "营收实际长多快？", "own": "最近一季同比 {}", "own_none": "只是一个季度；里面没有近期收购的公司",
+        "q_own": "营收实际长多快？", "own": "最近一季同比 {}", "own_none": "只是一个季度；公司没有把收购列为增长的原因",
         "own_missing": "只是一个季度；是不是含收购来的说不准，这次没下载到新的公司数据",
         "own_minor": "只是一个季度；这期间收购了公司，带来多少营收没有说明，也没列为增长的原因",
         "own_unchecked": "只是一个季度；可能含收购来的，还没查", "own_unknown": "只是一个季度；含收购来的，公司没说有多少",
@@ -492,8 +496,18 @@ def read_notes(path: Path, thesis: dict | None, today: dt.date) -> dict:
 
 # --------------------------------------------------------------- layout
 
-def check_names(level: dict, status: str, T: dict) -> list[str]:
-    return [T["checks"].get(c["short"], c["short"]) for c in level.get("checks") or [] if c["status"] == status]
+def check_names(level: dict, status: str, T: dict, now_only: bool = False) -> list[str]:
+    """now_only leaves out a check that only the quarter a year ago triggered."""
+    return [T["checks"].get(c["short"], c["short"]) for c in level.get("checks") or [] if c["status"] == status and not (now_only and c.get("year_ago_only"))]
+
+
+def risen_less(d: dict, T: dict) -> str | None:
+    """A low verdict sounds like a fall. If the price is up on the year, the verdict comes from revenue that grew faster."""
+    level = d["level"]
+    if not level or level["band"] != "low":
+        return None
+    price, sales = level.get("price_1y"), level.get("sales_1y")
+    return T["risen_less"].format(signed(price), signed(sales)) if price is not None and sales is not None and 0 <= price < sales else None
 
 
 def condition_names(d: dict, ids: list[str], lang: str, dated: bool = False) -> list[str]:
@@ -525,6 +539,8 @@ def doubt(d: dict, T: dict) -> str | None:
     level = d["level"]
     if not level or level["band"] is None or not level["low_confidence"]:
         return None
+    if len(set(level["bands"].values())) == 1:
+        return T["why_gap"].format(level["purchase_gap"])
     return T["why_short" if None in level["bands"].values() else "why_split"]
 
 
@@ -536,7 +552,7 @@ def cheap_reasons(d: dict, T: dict) -> list[str]:
     out = []
     if level.get("latest_growth") is not None and level["latest_growth"] < 0:
         out.append(T["cheap_revenue"].format(signed(level["latest_growth"])))
-    closer = check_names(level, LOOK, T)
+    closer = check_names(level, LOOK, T, now_only=True)
     if closer:
         out.append(T["cheap_checks"].format(T["join"].join(closer)))
     return out
@@ -694,6 +710,8 @@ def render(d: dict, notes: dict, dates: tuple[list[dict], str | None], matters: 
     why, reasons = doubt(d, T), cheap_reasons(d, T)
     if why:
         out += ["", T["why"].format(why)]
+    if risen_less(d, T):
+        out += ["", risen_less(d, T)]
     if reasons:
         out += ["", T["cheap"].format(T["cheap_join"].join(reasons))]
 
