@@ -48,6 +48,7 @@ from run_watch import enabled_stocks  # noqa: E402
 
 OTHER_SHARE = 0.25           # check 1: other items at this share of operating income or more ...
 TAX_RATE_MAX = 0.40          # ... or a tax rate above this, or below zero ...
+OUTSIDE = 0.10               # profit from outside the main business is named next to the cash from this share of profit before tax on
 ONE_OFF_REVENUE = 0.02       # ... if the amount is at least this share of revenue; also for one-offs in operating income
 MARGIN_MOVE = 5              # check 1: points the operating margin may move in a year before the report asks for the reason
 USUAL_TAX = 0.21             # the US federal rate, to take one-off items out of profit
@@ -118,10 +119,11 @@ def off_the_main_business(s: dict, now: dict) -> bool:
 
 
 def without_one_offs(s: dict, items: list[dict]) -> tuple[float, float]:
-    """Operating income and profit without the one-off items the filing names. Items before tax are taxed at the usual rate."""
+    """Operating income and profit without the one-off items the filing names. Items before tax are taxed at the usual rate,
+    except those that don't change the tax, such as most fines."""
     part = lambda line: sum(i["usd"] for i in items if i["line"] == line)  # noqa: E731
-    before_tax = part("operating") + part("other")
-    return s["operating"] - part("operating"), s["net"] - before_tax * (1 - USUAL_TAX) - part("tax")
+    after_tax = sum(i["usd"] * (1 - USUAL_TAX if i.get("deductible", True) else 1) for i in items if i["line"] != "tax")
+    return s["operating"] - part("operating"), s["net"] - after_tax - part("tax")
 
 
 def change(now: float, ago: float) -> str:
@@ -168,8 +170,14 @@ def check_profit_source(q: dict, ends: list[str], notes: dict | None) -> dict:
         if then:
             op0, net0 = without_one_offs(then, [i for i in items if i["quarter"] == ago])
             text = (f"Without them: operating income {usd(op)}, against {usd(op0)} a year ago ({change(op, op0)}); "
-                    f"profit about {usd(net)}, against {usd(net0)} ({change(net, net0)}).")
-        details += ["", text + f" Items before tax are counted after {100 * USUAL_TAX:.0f}% tax."]
+                    f"profit about {usd(net)}, against {usd(net0)} ({change(net, net0)}); "
+                    f"operating margin {100 * op / now['revenue']:.1f}%, against {100 * op0 / then['revenue']:.1f}%.")
+            if min(op, op0, net, net0) > 0:
+                finding += f" **Without the one-off items below: operating income {change(op, op0)}, profit about {change(net, net0)}.**"
+            else:
+                finding += f" **Without the one-off items below: operating income {usd(op)}, against {usd(op0)}; profit about {usd(net)}, against {usd(net0)}.**"
+        untaxed = " Fines and other items that don't lower the tax are counted in full." if any(not i.get("deductible", True) for i in items) else ""
+        details += ["", text + f" Items before tax are counted after {100 * USUAL_TAX:.0f}% tax.{untaxed}"]
     reason = (notes or {}).get("margin")
     moved = 100 * (now["operating"] / now["revenue"] - then["operating"] / then["revenue"]) if then else 0
     if reason:
@@ -207,7 +215,13 @@ def own_growth(q: dict, ends: list[str], notes: dict | None) -> dict | None:
     own, open_ = (now - bought) / ago - 1, any(a["usd"] is None or a.get("at_least") for a in g["acquired"])
     if t and (not open_ or own < t["rate"]):
         t = None
-    return {"now": now, "ago": ago, "growth": now / ago - 1, "bought": bought, "own": own, "any": bool(g["acquired"]), "open": open_, "together": t}
+    return {"now": now, "ago": ago, "growth": now / ago - 1, "bought": bought, "own": own, "any": bool(g["acquired"]), "open": open_, "together": t,
+            "minor": bool(g["acquired"]) and all(map(not_a_reason, g["acquired"]))}
+
+
+def not_a_reason(a: dict) -> bool:
+    """True for a purchase that the company doesn't name as a reason for the growth, and whose revenue it doesn't give."""
+    return a.get("reason") is False
 
 
 def own_growth_named(r: dict | None) -> str:
@@ -219,6 +233,8 @@ def own_growth_named(r: dict | None) -> str:
                 f"{r['together']['year_end']}")
     if not r["any"]:
         return f"That is {100 * r['growth']:+.1f}% in the latest quarter, with no recent purchase in it"
+    if r["minor"]:
+        return f"That is {100 * r['growth']:+.1f}% in the latest quarter; the company also bought others, but doesn't name them as a reason"
     if not r["bought"]:
         return f"The latest quarter's {100 * r['growth']:+.1f}% includes acquisitions, and the company doesn't say how much"
     return f"In the latest quarter that is {'at most' if r['open'] else 'about'} {100 * r['own']:+.1f}%"
@@ -236,7 +252,8 @@ def check_growth_source(q: dict, ends: list[str], notes: dict | None) -> dict:
     finding = f"Revenue {usd(r['now'])}, against {usd(r['ago'])} a year ago ({100 * r['growth']:+.1f}%)."
     if added <= 0:
         finding += " There was no growth."
-    known, unknown = ([a["name"] for a in g["acquired"] if (a["usd"] is None) == missing] for missing in (False, True))
+    known, unknown = ([a["name"] for a in g["acquired"] if (a["usd"] is None) == missing and not not_a_reason(a)] for missing in (False, True))
+    minor = [f"{a['name']} (on {a['closed']})" for a in g["acquired"] if not_a_reason(a)]
     if known:
         share = f", {100 * r['bought'] / added:.0f}% of what was added" if added > 0 else ""
         least = any(a.get("at_least") for a in g["acquired"])
@@ -244,6 +261,8 @@ def check_growth_source(q: dict, ends: list[str], notes: dict | None) -> dict:
                     f"Without that: {'at most ' if r['open'] else ''}{100 * r['own']:+.1f}%.")
     if unknown:
         finding += f" The company also names {' and '.join(unknown)} as a reason, without saying how much revenue came with it."
+    if minor:
+        finding += f" The company bought {' and '.join(minor)}. It doesn't name {'them' if len(minor) > 1 else 'it'} as a reason for the growth, and doesn't say how much revenue came with {'them' if len(minor) > 1 else 'it'}."
     if not g["acquired"]:
         finding += " The company names no acquisition behind it."
     t = r["together"]
@@ -271,6 +290,16 @@ def check_cash_conversion(q: dict, ends: list[str]) -> dict:
     quarter_low = q_profit > 0 > q_cash
     finding = (f"Last four quarters: profit {usd(profit)}, cash from operations {usd(cash)}. "
                f"Latest quarter: profit {usd(q_profit)}, cash from operations {usd(q_cash)}.")
+    steps = [profit_steps(q, e) for e in last4]
+    if profit > 0 and all(steps):
+        main, outside, credit = (sum(s[k] for s in steps) for k in ("operating", "other", "tax"))
+        parts = [f"{usd(outside)} from outside the main business, before tax, such as interest and gains on shares it owns"] if outside > 0 and outside >= OUTSIDE * (main + outside) else []
+        parts += [f"{usd(credit)} of tax credits"] if credit > 0 else []
+        if parts:
+            finding += f" The profit includes {' and '.join(parts)}. Such amounts often aren't cash."
+        if parts and profit > main:
+            finding += (f" The main business {'earned ' + usd(main) if main > 0 else 'lost ' + usd(-main)} before tax, so a price-to-earnings ratio based on this profit "
+                        "makes the stock look cheaper than its business is.")
     return check(name, LOOK if year_low or quarter_low else OK, finding, why, follow)
 
 
@@ -286,6 +315,11 @@ def check_cash_left(q: dict, ends: list[str]) -> dict:
     left = cash - capex - stock
     finding = (f"Last four quarters: {usd(cash)} from operations, minus {usd(capex)} invested, minus {usd(stock)} of stock pay, "
                f"leaves {usd(left)}.")
+    free = [q["operating_cash_flow"][e] - q["capex"][e] for e in last4]
+    burning = next((n for n, v in enumerate(reversed(free)) if v >= 0), len(free))
+    if burning:
+        which = "the latest quarter" if burning == 1 else f"each of the last {burning} quarters"
+        finding += f" Free cash flow, before stock pay, was negative in {which} ({', '.join(usd(v) for v in free[-burning:])})."
     return check(name, LOOK if left < 0 else OK, finding, why, follow)
 
 
@@ -411,11 +445,12 @@ def check_promises(q: dict, ends: list[str], notes: dict | None) -> dict:
     dated = [d for d in p["due"] if d["by"]]
     if dated:
         most = max(dated, key=lambda d: d["usd"])
-        finding += f" The most in one year: {usd(most['usd'])}, in the fiscal year to {most['by']}."
+        only = len(dated) == 1 and len(p["due"]) > 1        # the years after it are given as one sum, and may hold more
+        finding += f" {usd(most['usd'])} of it falls in the year to {most['by']}." if only else f" The most in one year: {usd(most['usd'])}, in the year to {most['by']}."
     if free is not None and free < 0:
         finding += f" The company also burned cash in these four quarters: {usd(free)} of free cash flow."
     rest = lambda d: d["by"] and (dt.date.fromisoformat(d["by"]) - dt.date.fromisoformat(ends[-1])).days < 300  # noqa: E731
-    details = ["| Fiscal year to | To be paid in it |", "|---|---|"] + [f"| {d['by'] or 'later'}{' (what is left of it)' if rest(d) else ''} | {usd(d['usd'])} |" for d in p["due"]] + [""] if p["due"] else []
+    details = ["| Year to | To be paid in it |", "|---|---|"] + [f"| {d['by'] or 'later'}{' (what is left of it)' if rest(d) else ''} | {usd(d['usd'])} |" for d in p["due"]] + [""] if p["due"] else []
     details += [f"What for: {p['what']} {link(p)}"]
     large = bool(costs) and p["total"] >= PROMISED_YEARS * costs
     burning = bool(costs) and free is not None and free < 0 and p["total"] >= PROMISED_LOSING * costs
@@ -484,6 +519,8 @@ def check_parts(g: dict, where: str, quarter_end: str) -> None:
         for k in ("now", "ago"):
             full_amount(p[k], f"{where}, {p['name']}: {k}")
     for a in g["acquired"]:
+        if not_a_reason(a) and a["usd"] is not None:
+            raise ValueError(f"{where}, {a['name']}: reason is false only for a purchase that the company neither names as a reason nor gives an amount for")
         if a["usd"] is None and "ago_usd" in a:
             raise ValueError(f"{where}, {a['name']}: ago_usd says nothing without usd. Leave it out")
         if a["usd"] is not None:
@@ -564,6 +601,8 @@ def check_one_off(i: dict, where: str, quarter_end: str) -> None:
         raise ValueError(f"{where}: line must be operating, other or tax")
     if not isinstance(i["usd"], (int, float)) or abs(i["usd"]) < 1e6:
         raise ValueError(f"{where}: usd must be the full amount in US$, not in millions; plus raises profit, minus lowers it")
+    if i.get("deductible", True) is not True and i["line"] == "tax":
+        raise ValueError(f"{where}: deductible: false is for an item before tax")
     check_reason(i, where)
 
 

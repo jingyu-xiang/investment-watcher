@@ -77,6 +77,7 @@ def write_note(snap_dir: Path, text: str, when: dt.datetime) -> str:
 
 
 WAIT_FOR_TODAY = 6  # tries, retry_wait seconds apart (3 minutes), for today's first prices after the open or a close that Yahoo left out
+WAIT_IN_ALL = 8  # tries for all stocks together (4 minutes), besides one for each stock: the routine gives the whole run 10 minutes
 NOT_YET = "the market is open, but Yahoo has no prices for today yet"
 EARLY_MINUTES = 5  # a run scheduled at the time of the odds may start a little early
 
@@ -98,10 +99,10 @@ def check_due(path: Path, today: dt.date) -> bool:
 
 def watch_stock(slug: str, research: Path, data_dir: str, out_root: Path, env: dict, retry_wait: float = 30,
                 allow_closed: bool = False, runner=run_tool, now: dt.datetime | None = None, logger=append_log,
-                odds_at: str = "15:30") -> dict:
+                odds_at: str = "15:30", waits: list[int] | None = None) -> dict:
     """Run every step for one stock and leave the outcome in <out>/<slug>/run.json."""
     now = now or to_et(dt.datetime.now().astimezone())
-    res = run_steps(slug, research, data_dir, out_root, env, retry_wait, allow_closed, runner, now, logger, odds_at)
+    res = run_steps(slug, research, data_dir, out_root, env, retry_wait, allow_closed, runner, now, logger, odds_at, waits)
     out = out_root / slug
     for leftover in ("notes.json", "message.json"):  # from an earlier run into the same folder
         (out / leftover).unlink(missing_ok=True)
@@ -110,7 +111,7 @@ def watch_stock(slug: str, research: Path, data_dir: str, out_root: Path, env: d
 
 
 def run_steps(slug: str, research: Path, data_dir: str, out_root: Path, env: dict, retry_wait: float, allow_closed: bool,
-              runner, now: dt.datetime, logger, odds_at: str) -> dict:
+              runner, now: dt.datetime, logger, odds_at: str, waits: list[int] | None = None) -> dict:
     cfg_path = research / slug / "watch_config.json"
     cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
     tk, cdr = cfg["underlying"], cfg.get("cdr_yahoo_symbol")
@@ -140,6 +141,10 @@ def run_steps(slug: str, research: Path, data_dir: str, out_root: Path, env: dic
 
     for attempt in range(1 + WAIT_FOR_TODAY):
         if attempt:
+            if waits is not None and attempt > 1:       # every stock gets one more try, whatever the others used up
+                if not waits[0]:
+                    return no_data(error)
+                waits[0] -= 1
             time.sleep(retry_wait)
         if tool("technicals.py", *underlying, out_name="underlying") != 0:
             error = last_line(out / "underlying.txt")
@@ -235,8 +240,9 @@ def main() -> None:
     watchlist = json.loads(Path(a.watchlist).read_text(encoding="utf-8"))
     out_root = Path(a.out)
     out_root.mkdir(parents=True, exist_ok=True)
+    waits = [WAIT_IN_ALL]
     results = [watch_stock(slug, Path(a.research_dir), a.data_dir, out_root, env, a.retry_wait, a.allow_closed, now=started,
-                           odds_at=a.odds_at)
+                           odds_at=a.odds_at, waits=waits)
                for slug in enabled_stocks(watchlist, a.only)]
     text = summary(results, started)
     if hasattr(sys.stdout, "reconfigure"):

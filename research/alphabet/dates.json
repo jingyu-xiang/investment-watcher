@@ -1,0 +1,34 @@
+{
+  "note": "Upcoming dates shown in the snapshots, updated by the routine in the first run of each week. date is YYYY-MM-DD, or YYYY-MM when only the month is known. Every date needs the address of the page it came from.",
+  "checked": "2026-12-29",
+  "dates": [
+    {
+      "date": "2027-01-27",
+      "confirmed": true,
+      "en": "Fed interest-rate decision",
+      "zh": "美联储利率决定",
+      "source": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+    },
+    {
+      "date": "2027-01-28",
+      "confirmed": true,
+      "en": "Appeals court hears the Search monopoly case",
+      "zh": "上诉法院开庭审理搜索垄断案",
+      "source": "https://newzino.com/story/google-search-monopoly-remedies-2026"
+    },
+    {
+      "date": "2027-02",
+      "confirmed": false,
+      "en": "Q4 2026 results (the last one: February 4, 2026)",
+      "zh": "2026 年第 4 季财报（上一次是 2026 年 2 月 4 日）",
+      "source": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000012/googexhibit991q42025.htm"
+    },
+    {
+      "date": "2027-03-17",
+      "confirmed": false,
+      "en": "Fed interest-rate decision",
+      "zh": "美联储利率决定",
+      "source": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+    }
+  ]
+}

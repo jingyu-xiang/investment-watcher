@@ -1,0 +1,34 @@
+{
+  "note": "Why the owner is interested in this stock, and what would prove each reason wrong. The snapshots show these points next to the news. Only the owner changes this file. Set status to \"final\" to drop the word \"draft\" from the snapshots.",
+  "status": "final",
+  "points": [
+    {
+      "id": 1,
+      "en": "Demand for AI keeps Google Cloud growing fast",
+      "zh": "AI 需求让谷歌云继续高速增长",
+      "broken_if_en": "Google Cloud's revenue grows less than 40% from a year earlier",
+      "broken_if_zh": "谷歌云的营收同比增长低于 40%"
+    },
+    {
+      "id": 2,
+      "en": "Search keeps growing even though people also ask AI assistants",
+      "zh": "就算大家也去问 AI 助手，搜索业务仍在增长",
+      "broken_if_en": "revenue from Search grows less than 5% from a year earlier for two quarters in a row",
+      "broken_if_zh": "搜索业务的营收连续两个季度同比增长低于 5%"
+    },
+    {
+      "id": 3,
+      "en": "The heavy spending on data centers brings in more and more cash",
+      "zh": "大笔投入数据中心，能带来越来越多的现金",
+      "broken_if_en": "cash from operations over the last four quarters is lower than a year earlier",
+      "broken_if_zh": "最近四季的经营现金流比一年前少"
+    },
+    {
+      "id": 4,
+      "en": "The court cases don't shake its Search business",
+      "zh": "官司不会动摇它的搜索业务",
+      "broken_if_en": "a court orders the sale of Chrome or Android, or bans paying for the default search spot, even if an appeal is open",
+      "broken_if_zh": "法院下令卖掉 Chrome 或安卓，或者禁止它花钱买默认搜索位置，不用等上诉结束"
+    }
+  ]
+}

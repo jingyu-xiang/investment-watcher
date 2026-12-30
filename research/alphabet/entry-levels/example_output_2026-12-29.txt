@@ -1,0 +1,14 @@
+GOOGL dip levels - anchored on last completed session: 2026-12-29 close US$285.55
+Typical daily move (1 sigma, last 252 sessions): 2.2% | CDR GOOG.TO C$44.56, ratio 0.15605 C$ per US$ of GOOGL
+Chance figures = share of past sessions (2005-08-18 to 2026-12-29) when a level that deep was reached within N sessions; model = random-walk cross-check.
+
+  level        GOOGL US$   CDR C$  below | reached within 10 / 20 / 60 sessions | model 20d | next session | if missed: price 20 sessions later (median)
+  0.5 sigma       282.41    44.07   1.1% |           78% / 83% / 89% |      91% |          45% |    +7.4%
+  1 sigma         279.27    43.58   2.2% |           63% / 72% / 81% |      82% |          21% |    +6.7%
+  1.5 sigma       276.13    43.09   3.3% |           50% / 62% / 74% |      73% |          10% |    +6.2%  <- your condition
+  2 sigma         272.99    42.60   4.4% |           40% / 52% / 67% |      65% |           5% |    +5.7%
+  3 sigma         266.72    41.62   6.6% |           26% / 39% / 56% |      49% |           1% |    +4.7%
+
+  Your dip rule (k=1.5) re-sets every session from the previous close, so it is met more often than a fixed level: on 10% of past sessions (about 2 a month), and at least once within 10 / 20 / 60 sessions in 51% / 72% / 95% of cases.
+
+Base rate (20-session window, unfilled orders bought at the market at the end): versus buying at the reference close, waiting for these levels was cheaper in 48-83% of cases, but cost +0.5% to +1.4% on average, because the missed rallies were bigger than the dips. This is information, not a recommendation.

@@ -140,7 +140,7 @@ class Layout(Case):
         self.assertTrue(zh.startswith("# Alpha（AAA）：正常，继续观察（把握低）\n"))
         self.assertIn("By this measure, dearer than on 56% of days in the past 2 years (1 year: 17%, 3 years: 71%, so they don't agree) |", en)
         self.assertIn("about US$93 (C$7.44) and US$245 (C$19.60)", en)              # 16 / 200, the last day both traded
-        self.assertIn("If free cash flow goes from 11% to 20% of revenue; about 35% a year if it stays at 11%", en)
+        self.assertIn("If free cash flow goes from 11% (the last four quarters) to 20% of revenue; about 35% a year if it stays at 11%", en)
         self.assertIn("（日常波动的 2 倍）？ | US$200.00（C$20.00），比上一个收盘价低 10.0% | 过去有 67% 的情况在 20 个交易日内跌到过。"
                       "但算上没等到的，等待比直接买平均贵 4.7% |", zh)                       # the owner's own dip size
         self.assertIn("It doesn't say the price will rise or fall", en)
@@ -262,6 +262,7 @@ class Layout(Case):
         most = ("at most +25% without them, the real figure is lower", "含收购来的；不算的话最多 +25%，实际更低")
         for given, en_text, zh_text in (
                 (None, "May include acquisitions: not looked into yet", "可能含收购来的，还没查"),
+                (dict(own(0.392, bought=0, open_=True), minor=True), "or name them as a reason", "带来多少营收没有说明，也没列为增长的原因"),
                 ({"missing": True}, "acquisitions can't be said: the new", "是不是含收购来的说不准"),
                 (own(0.392, bought=0, any_=False), "One quarter only. No recently bought company in it", "只是一个季度；里面没有近期收购的公司"),
                 (own(0.2498, open_=True, reported=[0.245]), "One quarter only, with acquisitions. With C and D in both years, the fiscal year to 2026-07 grew +17% (+24% as reported)",

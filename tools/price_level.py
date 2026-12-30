@@ -75,10 +75,20 @@ def cover_shares(facts: dict) -> dict[str, float]:
     return {x["filed"]: float(x["val"]) for x in rows if x["form"].split("/")[0] in sec_facts.REPORT_FORMS and x["val"]}
 
 
+def balance_shares(facts: dict, end: str, day: str) -> tuple[float, str] | None:
+    """(shares outstanding on the balance sheet, the day that was filed), for a company that gives neither an average nor
+    a count on the first page for all its shares together: Alphabet, with three share classes, until July 2024."""
+    known = [x for x in sec_facts._rows(facts, "CommonStockSharesOutstanding") if x["filed"] <= day and x["val"]
+             and 0 <= (sec_facts._day(end) - sec_facts._day(x["end"])).days <= STALE_DAYS]
+    best = max(known, key=lambda x: (x["end"], x["filed"]), default=None)
+    return (float(best["val"]), best["filed"]) if best else None
+
+
 def filings_from(facts: dict) -> list[dict]:
     """What each report made known: revenue over the last four quarters and the share count, using only figures filed by
     that day. Later restatements therefore don't change earlier readings (Bloom restated 2018 and 2019, for example).
-    The share count is the one on the report's first page, or the average if that is missing or can't be right."""
+    The share count is the one on the report's first page, or the average if that is missing or can't be right, or else
+    the one on the balance sheet."""
     tags = [sec_facts._rows(facts, tag) for tag in sec_facts.CONCEPTS["revenue"][1]]
     averages = sorted((x for tag in sec_facts.SHARE_TAGS["shares"] for x in sec_facts._rows(facts, tag)), key=lambda x: x["filed"])
     covers, out = cover_shares(facts), []
@@ -93,6 +103,7 @@ def filings_from(facts: dict) -> list[dict]:
         count = average_shares([x for x in averages if x["filed"] <= day], four[-1])
         if day in covers and (count is None or 0.7 < covers[day] / count[0] < 1.4):
             count = covers[day], day
+        count = count or balance_shares(facts, four[-1], day)
         if count:
             row = {"quarter_end": four[-1], "filed": day, "revenue_4q": total, "shares": count[0], "shares_filed": count[1]}
             if not out or any(row[k] != out[-1][k] for k in ("quarter_end", "revenue_4q", "shares")):
@@ -203,7 +214,7 @@ def company_part(cfg: dict, notes_path: Path, price: float, day: str, facts: dic
             "latest_growth": q["revenue"][last] / ago - 1 if ago else None}
     notes = quarterly_report.notes_for(notes_path, last)
     checks, own = quarterly_report.run_checks(q, ends, notes), quarterly_report.own_growth(q, ends, notes)
-    part["own_growth"] = {k: own[k] for k in ("any", "own", "open", "bought", "together")} if own else None       # None: nobody has looked yet
+    part["own_growth"] = {k: own[k] for k in ("any", "own", "open", "bought", "together", "minor")} if own else None       # None: nobody has looked yet
     part["checks"] = [{"short": quarterly_report.SHORT[c["name"]], "status": c["status"]} for c in checks]
     try:
         figures = valuation.company_figures(tk, valuation.fetch_fundamentals(tk, facts), price, day)

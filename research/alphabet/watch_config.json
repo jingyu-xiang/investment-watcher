@@ -1,0 +1,86 @@
+{
+  "name": "Alphabet",
+  "underlying": "GOOGL",
+  "benchmarks": "SPY,QQQ",
+  "cdr_ticker": "GOOG",
+  "cdr_yahoo_symbol": "GOOG.TO",
+  "cdr_exchange": "TSX",
+  "cdr_name": "Alphabet CDR (CAD Hedged), issued by CIBC",
+  "cdr_listed": "2021-08-11 on Cboe Canada (then the NEO Exchange); moved to the TSX in December 2025 (Yahoo's GOOG.TO history starts 2022-07-26)",
+  "note": "The CDR holds Alphabet's class C stock (GOOG, no votes); the snapshots follow class A (GOOGL). The two trade within about 2% of each other, and a GOOGL level is turned into CDR terms with the ratio of both prices on the same day. The CDR trades only during TSX hours (9:30-16:00 ET); on US holidays when the TSX is open it trades without a live price of the stock. Alphabet gives no revenue guidance, so the growth that the price needs is counted from the last four quarters.",
+  "news": {
+    "company": "Alphabet (Google)",
+    "example_searches": [
+      "Alphabet Google news <today's date>",
+      "Google Cloud OR Gemini OR TPU deal <month year>",
+      "why Alphabet stock moved <yesterday's and today's dates>"
+    ],
+    "material": [
+      "earnings, or a change in planned spending on data centers",
+      "large contracts for Google Cloud or its TPU chips",
+      "court or regulator decisions on Search, advertising technology, Google Play or Android",
+      "share sales, buybacks and large bond sales",
+      "purchases of companies",
+      "changes in Search use or ad sales because of AI assistants",
+      "executive changes",
+      "big moves in large technology stocks that clearly moved Alphabet"
+    ]
+  },
+  "fundamentals": {
+    "peers": [
+      "META",
+      "MSFT",
+      "AMZN"
+    ],
+    "fcf_margins": [
+      0.15,
+      0.2,
+      0.25
+    ],
+    "discount_rates": [
+      0.08,
+      0.1,
+      0.12
+    ]
+  },
+  "conditions_note": "Drafted on 2026-12-29 after the owner's conditions for BE and PANW; the owner can change them. Only the one-day drop differs: 4%, because it has come about 7 times a year on GOOGL since 2020, about as often as 10% on BE and 5% on PANW (see research/alphabet/entry-levels/README.md). To change the dip size, change only the number in \"k\" below. Report whether each is met; never turn them into a buy/sell recommendation. Evaluated by tools/conditions.py.",
+  "conditions": [
+    {
+      "id": "googl_rsi_below_30",
+      "label": "GOOGL RSI(14) below 30",
+      "short": "RSI<30",
+      "short_zh": "RSI 低于 30",
+      "type": "rsi_below",
+      "ticker": "GOOGL",
+      "value": 30
+    },
+    {
+      "id": "googl_drop_4pct",
+      "label": "GOOGL one-day drop of 4% or more",
+      "short": "4% drop day",
+      "short_zh": "单日跌 4% 以上",
+      "type": "day_change_at_or_below",
+      "ticker": "GOOGL",
+      "value": -4
+    },
+    {
+      "id": "googl_cross_above_5d",
+      "label": "GOOGL closes back above its 5-day average",
+      "short": "back above 5d avg",
+      "short_zh": "重新站上 5 日均线",
+      "type": "close_crosses_above_sma",
+      "ticker": "GOOGL",
+      "sma": 5
+    },
+    {
+      "id": "googl_dip_k_sigma",
+      "label": "GOOGL trades {k} typical daily moves (1-sigma) below the previous close",
+      "short": "{k}-sigma dip",
+      "short_zh": "比前一天收盘低 {k} 个日常波动",
+      "type": "dip_below_prev_close",
+      "ticker": "GOOGL",
+      "k": 1.5,
+      "cdr_ticker": "GOOG.TO"
+    }
+  ]
+}
