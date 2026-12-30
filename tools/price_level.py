@@ -177,7 +177,7 @@ def growth_inputs(cfg: dict, notes_path: Path, figures: dict) -> dict:
         if quarters:
             guidance = (quarterly_report.notes_for(notes_path, max(quarters)) or {}).get("guidance")
     return {"shares": figures["shares"], "net_debt": (figures["debt"] or 0) - (figures["cash"] or 0),
-            "revenue": (guidance["low"] + guidance["high"]) / 2 if guidance else figures["ttm_revenue"],
+            "revenue": (guidance["low"] + guidance["high"]) / 2 if guidance else figures["ttm_revenue"], "start": guidance["label"] if guidance else "four quarters",
             "fcf_margin_now": figures["ttm_fcf_margin"] or 0.0,
             "fcf_margin": statistics.median(settings.get("fcf_margins", [0.15, 0.20, 0.25])),
             "discount_rate": statistics.median(settings.get("discount_rates", [0.09, 0.11, 0.13]))}

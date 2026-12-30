@@ -198,10 +198,11 @@ class Growth(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             path = Path(d, "filing_notes.json")
             cfg = {"fundamentals": {"fcf_margins": [0.1, 0.3, 0.2], "discount_rates": [0.13, 0.09, 0.11]}}
-            self.assertEqual(pl.growth_inputs(cfg, path, self.FIGURES)["revenue"], 1000.0)
-            path.write_text(json.dumps({"quarters": {"2026-06-30": {"guidance": {"low": 1100, "high": 1300}}, "2027-03-31": {}}}))
             g = pl.growth_inputs(cfg, path, self.FIGURES)
-            self.assertEqual((g["revenue"], g["fcf_margin"], g["discount_rate"], g["net_debt"]), (1200, 0.2, 0.11, 30.0))
+            self.assertEqual((g["revenue"], g["start"]), (1000.0, "four quarters"))
+            path.write_text(json.dumps({"quarters": {"2026-06-30": {"guidance": {"low": 1100, "high": 1300, "label": "2026 revenue guidance"}}, "2027-03-31": {}}}))
+            g = pl.growth_inputs(cfg, path, self.FIGURES)
+            self.assertEqual((g["revenue"], g["fcf_margin"], g["discount_rate"], g["net_debt"], g["start"]), (1200, 0.2, 0.11, 30.0, "2026 revenue guidance"))
 
     def test_a_higher_price_assumes_more_growth(self):
         g = {"shares": 100.0, "net_debt": 0.0, "revenue": 1000.0, "fcf_margin_now": 0.1, "fcf_margin": 0.2, "discount_rate": 0.11}

@@ -383,6 +383,10 @@ def check_numbers(en: str, folder: Path, cfg: dict, s: Stock, cdr_bars: list[dic
             target, rate = st.median(setting["fcf_margins"]), st.median(setting["discount_rates"])
             fits, same = growth_that_fits(value, start, margin, target, rate), growth_that_fits(value, start, margin, margin, rate) if margin > 0 else None
             compare("cash margin today", number(r[1], r"from (-?\d+)% to"), 100 * margin, 0.6, "%")
+            if actual:
+                year = re.search(r"\b20\d\d\b", note["label"]) if note else None
+                want = f"guidance for fiscal {year[0]}. " if year else "revenue of the last four quarters. "
+                say("OK" if want in r[1] else "WRONG", "start of the growth in the price", f"expected \"{want}\"")
             compare("cash margin assumed", number(r[1], r"to (\d+)% of revenue"), 100 * target, 0.6, "%")
             if "if it stays" in r[1]:
                 compare("growth at today's margin", number(r[1], r"about (-?\d+)% a year if"), None if same is None else 100 * same, 1.1, "%")
@@ -516,11 +520,16 @@ def check_growth_shares_promises(en: str, folder: Path, facts: dict) -> None:
             whole[key] = total[1] if total else None
         if t and g["acquired"] and all(ago < a["closed"] <= t["year_end"] for a in g["acquired"]) and None not in whole.values():
             reported, rate = 100 * (whole["now"] / whole["ago"] - 1), 100 * (t["now"] / t["ago"] - 1)
-            right = t["year_end"][:7] in words and near(0, reported) and near(1, rate) and "both years" in words
-            want = f"{reported:+.1f}% as reported and {rate:+.1f}% with the bought companies in both years"
+            if not partly or exact < rate:                  # the quarter's own figure is exact, or lower
+                t = None
+        else:
+            t = None
+        if t:
+            right = t["year_end"][:7] in words and near(0, rate) and near(1, reported) and "in both years" in words and all(n in words for n in t["names"])
+            want = f"{rate:+.1f}% with {t['names']} in both years, {reported:+.1f}% as reported"
         elif not g["acquired"]:
-            right, want = words == "Nothing of it was bought", "that nothing was bought"
-        elif not bought:
+            right, want = "No recently bought company in it" in words, "that there is no recently bought company in it"
+        elif not bought or partly and math.ceil(exact) >= round(100 * (now / then - 1)):
             right, want = "doesn't say how much" in words, "that the amount isn't given"
         elif not partly:
             right, want = "about" in words and near(0, exact), f"about {exact:+.1f}%"

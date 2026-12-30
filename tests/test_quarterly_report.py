@@ -6,6 +6,7 @@ import os
 import sys
 import tempfile
 import unittest
+from functools import partial
 from pathlib import Path
 from unittest import mock
 
@@ -37,7 +38,7 @@ def growth(now, ago, *acquired, **extra):
                        "what": "More orders.", "source": SOURCE, **extra}}
 
 
-TOGETHER = {"year_end": "2026-06-30", "now": 12312e6, "ago": 10486e6, "source": SOURCE + "l"}
+TOGETHER = {"year_end": "2026-06-30", "now": 12312e6, "ago": 10486e6, "names": ["A", "B"], "source": SOURCE + "l"}
 
 
 def promises(total, *due):
@@ -67,8 +68,8 @@ class Checks(unittest.TestCase):
         self.assertIn(" US$400M of it came with A and B, 41% of what was added. Without that: +23.1%.", text(("A", 300e6), ("B", 100e6)))
         self.assertIn(" US$300M of it came with A, 31% of what was added. Without that: at most +27.1%. The company also names B", text(("A", 300e6), ("B", None)))
         self.assertTrue(text().endswith("(+39.2%). The company names no acquisition behind it."))
-        self.assertIn(f"With the bought companies counted in both years, revenue in the fiscal year to 2026-06-30 grew +17.4% ([source]({SOURCE}l)).", text(("A", 300e6), together=TOGETHER))
-        got = qr.check_growth_source(self.LONGER, sorted(self.LONGER["revenue"]), growth(3445e6, 2474e6, ("A", 300e6), together=TOGETHER))
+        self.assertIn(f"With A and B counted in both years, revenue in the fiscal year to 2026-06-30 grew +17.4% ([source]({SOURCE}l)).", text(("A", "300e6"), together=TOGETHER))
+        got = qr.check_growth_source(self.LONGER, sorted(self.LONGER["revenue"]), growth(3445e6, 2474e6, ("A", "300e6"), together=TOGETHER))
         self.assertIn("grew +17.4%, against +24.5% as reported ([source]", got["finding"])
         self.assertIn("| All | US$3.44B | US$2.47B | US$971M |", got["details"])
         shrinking = qr.check_growth_source(quarters(revenue=[100e6, 1, 1, 1, 90e6]), ENDS, growth(90e6, 100e6, ("B", 5e6)))["finding"]
@@ -80,25 +81,34 @@ class Checks(unittest.TestCase):
     def test_the_last_fiscal_year_counts_only_while_it_says_more_than_the_quarter(self):
         ends = sorted(self.LONGER["revenue"])
         def together(*closed, year_end="2026-06-30"):
-            g = growth(1, 1, *((f"B{i}", 5e6) for i in range(len(closed))), together={**TOGETHER, "year_end": year_end})
+            g = growth(1, 1, *((f"B{i}", "5e6") for i in range(len(closed))), together={**TOGETHER, "year_end": year_end})
             for a, day in zip(g["growth"]["acquired"], closed):
                 a["closed"] = day
             return qr.own_growth(self.LONGER, ends, g)["together"]
-        self.assertEqual({k: round(v, 3) if k != "year_end" else v for k, v in together("2026-02-11", "2026-01-29").items()}, {"year_end": "2026-06-30", "rate": 0.174, "reported": 0.245})
+        self.assertEqual({k: round(v, 3) if isinstance(v, float) else v for k, v in together("2026-02-11", "2026-01-29").items()}, {"year_end": "2026-06-30", "names": ["A", "B"], "rate": 0.174, "reported": 0.245})
         self.assertIsNone(together("2026-02-11", "2025-09-30"))                 # one was there at the end of the quarter a year ago
         self.assertIsNotNone(together("2025-10-01"))
         self.assertIsNone(together("2026-02-11", "2026-07-01"))                 # one was bought after that fiscal year, so those figures don't have it
         self.assertIsNone(together())                                           # nothing was bought
-        self.assertIsNone(qr.own_growth(quarters(revenue=[1, None, 1, 1, 1]), ENDS, growth(1, 1, ("B", 1e6), together=TOGETHER))["together"]["reported"])
+        self.assertIsNone(qr.own_growth(quarters(revenue=[1, None, 1, 1, 2]), ENDS, growth(1, 1, ("B", None), together=TOGETHER))["together"]["reported"])
+
+    def test_the_last_fiscal_year_never_hides_a_better_figure_of_the_quarter(self):
+        ends = sorted(self.LONGER["revenue"])
+        together = lambda *acquired: qr.own_growth(self.LONGER, ends, growth(1, 1, *acquired, together=TOGETHER))["together"]  # noqa: E731
+        self.assertIsNotNone(together(("B", "353e6")))                          # at most +25.0% in the quarter, +17.4% in the year
+        self.assertIsNotNone(together(("B", None)))
+        self.assertIsNone(together(("B", 353e6)))                               # the quarter's figure is exact
+        self.assertIsNotNone(together(("B", "540e6")))                          # at most +17.42%, against +17.41%
+        self.assertIsNone(together(("B", "541e6")))                             # at most +17.38%: the quarter's limit is the lower one
 
     def test_own_growth_in_words(self):
         q = quarters(revenue=[100e6, 1, 1, 1, 139e6])
         said = lambda *acquired, **extra: qr.own_growth_named(qr.own_growth(q, ENDS, growth(1, 1, *acquired, **extra)))  # noqa: E731
-        self.assertEqual(said(), "That is +39.0% in the latest quarter, with nothing bought")
+        self.assertEqual(said(), "That is +39.0% in the latest quarter, with no recent purchase in it")
         self.assertEqual(said(("B", 14e6)), "In the latest quarter that is about +25.0%")
         self.assertEqual(said(("B", "14e6")), "In the latest quarter that is at most +25.0%")
         self.assertEqual(said(("B", None)), "The latest quarter's +39.0% includes acquisitions, and the company doesn't say how much")
-        self.assertEqual(said(("B", 14e6), together=TOGETHER), "With the bought companies counted in both years, revenue grew +17.4% in the fiscal year to 2026-06-30")
+        self.assertEqual(said(("B", "14e6"), together=TOGETHER), "With A and B counted in both years, revenue grew +17.4% in the fiscal year to 2026-06-30")
         self.assertIn("hasn't been looked into yet", qr.own_growth_named(None))
 
     def test_own_growth(self):
@@ -298,7 +308,7 @@ class Notes(unittest.TestCase):
     def test_typing_mistakes_are_refused(self):
         self.assertEqual(self.read(customers([43, 26]))["customers"]["shares_pct"], [43, 26])
         for bad in (customers([0.43]), customers([60, 50]), {"customers": {"period": "Q3", "shares_pct": [43], "source": "https://blog.example"}},
-                    {"guidance": {"low": 5, "high": 4, "label": "x", "source": SOURCE}}):
+                    {"guidance": {"low": 5, "high": 4, "label": "2026 x", "source": SOURCE}}, {"guidance": {"low": 4, "high": 5, "label": "revenue guidance", "source": SOURCE}}):
             with self.assertRaises(ValueError):
                 self.read(bad)
 
@@ -326,7 +336,7 @@ class Notes(unittest.TestCase):
                           (growth(3e9, 2e9, ("B", -5e6)), "or null"), (growth(3e9, 2e9, ("B", 0)), "or null"), (change(parts=[]), "parts must list"), (change(what=""), "growth: what must"),
                           (bought(closed="2026-10-01"), "can't be after the quarter"), (bought(ago_usd=353e6), "ago_usd, if any, is smaller"), (bought(ago_usd=-2e6), "is smaller"),
                           (bought(ago_usd=100), "ago_usd must be the full"), (growth(3e9, 2e9, ("B", 2e9), ("C", 1.1e9)), "for a longer period"),
-                          (change(together={**TOGETHER, "now": 12312}), "together: now"), (change(together={**TOGETHER, "year_end": "2025-10-15"}), "last full fiscal year"),
+                          (change(together={**TOGETHER, "now": 12312}), "together: now"), (change(together={**TOGETHER, "names": []}), "names must list"), (change(together={**TOGETHER, "names": [None]}), "names must list"), (change(together={**TOGETHER, "year_end": "2025-10-15"}), "last full fiscal year"),
                           (change(together={**TOGETHER, "year_end": "2026-12-31"}), "last full fiscal year"), (change(together={**TOGETHER, "source": "https://x.y"}), "together: the source")):
             with self.assertRaisesRegex(ValueError, said):
                 self.read(bad)
@@ -356,12 +366,20 @@ class Notes(unittest.TestCase):
                 self.against_sec(growth(now, ago))
 
     def test_an_acquisition_counts_until_it_is_in_both_quarters(self):
-        def bought(closed, name="B"):
+        def bought(closed, name="B", **extra):
             g = growth(3445e6, 2474e6, (name, 5e6))
-            g["growth"]["acquired"][0]["closed"] = closed
+            g["growth"]["acquired"][0].update(closed=closed, **extra)
             return g
+        plain = bought
         self.assertEqual(qr.counts_from("2026-09-30"), "2025-08-16")                                            # the middle of the quarter a year ago
-        for day in ("2025-08-16", "2025-09-29", "2026-02-11"):
+        for day in ("2025-08-16", "2025-09-30", "2025-10-01", "2026-02-11"):
+            if day <= "2025-09-30":                                                                             # there for a part of the quarter a year ago
+                with self.assertRaisesRegex(ValueError, "Add ago_usd"):
+                    self.against_sec(plain(day))
+                self.against_sec(plain(day, usd=None))
+                bought = partial(plain, ago_usd=0)
+            else:
+                bought = plain
             self.against_sec(bought(day))
             self.against_sec(bought(day), bought(day))
             with self.assertRaisesRegex(ValueError, f"B, bought on {day}, is missing"):
@@ -372,7 +390,11 @@ class Notes(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "B, bought on"):
                 self.against_sec(growth(3445e6, 2474e6), bought(day), growth(1e9, 1e9))                         # the newest entry before this one counts
         with self.assertRaisesRegex(ValueError, "before 2025-08-16, so it is in both quarters"):
-            self.against_sec(bought("2025-08-15"))
+            self.against_sec(plain("2025-08-15"))
+        self.against_sec(plain("2025-08-15", ago_usd=2e6))                                                      # allowed if both amounts are known
+        self.against_sec(plain("2025-07-02", ago_usd=2e6))
+        with self.assertRaisesRegex(ValueError, "in both quarters"):
+            self.against_sec(plain("2025-07-01", ago_usd=2e6))                                                  # there for the whole quarter
         self.against_sec(growth(3445e6, 2474e6), bought("2025-08-15"))                                          # a year has passed: it may go
 
     def test_the_last_fiscal_year_is_no_use_after_a_purchase_in_the_one_before(self):
@@ -407,7 +429,7 @@ class Report(unittest.TestCase):
         self.assertIn("**2 of 8 checks need a closer look: cash behind the profit, customer concentration.**", text)
         self.assertIn(f"([source]({SOURCE}))", text)
         self.assertIn("\n\nLOOK CLOSER means that a fixed rule was triggered", text)
-        self.assertIn("not with growth that came with acquisitions. That is +0.0% in the latest quarter, with nothing bought. Then ask how likely that is to last.", text)
+        self.assertIn("not with growth that came with acquisitions. That is +0.0% in the latest quarter, with no recent purchase in it. Then ask how likely that is to last.", text)
         self.assertNotIn("Not checked:", text)
         self.assertIn("### Does the profit come from the main business?\n\nOK. Operating income US$0M, against US$0M a year ago (+0%).", text)
         self.assertIn("yet.\n\nWhy it matters: Operating income is", text)

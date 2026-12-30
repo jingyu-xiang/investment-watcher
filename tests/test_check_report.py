@@ -174,6 +174,9 @@ class CompanyChecks(unittest.TestCase):
         only_named = {"parts": [{"now": 139e6, "ago": 100e6}], "acquired": [{"name": "C", "usd": None}]}
         self.assertEqual(self.wrong(growth=only_named, own="Includes acquisitions; the company doesn't say how much"), [])
         self.assertEqual(self.wrong(growth=only_named, own="Includes acquisitions: at most +39% without them"), ["growth without acquisitions"])
+        tiny = {"parts": only_named["parts"], "acquired": [{"name": "B", "usd": 0.4e6}, *only_named["acquired"]]}                # +38.6%: no lower than the +39% shown
+        self.assertEqual(self.wrong(growth=tiny, own="Includes acquisitions; the company doesn't say how much"), [])
+        self.assertEqual(self.wrong(growth=tiny, own="Includes acquisitions: at most +39% without them"), ["growth without acquisitions"])
         self.assertEqual(self.wrong(tags={"WeightedAverageNumberOfSharesOutstandingBasic": [100e6] * 4 + [104e6]}), ["new shares"])
         self.assertEqual(self.wrong(promises={"total": 390e6}), ["promised payments"])                 # costs are 499 - 100 = 399
         self.assertEqual(self.wrong(promises={"total": 100e6}, tags={"NetCashProvidedByUsedInOperatingActivities": [1e6] * 5}), [])      # burning cash
@@ -189,7 +192,7 @@ class CompanyChecks(unittest.TestCase):
 
     def test_wrong_figures_are_noticed(self):
         for own in ("Includes acquisitions: about +25% without them", "Includes acquisitions: at most +24% without them", "Includes acquisitions: at most +26% without them",
-                    "Nothing of it was bought", "May include acquisitions: not looked into yet", "Includes acquisitions; the company doesn't say how much"):
+                    "No recently bought company in it", "May include acquisitions: not looked into yet", "Includes acquisitions; the company doesn't say how much"):
             self.assertEqual(self.wrong(own=own), ["growth without acquisitions"], own)
         self.assertEqual(self.wrong(growth={"parts": [{"now": 130e6, "ago": 100e6}], "acquired": [{"name": "B", "usd": 14.5e6}, {"name": "C", "usd": None}]}), ["parts of revenue"])
         self.assertEqual(self.wrong(tags={"PurchaseObligation": 500e6}), ["promised payments, total"])
@@ -204,7 +207,7 @@ class CompanyChecks(unittest.TestCase):
             self.assertEqual(self.wrong(growth=g, own=f"Includes acquisitions: {good} without them"), [], good)
             self.assertEqual(self.wrong(growth=g, own=f"Includes acquisitions: {bad} without them"), ["growth without acquisitions"], bad)
         none = {"parts": parts, "acquired": []}
-        self.assertEqual(self.wrong("new shares, promised payments", growth=none, own="Nothing of it was bought"), [])
+        self.assertEqual(self.wrong("new shares, promised payments", growth=none, own="No recently bought company in it"), [])
         self.assertEqual(self.wrong("new shares, promised payments", growth=none), ["growth without acquisitions"])
 
     def test_the_last_fiscal_year_with_the_bought_companies(self):
@@ -212,26 +215,30 @@ class CompanyChecks(unittest.TestCase):
         rows = [{"start": (cr.day(e) - cr.dt.timedelta(days=90)).isoformat(), "end": e, "val": v * 1e6, "filed": e, "form": "10-Q"} for e, v in zip(ends, (20, 20, 20, 20, 100, 25, 25, 25, 139))]
         year = [{"start": s, "end": e, "val": v * 1e6, "filed": e, "form": "10-K"} for s, e, v in (("2024-07-01", "2025-06-30", 80), ("2025-07-01", "2026-06-30", 100))]
         tags = {"Revenues": 1.0}
-        def wrong(closed, own, older=None):
-            g = {"parts": [{"now": 139e6, "ago": 100e6}], "acquired": [{"name": "B", "closed": closed, "usd": 14e6}],
-                 "together": {"year_end": "2026-06-30", "now": 117e6, "ago": 100e6}}
+        def wrong(closed, own, older=None, at_least=True, now=117e6):
+            g = {"parts": [{"now": 139e6, "ago": 100e6}], "acquired": [{"name": "B", "closed": closed, "usd": 14e6, "at_least": at_least}],
+                 "together": {"year_end": "2026-06-30", "names": ["B", "Other"], "now": now, "ago": 100e6}}
             with mock.patch(__name__ + ".tagged", side_effect=lambda v, real=tagged: {**real(v), "Revenues": {"units": {"USD": rows + year}}}):
                 return self.wrong(growth=g, own=own, tags=tags, promises={"total": 0}, listed="where the growth comes from, new shares", older=older)
-        said = "Includes acquisitions. In the fiscal year to 2026-06 it grew +25%, or +17% with the bought companies counted in both years"
+        said, most = "With B and Other in both years, the fiscal year to 2026-06 grew +17% (+25% as reported)", "Includes acquisitions: at most +25% without them"
         self.assertEqual(wrong("2026-02-11", said), [])
-        for a, b in (("+25%", "+27%"), ("+17%", "+19%"), ("2026-06", "2025-06")):
+        for a, b in (("+25%", "+27%"), ("+17%", "+19%"), ("2026-06", "2025-06"), ("B and Other", "B")):
             self.assertEqual(wrong("2026-02-11", said.replace(a, b)), ["growth without acquisitions"], b)
         self.assertEqual(wrong("2026-02-11", said, older="2024-05-11"), [])
         self.assertEqual(wrong("2026-02-11", said, older="2025-02-11"), ["growth without acquisitions"])        # bought in the fiscal year before
-        self.assertEqual(wrong("2026-02-11", "Includes acquisitions: about +25% without them", older="2025-02-11"), [])
+        self.assertEqual(wrong("2026-02-11", most, older="2025-02-11"), [])
+        self.assertEqual(wrong("2026-02-11", said, at_least=False), ["growth without acquisitions"])            # the quarter's own figure is exact
+        self.assertEqual(wrong("2026-02-11", "about +25% without them", at_least=False), [])
+        self.assertEqual(wrong("2026-02-11", said.replace("+17%", "+26%"), now=126e6), ["growth without acquisitions"])      # the quarter's limit is lower
+        self.assertEqual(wrong("2026-02-11", most, now=126e6), [])
         for day in ("2025-09-30", "2026-07-01"):                                                        # in the quarter a year ago, or bought after that year
             self.assertEqual(wrong(day, said), ["growth without acquisitions"])
-            self.assertEqual(wrong(day, "Includes acquisitions: about +25% without them"), [])
+            self.assertEqual(wrong(day, most), [])
 
     def test_what_was_not_copied_has_to_be_named(self):
         both = "where the growth comes from, promised payments"
         self.assertEqual(self.wrong(listed="new shares", unchecked=both, growth=None, promises=None, own="May include acquisitions: not looked into yet"), [])
-        self.assertEqual(self.wrong(listed="new shares", unchecked=both, growth=None, promises=None, own="Nothing of it was bought"), ["growth without acquisitions"])
+        self.assertEqual(self.wrong(listed="new shares", unchecked=both, growth=None, promises=None, own="No recently bought company in it"), ["growth without acquisitions"])
         self.assertEqual(self.wrong(listed="new shares", growth=None, promises=None, own="May include acquisitions: not looked into yet"), ["where the growth comes from", "promised payments"])
 
 

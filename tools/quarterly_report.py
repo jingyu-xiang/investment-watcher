@@ -37,6 +37,7 @@ import argparse
 import datetime as dt
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -191,20 +192,22 @@ def own_growth(q: dict, ends: list[str], notes: dict | None) -> dict | None:
     """The latest quarter's growth, and what is left of it without the revenue that came with acquisitions. "open" means that
     more came with them than the company says, so its own growth is lower still. "together" is the last fiscal year's growth, as
     reported and as if the bought companies had been there in both years. It is left out once one of them is in the quarter a
-    year ago or was bought after that fiscal year: the quarter's own figures then say more."""
+    year ago or was bought after that fiscal year, and when the quarter's own figure is exact or lower: that one then says more."""
     last, year_ago = ends[-1], sec_facts.year_before(ends[-1], ends)
     now, ago, g = q["revenue"].get(last), q["revenue"].get(year_ago), (notes or {}).get("growth")
     if not g or not now or not ago:
         return None
     bought, t = sum((a["usd"] or 0) - a.get("ago_usd", 0) for a in g["acquired"]), g.get("together")
-    if t and not (g["acquired"] and all(year_ago < a["closed"] <= t["year_end"] for a in g["acquired"])):
+    if t and not all(year_ago < a["closed"] <= t["year_end"] for a in g["acquired"]):
         t = None
     if t:
         years = [e for e in ends if e <= t["year_end"]]
         year, before = total(q, "revenue", years[-4:]), total(q, "revenue", years[-8:-4])
-        t = {"year_end": t["year_end"], "rate": t["now"] / t["ago"] - 1, "reported": year / before - 1 if year and before else None}
-    return {"now": now, "ago": ago, "growth": now / ago - 1, "bought": bought, "own": (now - bought) / ago - 1, "any": bool(g["acquired"]),
-            "open": any(a["usd"] is None or a.get("at_least") for a in g["acquired"]), "together": t}
+        t = {"year_end": t["year_end"], "names": t["names"], "rate": t["now"] / t["ago"] - 1, "reported": year / before - 1 if year and before else None}
+    own, open_ = (now - bought) / ago - 1, any(a["usd"] is None or a.get("at_least") for a in g["acquired"])
+    if t and (not open_ or own < t["rate"]):
+        t = None
+    return {"now": now, "ago": ago, "growth": now / ago - 1, "bought": bought, "own": own, "any": bool(g["acquired"]), "open": open_, "together": t}
 
 
 def own_growth_named(r: dict | None) -> str:
@@ -212,10 +215,10 @@ def own_growth_named(r: dict | None) -> str:
     if not r:
         return "How much of the latest growth came with acquisitions hasn't been looked into yet"
     if r["together"]:
-        return (f"With the bought companies counted in both years, revenue grew {100 * r['together']['rate']:+.1f}% in the fiscal year to "
+        return (f"With {' and '.join(r['together']['names'])} counted in both years, revenue grew {100 * r['together']['rate']:+.1f}% in the fiscal year to "
                 f"{r['together']['year_end']}")
     if not r["any"]:
-        return f"That is {100 * r['growth']:+.1f}% in the latest quarter, with nothing bought"
+        return f"That is {100 * r['growth']:+.1f}% in the latest quarter, with no recent purchase in it"
     if not r["bought"]:
         return f"The latest quarter's {100 * r['growth']:+.1f}% includes acquisitions, and the company doesn't say how much"
     return f"In the latest quarter that is {'at most' if r['open'] else 'about'} {100 * r['own']:+.1f}%"
@@ -246,7 +249,7 @@ def check_growth_source(q: dict, ends: list[str], notes: dict | None) -> dict:
     t = r["together"]
     if t:
         reported = f", against {100 * t['reported']:+.1f}% as reported" if t["reported"] is not None else ""
-        finding += f" With the bought companies counted in both years, revenue in the fiscal year to {t['year_end']} grew {100 * t['rate']:+.1f}%{reported} ([source]({g['together']['source']}))."
+        finding += f" With {' and '.join(t['names'])} counted in both years, revenue in the fiscal year to {t['year_end']} grew {100 * t['rate']:+.1f}%{reported} ([source]({g['together']['source']}))."
     details = ["| Part of revenue | This quarter | A year ago | Added |", "|---|---|---|---|"]
     details += [f"| {p['name']} | {usd(p['now'])} | {usd(p['ago'])} | {usd(p['now'] - p['ago'])} |" for p in g["parts"]]
     details += ["", f"What the company says about it: {g['what']} {link(g)}"]
@@ -354,7 +357,7 @@ def check_shares(q: dict, ends: list[str], notes: dict | None) -> dict:
     name = "Are there many more shares than a year ago?"
     why = ("Each share is a slice of the company. New shares, handed out for an acquisition, to staff or to lenders, make every existing slice "
            "smaller, so growth counts for a shareholder only as far as it is faster than the number of shares. Some new shares bring something in return: "
-           "a bought company, or less debt when a convertible note (a loan that can be turned into shares) is.")
+           "a bought company, or less debt, when a convertible note (a loan that can be paid back in shares) is turned into them.")
     follow = "Look for more new shares to come, from convertible notes or from acquisitions paid in shares."
     if ((notes or {}).get("growth") or {}).get("acquired"):
         follow = "If the new shares paid for an acquisition, they belong together with its revenue: take both out of the growth, or neither. " + follow
@@ -445,6 +448,8 @@ def notes_for(path: Path, quarter_end: str) -> dict | None:
     g = notes.get("guidance")
     if g and not 0 < g["low"] <= g["high"]:
         raise ValueError(f"{where}: guidance needs low and high in US$, low first")
+    if g and not re.search(r"\b20\d\d\b", g.get("label", "")):
+        raise ValueError(f"{where}: the guidance's label must name its fiscal year, such as \"2026 revenue guidance\"")
     for n, i in enumerate(notes.get("one_offs") or [], 1):
         check_one_off(i, f"{where}, one-off {n}", quarter_end)
     for key in ("margin", "shares", "growth", "promises"):
@@ -492,6 +497,8 @@ def check_parts(g: dict, where: str, quarter_end: str) -> None:
     if t:
         for k in ("now", "ago"):
             full_amount(t[k], f"{where}, together: {k}")
+        if not t["names"] or not all(isinstance(n, str) and n for n in t["names"]):
+            raise ValueError(f"{where}, together: names must list the bought companies that the figures include")
         if not 0 <= (dt.date.fromisoformat(quarter_end) - dt.date.fromisoformat(t["year_end"])).days < 350:
             raise ValueError(f"{where}, together: year_end must be the end of the last full fiscal year")
         if not t["source"].startswith("https://www.sec.gov/"):
@@ -519,10 +526,13 @@ def check_against_sec(notes: dict | None, q: dict, ends: list[str], path: Path) 
         reported, added = q["revenue"].get(end), sum(p[key] for p in g["parts"])
         if reported and abs(added - reported) > 0.005 * reported:
             raise ValueError(f"{path.as_posix()}, growth: the parts add up to {usd(added)} in the quarter to {end}, but revenue was {usd(reported)}")
-    since = counts_from(ends[-1])
+    since, start = counts_from(ends[-1]), (dt.date.fromisoformat(ago) - dt.timedelta(days=DAYS_IN_QUARTER)).isoformat()
     for a in g["acquired"]:
-        if a["closed"] < since:
+        if a["closed"] <= start or a["closed"] < since and "ago_usd" not in a:
             raise ValueError(f"{path.as_posix()}, growth: {a['name']} was bought on {a['closed']}, before {since}, so it is in both quarters. Take it out of acquired")
+        if a["closed"] <= ago and a["usd"] is not None and "ago_usd" not in a:
+            raise ValueError(f"{path.as_posix()}, growth: {a['name']}, bought on {a['closed']}, was there for a part of the quarter to {ago}. Add ago_usd, its revenue in that part, "
+                             "or make usd null if the company doesn't give it")
     t = g.get("together")
     years = [e for e in ends if t and e <= t["year_end"]]
     for key, four in (("now", years[-4:]), ("ago", years[-8:-4])):

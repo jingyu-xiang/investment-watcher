@@ -258,13 +258,15 @@ class Layout(Case):
 
     def test_growth_that_was_bought_is_named_below_the_growth_that_is_needed(self):
         def own(rate, bought=1e6, open_=False, reported=None, any_=True):
-            return {"any": any_, "own": rate, "bought": bought, "open": open_, "together": reported and {"year_end": "2026-07-31", "rate": 0.174, "reported": reported[0]}}
+            return {"any": any_, "own": rate, "bought": bought, "open": open_, "together": reported and {"year_end": "2026-07-31", "names": ["C", "D"], "rate": 0.174, "reported": reported[0]}}
         most = ("at most +25% without them, the real figure is lower", "含收购来的；不算的话最多 +25%，实际更低")
         for given, en_text, zh_text in (
                 (None, "May include acquisitions: not looked into yet", "可能含收购来的，还没查"),
-                (own(0.392, bought=0, any_=False), "Nothing of it was bought", "里面没有收购来的"),
-                (own(0.2498, open_=True, reported=[0.245]), "Includes acquisitions. In the fiscal year to 2026-07 it grew +24%, or +17% with the bought companies counted in both years",
-                 "含收购来的。到 2026-07 为止的财年是 +24%；假设收购的公司两年都在，是 +17%"),
+                (own(0.392, bought=0, any_=False), "One quarter only. No recently bought company in it", "只是一个季度；里面没有近期收购的公司"),
+                (own(0.2498, open_=True, reported=[0.245]), "One quarter only, with acquisitions. With C and D in both years, the fiscal year to 2026-07 grew +17% (+24% as reported)",
+                 "只是一个季度，含收购来的。把 C 和 D 两年都算进去，到 2026-07 的财年是 +17%（公布的是 +24%）"),
+                (own(0.386, open_=True), "acquisitions; the company doesn't say how much", "公司没说有多少"),              # a limit of +39% says nothing next to +39%
+                (own(0.379, open_=True), "at most +38% without", "最多 +38%"),
                 (own(0.2498, open_=True, reported=[None]), "Includes acquisitions: " + most[0], most[1]),
                 (own(0.2498), "Includes acquisitions: about +25% without them", "含收购来的；不算的话约 +25%"),
                 (own(0.242, open_=True), "Includes acquisitions: " + most[0], most[1]),
@@ -284,6 +286,23 @@ class Layout(Case):
         self.s.level.update(latest_growth=None)
         self.s.run()
         self.assertNotIn("How fast does revenue grow?", self.s.write())
+
+    def test_the_needed_growth_says_what_it_is_counted_from(self):
+        needed = lambda text, q: next(x for x in text.splitlines() if x.startswith(q))  # noqa: E731
+        inputs = self.s.level["growth_inputs"]
+        for start, en_text, zh_text in (("2026 revenue guidance", "Counted from the company's revenue guidance for fiscal 2026. If free", "从公司对 2026 财年的营收预期往后算。前提是"),
+                                        ("four quarters", "Counted from the revenue of the last four quarters. If free", "从最近四季的营收往后算。前提是"),
+                                        (None, " | If free cash flow", " | 前提是自由现金流")):
+            self.s.level.update(growth_inputs={**inputs, "start": start})
+            self.s.run()
+            en, zh = self.halves(self.s.write())
+            self.assertIn(en_text, needed(en, "| How fast must revenue grow"))
+            self.assertIn(zh_text, needed(zh, "| 营收要长多快"))
+        self.s.level.update(implied_growth=None)
+        self.s.run()
+        en, zh = self.halves(self.s.write())
+        self.assertIn("A figure for it is missing", needed(en, "| How fast must revenue grow"))
+        self.assertIn("缺少需要的数据", needed(zh, "| 营收要长多快"))
 
     def test_it_says_when_every_item_was_in_an_earlier_snapshot(self):
         said, said_zh = "Nothing new was found in this run: the items below were in earlier snapshots.\n\n- [", "这次没有找到新的，下面几条之前的快照都写过。\n\n- ["
