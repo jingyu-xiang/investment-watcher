@@ -1,6 +1,6 @@
 {
  "ticker": "BE",
- "generated_at": "2026-12-29T17:49-05:00",
+ "generated_at": "2026-12-29T20:42-05:00",
  "date": "2026-12-29",
  "price": 208.50999450683594,
  "partial": false,
@@ -258,9 +258,20 @@
  ],
  "quarter_end": "2026-09-30",
  "latest_growth": 1.380968619472573,
+ "own_growth": {
+  "any": false,
+  "own": 1.380968619472573,
+  "open": false,
+  "bought": 0,
+  "together": null
+ },
  "checks": [
   {
    "short": "where the profit comes from",
+   "status": "OK"
+  },
+  {
+   "short": "where the growth comes from",
    "status": "OK"
   },
   {
@@ -278,12 +289,21 @@
   {
    "short": "customer concentration",
    "status": "LOOK CLOSER"
+  },
+  {
+   "short": "new shares",
+   "status": "LOOK CLOSER"
+  },
+  {
+   "short": "promised payments",
+   "status": "LOOK CLOSER"
   }
  ],
  "growth_inputs": {
   "shares": 295656689.0,
   "net_debt": 296660000.0,
   "revenue": 4500000000.0,
+  "start": "2026 revenue guidance",
   "fcf_margin_now": 0.11402374815891324,
   "fcf_margin": 0.2,
   "discount_rate": 0.11

@@ -1,7 +1,7 @@
 {
  "latest": {
-  "run": "2026-12-29T17:49-05:00",
-  "file": "2026-12-29_1749.md",
+  "run": "2026-12-29T20:42-05:00",
+  "file": "2026-12-29_2042.md",
   "date": "2026-12-29",
   "time": null,
   "price": 208.50999450683594,
@@ -21,17 +21,24 @@
   "settled": {}
  },
  "before": {
-  "run": "2026-12-29T15:33-05:00",
-  "file": "2026-12-29_1533.md",
+  "run": "2026-12-29T17:49-05:00",
+  "file": "2026-12-29_1749.md",
   "date": "2026-12-29",
-  "time": "15:33",
-  "price": 210.15679931640625,
+  "time": null,
+  "price": 208.50999450683594,
   "band": "normal",
   "conditions": {
    "be_rsi_below_30": false,
    "be_drop_10pct": false,
    "be_cross_above_5d": false,
    "be_dip_k_sigma": false
-  }
+  },
+  "open_matters": [
+   "project-jupiter-gas-pipeline",
+   "project-jupiter-air-permit",
+   "scandium-lawsuits",
+   "spacex-starbase-order"
+  ],
+  "settled": {}
  }
 }
