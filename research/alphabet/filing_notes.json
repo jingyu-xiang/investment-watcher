@@ -1,0 +1,103 @@
+{
+  "note": "Facts copied by hand from each quarterly filing, because the SEC's data service doesn't include them. tools/quarterly_report.py reads them. Amounts are in US$. ROUTINE_PROMPT.md, the quarterly report step, says where to find them.",
+  "quarters": {
+    "2026-09-30": {
+      "customers": {
+        "period": "Fiscal years 2023 to 2025 (from the 10-K; the 10-Q gives no figure)",
+        "kind": "customer",
+        "shares_pct": [],
+        "source": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm"
+      },
+      "one_offs": [
+        {
+          "quarter": "2026-09-30",
+          "line": "other",
+          "usd": -8664000000,
+          "what": "A loss on shares it owns in other companies, mostly not sold yet. It follows their prices, so a gain or loss can come in any quarter.",
+          "source": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/R49.htm"
+        },
+        {
+          "quarter": "2026-09-30",
+          "line": "operating",
+          "usd": -1000000000,
+          "what": "Two fines from the European Commission under the Digital Markets Act, for Google Play and Search. Alphabet has appealed; more fines can follow.",
+          "source": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm"
+        },
+        {
+          "quarter": "2025-09-30",
+          "line": "other",
+          "usd": 10734000000,
+          "what": "A gain on shares it owns in other companies, mostly not sold yet.",
+          "source": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/R49.htm"
+        },
+        {
+          "quarter": "2025-09-30",
+          "line": "operating",
+          "usd": -3500000000,
+          "what": "A fine from the European Commission over its advertising technology. Alphabet has appealed.",
+          "source": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm"
+        }
+      ],
+      "margin": {
+        "what": "The fine a year ago (US$3.5 billion) weighed on last year's margin. Google Cloud's operating profit rose to US$11.1 billion from US$3.6 billion, while depreciation, TPU inventory and research costs grew.",
+        "source": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm"
+      },
+      "growth": {
+        "parts": [
+          {
+            "name": "Google Services (Search, YouTube, subscriptions, devices)",
+            "now": 96302000000,
+            "ago": 87052000000
+          },
+          {
+            "name": "Google Cloud",
+            "now": 30709000000,
+            "ago": 15157000000
+          },
+          {
+            "name": "Other Bets",
+            "now": 372000000,
+            "ago": 344000000
+          },
+          {
+            "name": "Currency hedging",
+            "now": 194000000,
+            "ago": -207000000
+          }
+        ],
+        "acquired": [
+          {
+            "name": "Wiz",
+            "closed": "2026-03-11",
+            "usd": null,
+            "reason": false
+          },
+          {
+            "name": "Intersect",
+            "closed": "2026-03-10",
+            "usd": null,
+            "reason": false
+          }
+        ],
+        "what": "Google Cloud grew 103%, mainly with infrastructure and platform services and with sales of its own AI chips (TPU systems). Search and other advertising grew too. It paid US$29.5 billion for Wiz (security) and US$5.9 billion for Intersect (energy).",
+        "source": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm"
+      },
+      "promises": {
+        "total": 924400000000,
+        "due": [
+          {
+            "by": "2027-09-30",
+            "usd": 213400000000
+          },
+          {
+            "by": null,
+            "usd": 711000000000
+          }
+        ],
+        "what": "Chips, parts, factory capacity, energy and content. US$802.1 billion run for more than a year, at their highest prices and volumes, mostly to 2031. The later sum is the total less the next 12 months. On the other side, customers have signed for US$567.7 billion of future revenue.",
+        "source": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm",
+        "also": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/R77.htm"
+      }
+    }
+  }
+}

@@ -162,6 +162,17 @@ class Filings(unittest.TestCase):
         self.assertEqual([(f["shares"], f["shares_filed"]) for f in got], [(120, "2026-02-20"), (100, "2025-11-01")])
         self.assertEqual([f["shares"] for f in self.read(covers=[("2026-02-20", 120, "10-K")])], [120])
 
+    def test_the_balance_sheet_is_the_last_resort(self):
+        held = [{"end": "2025-12-31", "val": 80, "filed": "2026-02-20", "form": "10-K"}, {"end": "2025-12-31", "val": 81, "filed": "2026-06-01", "form": "10-K"},
+                {"end": "2026-03-31", "val": 82, "filed": "2026-05-01", "form": "10-Q"}]
+        def read(averages=(), **more):
+            gaap = {"Revenues": {"units": {"USD": self.YEAR}}, "CommonStockSharesOutstanding": {"units": {"shares": more.get("held", held)}},
+                    "WeightedAverageNumberOfSharesOutstandingBasic": {"units": {"shares": list(averages)}}}
+            return [(f["shares"], f["shares_filed"]) for f in pl.filings_from({"facts": {"us-gaap": gaap}})]
+        self.assertEqual(read(), [(80, "2026-02-20"), (82, "2026-05-01")])                  # what each report made known, not what came later
+        self.assertEqual(read([self.Q3]), [(100, "2025-11-01")] * 2)
+        self.assertEqual(read(held=[{"end": "2025-03-31", "val": 80, "filed": "2025-05-01", "form": "10-Q"}]), [])          # too old
+
 
 class Confidence(unittest.TestCase):
     def result(self, closes):

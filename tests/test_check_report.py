@@ -161,6 +161,21 @@ class Prices(unittest.TestCase):
             self.assertEqual([b["c"] for b in cr.prices("X")[0]][-3:], [9.0, 9.1, 9.2])
 
 
+class Revenue(unittest.TestCase):
+    ROWS = [(0, "2024-01-01", "2024-12-31", 100, "2025-02-01"), (1, "2024-01-01", "2024-03-31", 20, "2024-05-01"), (1, "2025-01-01", "2025-03-31", 30, "2025-05-01"),
+            (0, "2024-01-01", "2024-06-30", 45, "2024-08-01"), (0, "2025-01-01", "2025-06-30", 65, "2025-08-01")]
+
+    def total(self, day, *tags):
+        rows = [{"r": r, "s": s, "e": e, "n": (cr.day(e) - cr.day(s)).days, "v": v, "f": f} for r, s, e, v, f in self.ROWS if r in tags]
+        return cr.four_quarters(rows, day)
+
+    def test_a_company_may_change_the_tag_from_one_report_to_the_next(self):
+        self.assertEqual(self.total("2025-03-01", 0, 1), ("2024-12-31", 100))
+        self.assertEqual(self.total("2025-06-01", 0, 1), ("2025-03-31", 110))               # the quarters have one tag, the year another
+        self.assertEqual(self.total("2025-09-01", 0, 1), ("2025-06-30", 120))
+        self.assertIsNone(self.total("2025-06-01", 1))
+
+
 class CompanyChecks(unittest.TestCase):
     """Growth, shares and promised payments, worked out from tagged data and the copied notes."""
 
@@ -227,6 +242,9 @@ class CompanyChecks(unittest.TestCase):
             g = {"parts": parts, "acquired": acquired}
             self.assertEqual(self.wrong(growth=g, own=f"Includes acquisitions: {good} without them"), [], good)
             self.assertEqual(self.wrong(growth=g, own=f"Includes acquisitions: {bad} without them"), ["growth without acquisitions"], bad)
+        minor = {"parts": parts, "acquired": [{"name": "B", "closed": "2026-02-11", "usd": None, "reason": False}]}
+        self.assertEqual(self.wrong("new shares, promised payments", growth=minor, own="It bought companies in that time, but doesn't name them as a reason for the growth"), [])
+        self.assertEqual(self.wrong("new shares, promised payments", growth=minor, own="No recently bought company in it"), ["growth without acquisitions"])
         none = {"parts": parts, "acquired": []}
         self.assertEqual(self.wrong("new shares, promised payments", growth=none, own="No recently bought company in it"), [])
         self.assertEqual(self.wrong("new shares, promised payments", growth=none), ["growth without acquisitions"])

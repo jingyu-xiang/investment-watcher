@@ -168,7 +168,16 @@ class RunWatch(unittest.TestCase):
             self.assertIn(f"Yahoo has no closing price for {day}", res["error"])
             self.assertEqual(res["missing_close"], day)
             self.assertEqual(Path(res["note"]).read_text(encoding="utf-8"), f"No snapshot: Yahoo has no closing price for {day}. 没有快照：雅虎缺 {day} 的收盘价。\n")
-        self.assertLessEqual(2 * rw.WAIT_FOR_TODAY * 30, 400)       # two stocks have to fit into the routine's 10 minutes
+
+    def test_all_stocks_share_one_waiting_time(self):
+        gone, waits, tries = "ValueError: Yahoo has no closing price for 2026-11-06", [rw.WAIT_IN_ALL], []
+        for _ in range(8):
+            runner = FakeRunner(self.research, fail={"technicals.py"}, error=gone)
+            self.assertEqual(self.run_one("alpha", runner, waits=waits)["status"], "data failed")
+            tries.append(len(runner.calls))
+        self.assertEqual(tries, [7, 5, 2, 2, 2, 2, 2, 2])           # everyone gets a second try
+        self.assertLessEqual((sum(tries[:6]) - 6) * 30, 450)         # six stocks have to fit into the routine's 10 minutes
+        self.assertEqual(self.run_one("alpha", FakeRunner(self.research), waits=[0])["status"], "ok")
 
     def test_failed_later_step_is_reported(self):
         res = self.run_one("alpha", FakeRunner(self.research, fail={"conditions.py"}))

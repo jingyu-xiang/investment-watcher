@@ -207,7 +207,13 @@ def own_growth(q: dict, ends: list[str], notes: dict | None) -> dict | None:
     own, open_ = (now - bought) / ago - 1, any(a["usd"] is None or a.get("at_least") for a in g["acquired"])
     if t and (not open_ or own < t["rate"]):
         t = None
-    return {"now": now, "ago": ago, "growth": now / ago - 1, "bought": bought, "own": own, "any": bool(g["acquired"]), "open": open_, "together": t}
+    return {"now": now, "ago": ago, "growth": now / ago - 1, "bought": bought, "own": own, "any": bool(g["acquired"]), "open": open_, "together": t,
+            "minor": bool(g["acquired"]) and all(map(not_a_reason, g["acquired"]))}
+
+
+def not_a_reason(a: dict) -> bool:
+    """True for a purchase that the company doesn't name as a reason for the growth, and whose revenue it doesn't give."""
+    return a.get("reason") is False
 
 
 def own_growth_named(r: dict | None) -> str:
@@ -219,6 +225,8 @@ def own_growth_named(r: dict | None) -> str:
                 f"{r['together']['year_end']}")
     if not r["any"]:
         return f"That is {100 * r['growth']:+.1f}% in the latest quarter, with no recent purchase in it"
+    if r["minor"]:
+        return f"That is {100 * r['growth']:+.1f}% in the latest quarter; the company also bought others, but doesn't name them as a reason"
     if not r["bought"]:
         return f"The latest quarter's {100 * r['growth']:+.1f}% includes acquisitions, and the company doesn't say how much"
     return f"In the latest quarter that is {'at most' if r['open'] else 'about'} {100 * r['own']:+.1f}%"
@@ -236,7 +244,8 @@ def check_growth_source(q: dict, ends: list[str], notes: dict | None) -> dict:
     finding = f"Revenue {usd(r['now'])}, against {usd(r['ago'])} a year ago ({100 * r['growth']:+.1f}%)."
     if added <= 0:
         finding += " There was no growth."
-    known, unknown = ([a["name"] for a in g["acquired"] if (a["usd"] is None) == missing] for missing in (False, True))
+    known, unknown = ([a["name"] for a in g["acquired"] if (a["usd"] is None) == missing and not not_a_reason(a)] for missing in (False, True))
+    minor = [f"{a['name']} (on {a['closed']})" for a in g["acquired"] if not_a_reason(a)]
     if known:
         share = f", {100 * r['bought'] / added:.0f}% of what was added" if added > 0 else ""
         least = any(a.get("at_least") for a in g["acquired"])
@@ -244,6 +253,8 @@ def check_growth_source(q: dict, ends: list[str], notes: dict | None) -> dict:
                     f"Without that: {'at most ' if r['open'] else ''}{100 * r['own']:+.1f}%.")
     if unknown:
         finding += f" The company also names {' and '.join(unknown)} as a reason, without saying how much revenue came with it."
+    if minor:
+        finding += f" The company bought {' and '.join(minor)}. It doesn't name {'them' if len(minor) > 1 else 'it'} as a reason for the growth, and doesn't say how much revenue came with {'them' if len(minor) > 1 else 'it'}."
     if not g["acquired"]:
         finding += " The company names no acquisition behind it."
     t = r["together"]
@@ -411,11 +422,12 @@ def check_promises(q: dict, ends: list[str], notes: dict | None) -> dict:
     dated = [d for d in p["due"] if d["by"]]
     if dated:
         most = max(dated, key=lambda d: d["usd"])
-        finding += f" The most in one year: {usd(most['usd'])}, in the fiscal year to {most['by']}."
+        only = len(dated) == 1 and len(p["due"]) > 1        # the years after it are given as one sum, and may hold more
+        finding += f" {usd(most['usd'])} of it falls in the year to {most['by']}." if only else f" The most in one year: {usd(most['usd'])}, in the year to {most['by']}."
     if free is not None and free < 0:
         finding += f" The company also burned cash in these four quarters: {usd(free)} of free cash flow."
     rest = lambda d: d["by"] and (dt.date.fromisoformat(d["by"]) - dt.date.fromisoformat(ends[-1])).days < 300  # noqa: E731
-    details = ["| Fiscal year to | To be paid in it |", "|---|---|"] + [f"| {d['by'] or 'later'}{' (what is left of it)' if rest(d) else ''} | {usd(d['usd'])} |" for d in p["due"]] + [""] if p["due"] else []
+    details = ["| Year to | To be paid in it |", "|---|---|"] + [f"| {d['by'] or 'later'}{' (what is left of it)' if rest(d) else ''} | {usd(d['usd'])} |" for d in p["due"]] + [""] if p["due"] else []
     details += [f"What for: {p['what']} {link(p)}"]
     large = bool(costs) and p["total"] >= PROMISED_YEARS * costs
     burning = bool(costs) and free is not None and free < 0 and p["total"] >= PROMISED_LOSING * costs
@@ -484,6 +496,8 @@ def check_parts(g: dict, where: str, quarter_end: str) -> None:
         for k in ("now", "ago"):
             full_amount(p[k], f"{where}, {p['name']}: {k}")
     for a in g["acquired"]:
+        if not_a_reason(a) and a["usd"] is not None:
+            raise ValueError(f"{where}, {a['name']}: reason is false only for a purchase that the company neither names as a reason nor gives an amount for")
         if a["usd"] is None and "ago_usd" in a:
             raise ValueError(f"{where}, {a['name']}: ago_usd says nothing without usd. Leave it out")
         if a["usd"] is not None:

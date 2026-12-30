@@ -1,0 +1,87 @@
+{
+  "note": "Things that have begun and have no outcome yet. The snapshots show them until they are settled; the routine checks them in the first run of each week. since is the day of the event that left it open, latest the day of the newest report on it, thesis the points of thesis.json it bears on. When there is an outcome, the entry gets \"ended\" and stays here. Never delete one.",
+  "checked": "2026-12-29",
+  "matters": [
+    {
+      "id": "search-antitrust-appeal",
+      "since": "2026-01-16",
+      "latest": "2026-12-27",
+      "title_en": "Appeal in the Search monopoly case",
+      "title_zh": "搜索垄断案上诉",
+      "en": "Google appealed the ruling that it kept an illegal search monopoly. The government appealed too: it wants more than the data sharing ordered so far. The appeals court is due to hear both sides on January 28, 2027.",
+      "zh": "谷歌就“非法垄断搜索”的判决提出上诉。政府也上诉了：之前法院只要求谷歌分享部分搜索数据，它要求更严。上诉法院定于 2027 年 1 月 28 日听取双方陈述。",
+      "means_en": "stricter measures could cost it search traffic, its main source of revenue; a win would lift the limits",
+      "means_zh": "措施变严，可能失去一部分搜索流量，那是它最大的收入来源；赢了，限制就会取消",
+      "ends_en": "the appeals court rules",
+      "ends_zh": "上诉法院作出判决",
+      "thesis": [
+        2,
+        4
+      ],
+      "source": "TMCnet",
+      "url": "https://insight.tmcnet.com/insight/ai-defaults-put-googles-gemini-deals-in-antitrust-spotlight-00e80d",
+      "also": {
+        "source": "Triple Frontiers",
+        "url": "https://www.triplefrontiers.com/technology/google-search-antitrust-remedies/"
+      }
+    },
+    {
+      "id": "ad-tech-judgment",
+      "since": "2026-09-02",
+      "latest": "2026-10-29",
+      "title_en": "Final judgment on advertising technology",
+      "title_zh": "广告技术垄断案的最终判决",
+      "en": "A US judge ruled that Google may keep its advertising exchange, but has to change how it runs it and open it to rivals. Google plans to appeal once the final judgment is entered.",
+      "zh": "美国法官裁定，谷歌可以保留广告交易平台，但要改变经营方式，向对手开放。谷歌打算在最终判决下达后上诉。",
+      "means_en": "the new rules could lower what it earns from ads on other websites; the sale of the business is off the table for now",
+      "means_zh": "新规则可能减少它在其他网站上投放广告的收入；目前不用卖掉这块业务",
+      "ends_en": "the final judgment is entered and no appeal is open",
+      "ends_zh": "最终判决下达，并且没有上诉在进行",
+      "thesis": [
+        4
+      ],
+      "source": "Alphabet 10-Q",
+      "url": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm",
+      "also": {
+        "source": "Courthouse News",
+        "url": "https://www.courthousenews.com/google-dodges-antitrust-breakup-of-ad-tech-business/"
+      }
+    },
+    {
+      "id": "share-sale-program",
+      "since": "2026-06-01",
+      "latest": "2026-10-29",
+      "title_en": "Sale of new shares",
+      "title_zh": "持续发售新股",
+      "en": "Alphabet announced a program to sell up to US$40 billion of new shares on the market, bit by bit. By the end of September US$27.6 billion of it was left. It bought back no shares in the first nine months of 2026.",
+      "zh": "公司宣布了一项计划，陆续在市场上卖出最多 400 亿美元的新股。到 9 月底还剩 276 亿美元没卖。2026 年前九个月，它没有回购股票。",
+      "means_en": "new shares make each existing one a smaller part of the company; the money helps to pay for its heavy spending",
+      "means_zh": "新股会摊薄现有股东的份额；筹到的钱能帮它应付大笔开支",
+      "ends_en": "the program is used up or ended",
+      "ends_zh": "额度卖完，或者计划终止",
+      "thesis": [
+        3
+      ],
+      "source": "Alphabet 10-Q",
+      "url": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm"
+    },
+    {
+      "id": "gemini-code-theft",
+      "since": "2026-12-24",
+      "latest": "2026-12-29",
+      "title_en": "Theft of Gemini code",
+      "title_zh": "Gemini 代码被盗",
+      "en": "An attacker copied code of two Gemini models from a test environment. Alphabet says it has seen no access to customer or user data and no changes to its models, and is looking for the attacker with law enforcement.",
+      "zh": "有攻击者从一个测试环境里复制了两款 Gemini 模型的代码。公司说，没有发现客户或用户数据被访问，模型也没有被改动，正和执法部门一起追查攻击者。",
+      "means_en": "rivals could learn from the code, and customers could trust its cloud less; no damage to sales is known so far",
+      "means_zh": "对手可能从代码里学到东西，客户也可能不那么信任它的云服务；目前没有听说影响营收",
+      "ends_en": "the investigation ends with a published result",
+      "ends_zh": "调查结束并公布结果",
+      "thesis": [
+        1
+      ],
+      "source": "Alphabet 8-K",
+      "url": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000091/goog-20261224.htm"
+    }
+  ]
+}

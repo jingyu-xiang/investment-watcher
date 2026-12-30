@@ -262,6 +262,7 @@ class Layout(Case):
         most = ("at most +25% without them, the real figure is lower", "含收购来的；不算的话最多 +25%，实际更低")
         for given, en_text, zh_text in (
                 (None, "May include acquisitions: not looked into yet", "可能含收购来的，还没查"),
+                (dict(own(0.392, bought=0, open_=True), minor=True), "but doesn't name them as a reason", "这期间有收购，但公司没把它们列为增长的原因"),
                 ({"missing": True}, "acquisitions can't be said: the new", "是不是含收购来的说不准"),
                 (own(0.392, bought=0, any_=False), "One quarter only. No recently bought company in it", "只是一个季度；里面没有近期收购的公司"),
                 (own(0.2498, open_=True, reported=[0.245]), "One quarter only, with acquisitions. With C and D in both years, the fiscal year to 2026-07 grew +17% (+24% as reported)",

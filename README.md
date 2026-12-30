@@ -101,12 +101,13 @@ Used for the dip in the snapshots, and in research:
 
 ## Adding a stock
 
-1. Create `research/<stock>/watch_config.json`, using an existing one as the pattern: the US ticker, the CDR's Yahoo symbol, the conditions and the news topics.
-2. Run the research tools and save their output in the new folder:
-   `tools/entry_backtest.py --ticker <TICKER> --calibration --config <its config>` for the backtest and the condition history, and `tools/valuation.py --ticker <TICKER> --peers <similar companies>` for the valuation tables.
-3. For the quarterly report, add the company's SEC number (CIK) and those of its peers to `tools/sec_ciks.json`, and the peers, cash-flow margins and discount rates under `"fundamentals"` in its `watch_config.json`.
+In Claude Code, ask to add the stock: the skill [`.claude/skills/add-stock`](.claude/skills/add-stock/SKILL.md) goes through every step and opens a pull request. By hand, the same steps are:
+
+1. `python3 -I .claude/skills/add-stock/scripts/new_stock.py check <TICKER> --cdr <TICKER>.TO` says whether the watcher can cover it and which settings fit. A newly listed stock needs a year and a half or more before it gets a verdict: four quarters in its reports, and then 200 days of prices.
+2. Create `research/<stock>/watch_config.json`, with an existing one as the pattern, and run `new_stock.py research <stock>` for the backtest and the condition history.
+3. Copy the facts of the newest filing into `filing_notes.json` and run `python3 -I tools/quarterly_report.py --write <stock>`.
 4. Write `thesis.json`: three to five reasons for your interest, each with what would prove it wrong, in both languages. The snapshots work without it.
-5. Add the stock to `watchlist.json`. The next routine run covers it and fills in `dates.json` and `open_matters.json`. A newly listed stock needs a year and a half or more before it gets a verdict: four quarters in its reports, and then 200 days of prices.
+5. Add the stock to `watchlist.json`. The next routine run covers it, and fills in `dates.json` and `open_matters.json` if they aren't there yet.
 
 ## Changing settings
 

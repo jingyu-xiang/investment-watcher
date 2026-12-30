@@ -116,9 +116,14 @@ def pick(rows: list[dict]) -> float | None:
 
 def four_quarters(rows: list[dict], filed_by: str) -> tuple[str, float] | None:
     """(quarter end, total of the four quarters up to it), from what was filed by a day. One tag at a time, so that
-    different kinds of revenue are never mixed; the newest quarter wins, then the preferred tag."""
+    different kinds of revenue are never mixed; the newest quarter wins, then the preferred tag. Only if no single tag
+    reaches the newest quarter are they joined: a company can change the tag from one report to the next."""
     totals = [(t[0], -tag, t[1]) for tag in {x["r"] for x in rows} if (t := one_tag([x for x in rows if x["r"] == tag], filed_by))]
     best = max(totals, default=None)
+    newest = max((x["e"] for x in rows if x["f"] <= filed_by), default="")
+    joined = one_tag(rows, filed_by) if len({x["r"] for x in rows}) > 1 and (not best or best[0] < newest) else None
+    if joined and (not best or joined[0] > best[0]):
+        return joined
     return (best[0], best[2]) if best else None
 
 
@@ -175,6 +180,7 @@ class Stock:
         shares = periods(facts, SHARES, "shares")
         cover = {x["filed"]: x["val"] for x in facts["facts"].get("dei", {}).get("EntityCommonStockSharesOutstanding", {})
                  .get("units", {}).get("shares", [])}
+        sheet = facts["facts"]["us-gaap"].get("CommonStockSharesOutstanding", {}).get("units", {}).get("shares", [])
         # Two sources for the share count: the reports' covers (missing with two share classes) and the averages. Where
         # they are far apart, one of them is wrong or the company issued many shares.
         self.odd_shares, self.covers = [], 0
@@ -182,6 +188,10 @@ class Stock:
         for filed in sorted({x["f"] for x in revenue}):
             total = four_quarters(revenue, filed)
             count = average_shares(shares, total[0], filed) if total else None
+            if total and not count and not cover.get(filed):         # neither an average nor a cover: the balance sheet
+                held = [x for x in sheet if x["filed"] <= filed and 0 <= (day(total[0]) - day(x["end"])).days <= 200]
+                count = max(((x["end"], x["filed"], x["val"]) for x in held), default=None)
+                count = (count[2], count[1]) if count else None
             adjusted = count[0] * math.prod(r for d, r in splits if d > count[1]) if count else None
             if total and cover.get(filed):
                 self.covers += 1
@@ -513,11 +523,11 @@ def check_growth_shares_promises(en: str, folder: Path, facts: dict) -> None:
         for key, reported in (("now", now), ("ago", then)):
             parts = sum(p[key] for p in g["parts"])
             say("OK" if abs(parts / reported - 1) <= 0.005 else "WRONG", "parts of revenue", f"add up to {parts / 1e6:,.0f}M, reported {reported / 1e6:,.0f}M ({'this quarter' if key == 'now' else 'a year ago'})")
-        bought, unknown = sum((a["usd"] or 0) - a.get("ago_usd", 0) for a in g["acquired"]), [a["name"] for a in g["acquired"] if a["usd"] is None]
+        bought, unknown = sum((a["usd"] or 0) - a.get("ago_usd", 0) for a in g["acquired"]), [a["name"] for a in g["acquired"] if a["usd"] is None and a.get("reason") is not False]
         verdict("where the growth comes from", bool(unknown) or bought > 0 and bought >= 0.25 * (now - then), f"{bought / 1e6:,.0f}M of {(now - then) / 1e6:,.0f}M added was bought, not given: {unknown or 'none'}")
         words = (re.search(r"\| How fast does revenue grow\? \|[^|]*\| (.*?) \|", en) or ["", "nothing"])[1]
         exact, figures = 100 * ((now - bought) / then - 1), [int(x) for x in re.findall(r"([+-]?\d+)%", words)]
-        partly, t = bool(unknown) or any(a.get("at_least") for a in g["acquired"]), g.get("together")
+        partly, t = any(a["usd"] is None or a.get("at_least") for a in g["acquired"]), g.get("together")
         near = lambda i, v, up=0.51, down=0.51: len(figures) > i and -down <= figures[i] - v <= up  # noqa: E731
         # The company's figures for its last fiscal year count while none of what it bought is in the quarter a year ago, and
         # only if it bought nothing in the fiscal year before: that would be in one of the two years for a part only.
@@ -536,6 +546,8 @@ def check_growth_shares_promises(en: str, folder: Path, facts: dict) -> None:
         if t:
             right = t["year_end"][:7] in words and near(0, rate) and near(1, reported) and "in both years" in words and all(n in words for n in t["names"])
             want = f"{rate:+.1f}% with {t['names']} in both years, {reported:+.1f}% as reported"
+        elif g["acquired"] and all(a.get("reason") is False for a in g["acquired"]):
+            right, want = "doesn't name them as a reason" in words, "that the purchases aren't named as a reason"
         elif not g["acquired"]:
             right, want = "No recently bought company in it" in words, "that there is no recently bought company in it"
         elif not bought or partly and math.ceil(exact) >= round(100 * (now / then - 1)):

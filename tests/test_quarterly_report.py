@@ -101,6 +101,25 @@ class Checks(unittest.TestCase):
         self.assertIsNotNone(together(("B", "540e6")))                          # at most +17.42%, against +17.41%
         self.assertIsNone(together(("B", "541e6")))                             # at most +17.38%: the quarter's limit is the lower one
 
+    def test_a_purchase_that_is_not_named_as_a_reason(self):
+        q = quarters(revenue=[100e6, 1, 1, 1, 139e6])
+        def notes(*acquired, reason=(False,)):
+            g = growth(139e6, 100e6, *acquired)
+            for a, r in zip(g["growth"]["acquired"], reason):
+                a["reason"] = r
+            return g
+        got = qr.check_growth_source(q, ENDS, notes(("Wiz", None)))
+        self.assertEqual(got["status"], qr.OK)
+        self.assertIn("The company bought Wiz (on 2026-02-11). It doesn't name it as a reason for the growth, and doesn't say how much revenue came with it.", got["finding"])
+        self.assertNotIn("names", got["finding"])
+        self.assertIn("name them as a reason", qr.check_growth_source(q, ENDS, notes(("Wiz", None), ("Intersect", None), reason=(False, False)))["finding"])
+        self.assertIn("but doesn't name them as a reason", qr.own_growth_named(qr.own_growth(q, ENDS, notes(("Wiz", None)))))
+        both = notes(("Wiz", None), ("B", 30e6))
+        self.assertEqual((qr.check_growth_source(q, ENDS, both)["status"], qr.own_growth(q, ENDS, both)["minor"]), (qr.LOOK, False))
+        self.assertFalse(qr.own_growth(q, ENDS, growth(1, 1))["minor"])
+        with self.assertRaisesRegex(ValueError, "reason is false only"):
+            Notes().read(notes(("Wiz", 5e6)))
+
     def test_own_growth_in_words(self):
         q = quarters(revenue=[100e6, 1, 1, 1, 139e6])
         said = lambda *acquired, **extra: qr.own_growth_named(qr.own_growth(q, ENDS, growth(1, 1, *acquired, **extra)))  # noqa: E731
@@ -167,7 +186,9 @@ class Checks(unittest.TestCase):
     def test_promised_payments_are_compared_with_costs_and_not_with_cash(self):
         q = {k: {e: v * 1e6 for e, v in x.items()} for k, x in quarters().items()}
         got = qr.check_promises(q, ENDS, promises(828e6, ("2026-12-31", 28e6), ("2027-12-31", 300e6), (None, 500e6)))
-        self.assertEqual("US$828M in signed contracts, against US$352M of costs in the last four quarters. The most in one year: US$300M, in the fiscal year to 2027-12-31.", got["finding"])
+        self.assertEqual("US$828M in signed contracts, against US$352M of costs in the last four quarters. The most in one year: US$300M, in the year to 2027-12-31.", got["finding"])
+        lump = qr.check_promises(q, ENDS, promises(828e6, ("2027-09-30", 200e6), (None, 628e6)))["finding"]
+        self.assertTrue(lump.endswith(" US$200M of it falls in the year to 2027-09-30."))                       # a later year may hold more
         self.assertIn("not with the cash in the bank", got["why"])
         self.assertEqual(["| 2026-12-31 (what is left of it) | US$28M |", "| 2027-12-31 | US$300M |", "| later | US$500M |"], got["details"][2:5])
         self.assertEqual("US$828M in signed contracts, against US$352M of costs in the last four quarters.", qr.check_promises(q, ENDS, promises(828e6))["finding"])
