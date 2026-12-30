@@ -99,8 +99,9 @@ TEXT = {
         "q_growth": "How fast must revenue grow to justify the price?", "growth": "about {g}% a year for {n} years",
         "growth_if": "If free cash flow goes from {m0}% to {m1}% of revenue{same}. ", "growth_same": "; about {g}% a year if it stays at {m0}%",
         "growth_na": "A figure for it is missing, or can't be used for this calculation",
-        "from_guidance": "Counted from the company's revenue guidance for fiscal {}. ", "from_quarters": "Counted from the revenue of the last four quarters. ",
+        "from_guidance": "Counted from the company's revenue guidance for fiscal {}, so growth up to then is in it already. ", "from_quarters": "Counted from the revenue of the last four quarters. ",
         "q_own": "How fast does revenue grow?", "own": "{} in the latest quarter, on a year earlier", "own_none": "One quarter only. No recently bought company in it",
+        "own_missing": "One quarter only. Whether it includes acquisitions can't be said: the new company figures couldn't be downloaded",
         "own_unchecked": "One quarter only. May include acquisitions: not looked into yet", "own_unknown": "One quarter only. Includes acquisitions; the company doesn't say how much",
         "own_most": "One quarter only. Includes acquisitions: at most {} without them, the real figure is lower",
         "own_falling": "One quarter only. Includes acquisitions: down at least {} without them", "own_about": "One quarter only. Includes acquisitions: about {} without them",
@@ -160,8 +161,9 @@ TEXT = {
         "q_growth": "营收要长多快，才配得上这个价格？", "growth": "每年约 {g}%，连续 {n} 年",
         "growth_if": "前提是自由现金流从营收的 {m0}% 升到 {m1}%{same}。", "growth_same": "；如果一直是 {m0}%，要每年约 {g}%",
         "growth_na": "缺少需要的数据，或者数字不适合这样算",
-        "from_guidance": "从公司对 {} 财年的营收预期往后算。", "from_quarters": "从最近四季的营收往后算。",
+        "from_guidance": "从公司对 {} 财年的营收预期往后算，那年的增长已算在内。", "from_quarters": "从最近四季的营收往后算。",
         "q_own": "营收实际长多快？", "own": "最近一季同比 {}", "own_none": "只是一个季度；里面没有近期收购的公司",
+        "own_missing": "只是一个季度；是不是含收购来的说不准，这次没下载到新的公司数据",
         "own_unchecked": "只是一个季度；可能含收购来的，还没查", "own_unknown": "只是一个季度；含收购来的，公司没说有多少",
         "own_most": "只是一个季度，含收购来的；不算的话最多 {}，实际更低",
         "own_falling": "只是一个季度，含收购来的；不算的话至少下降 {}", "own_about": "只是一个季度，含收购来的；不算的话约 {}",
@@ -549,6 +551,8 @@ def own_growth_text(growth: float, own: dict | None, T: dict) -> str:
     fast the company itself can grow, so it never stands next to the growth that the price needs without a word."""
     if own is None:
         return T["own_unchecked"]
+    if own.get("missing"):
+        return T["own_missing"]
     if not own["any"]:
         return T["own_none"]
     t = own["together"]

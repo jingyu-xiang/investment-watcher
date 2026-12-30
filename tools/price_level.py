@@ -243,6 +243,7 @@ def build(ticker: str, bars: list[dict], splits: list[tuple[str, float]], compan
         "implied_growth_same_margin": growth_in_price(price, growth, growth["fcf_margin_now"]) if growth else None,
         "range_52w": {"low": low, "high": high, "pos": (price - low) / (high - low) if high > low else None},
         **{k: company.get(k) for k in COMPANY_KEYS}, "growth_inputs": growth,
+        "own_growth": company.get("own_growth", {"missing": True}),             # data saved before 2027 doesn't have it
     }
 
 

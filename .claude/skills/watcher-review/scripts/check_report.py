@@ -383,9 +383,9 @@ def check_numbers(en: str, folder: Path, cfg: dict, s: Stock, cdr_bars: list[dic
             target, rate = st.median(setting["fcf_margins"]), st.median(setting["discount_rates"])
             fits, same = growth_that_fits(value, start, margin, target, rate), growth_that_fits(value, start, margin, margin, rate) if margin > 0 else None
             compare("cash margin today", number(r[1], r"from (-?\d+)% to"), 100 * margin, 0.6, "%")
-            if actual:
+            if actual and "Company figures downloaded on" not in en:         # older data may not have the start
                 year = re.search(r"\b20\d\d\b", note["label"]) if note else None
-                want = f"guidance for fiscal {year[0]}. " if year else "revenue of the last four quarters. "
+                want = f"guidance for fiscal {year[0]}, " if year else "revenue of the last four quarters. "
                 say("OK" if want in r[1] else "WRONG", "start of the growth in the price", f"expected \"{want}\"")
             compare("cash margin assumed", number(r[1], r"to (\d+)% of revenue"), 100 * target, 0.6, "%")
             if "if it stays" in r[1]:
@@ -482,6 +482,8 @@ def check_growth_shares_promises(en: str, folder: Path, facts: dict) -> None:
     printed = re.search(r"Latest quarterly report \(to ([\d-]+)\):\*\* (.*)", en)
     if not printed:
         return
+    if " of 8 checks" not in printed[2]:
+        return say("NOT CHECKED", "growth, shares and promised payments", "the snapshot, or the company data it had to fall back on, is from before these checks")
     end, listed = printed[1], printed[2].split("; not checked")[0]
     path = folder / "filing_notes.json"
     entries = json.loads(path.read_text(encoding="utf-8"))["quarters"] if path.exists() else {}
@@ -537,7 +539,9 @@ def check_growth_shares_promises(en: str, folder: Path, facts: dict) -> None:
             right, want = "down at least" in words and near(0, -exact, 0, 1), f"down at least {-exact:.1f}%"
         else:
             right, want = "at most" in words and near(0, exact, 1, 0), f"at most {exact:+.1f}%"
-        if " of 8 checks" in printed[2]:                    # snapshots from before these checks don't say it
+        if "can't be said" in words:
+            say("STALE", "growth without acquisitions", "the company data is an old download without it; the report says so")
+        else:
             say("OK" if right else "WRONG", "growth without acquisitions", f"report \"{words}\", expected {want}")
     else:
         verdict("where the growth comes from", None, "")

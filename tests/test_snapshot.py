@@ -262,6 +262,7 @@ class Layout(Case):
         most = ("at most +25% without them, the real figure is lower", "含收购来的；不算的话最多 +25%，实际更低")
         for given, en_text, zh_text in (
                 (None, "May include acquisitions: not looked into yet", "可能含收购来的，还没查"),
+                ({"missing": True}, "acquisitions can't be said: the new", "是不是含收购来的说不准"),
                 (own(0.392, bought=0, any_=False), "One quarter only. No recently bought company in it", "只是一个季度；里面没有近期收购的公司"),
                 (own(0.2498, open_=True, reported=[0.245]), "One quarter only, with acquisitions. With C and D in both years, the fiscal year to 2026-07 grew +17% (+24% as reported)",
                  "只是一个季度，含收购来的。把 C 和 D 两年都算进去，到 2026-07 的财年是 +17%（公布的是 +24%）"),
@@ -290,7 +291,7 @@ class Layout(Case):
     def test_the_needed_growth_says_what_it_is_counted_from(self):
         needed = lambda text, q: next(x for x in text.splitlines() if x.startswith(q))  # noqa: E731
         inputs = self.s.level["growth_inputs"]
-        for start, en_text, zh_text in (("2026 revenue guidance", "Counted from the company's revenue guidance for fiscal 2026. If free", "从公司对 2026 财年的营收预期往后算。前提是"),
+        for start, en_text, zh_text in (("2026 revenue guidance", "Counted from the company's revenue guidance for fiscal 2026, so growth up to then is in it already. If free", "从公司对 2026 财年的营收预期往后算，那年的增长已算在内。前提是"),
                                         ("four quarters", "Counted from the revenue of the last four quarters. If free", "从最近四季的营收往后算。前提是"),
                                         (None, " | If free cash flow", " | 前提是自由现金流")):
             self.s.level.update(growth_inputs={**inputs, "start": start})

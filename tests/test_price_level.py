@@ -238,6 +238,11 @@ class Growth(unittest.TestCase):
         self.assertAlmostEqual(after["implied_growth"], before)
         self.assertEqual(after["splits"], [["2020-02-01", 2.0]])
 
+    def test_data_saved_without_the_companys_own_growth_is_not_taken_for_not_looked_into(self):
+        own = lambda **saved: pl.build("X", bars([50.0] * 40), [], saved)["own_growth"]  # noqa: E731
+        self.assertEqual(own(), {"missing": True})
+        self.assertIsNone(own(own_growth=None))
+
 
 class SecOutage(unittest.TestCase):
     def run_main(self, folder, facts):

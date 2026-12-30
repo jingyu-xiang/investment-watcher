@@ -448,8 +448,8 @@ def notes_for(path: Path, quarter_end: str) -> dict | None:
     g = notes.get("guidance")
     if g and not 0 < g["low"] <= g["high"]:
         raise ValueError(f"{where}: guidance needs low and high in US$, low first")
-    if g and not re.search(r"\b20\d\d\b", g.get("label", "")):
-        raise ValueError(f"{where}: the guidance's label must name its fiscal year, such as \"2026 revenue guidance\"")
+    if g and (len(re.findall(r"\b20\d\d\b", g.get("label", ""))) != 1 or "quarter" in g["label"].lower()):
+        raise ValueError(f"{where}: guidance is for a full fiscal year, and its label names that year and no other, such as \"fiscal 2027 revenue guidance\"")
     for n, i in enumerate(notes.get("one_offs") or [], 1):
         check_one_off(i, f"{where}, one-off {n}", quarter_end)
     for key in ("margin", "shares", "growth", "promises"):
@@ -484,6 +484,8 @@ def check_parts(g: dict, where: str, quarter_end: str) -> None:
         for k in ("now", "ago"):
             full_amount(p[k], f"{where}, {p['name']}: {k}")
     for a in g["acquired"]:
+        if a["usd"] is None and "ago_usd" in a:
+            raise ValueError(f"{where}, {a['name']}: ago_usd says nothing without usd. Leave it out")
         if a["usd"] is not None:
             full_amount(a["usd"], f"{where}, {a['name']}: usd")
             full_amount(a.get("ago_usd", 0), f"{where}, {a['name']}: ago_usd")

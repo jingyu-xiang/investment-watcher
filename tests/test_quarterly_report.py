@@ -308,7 +308,7 @@ class Notes(unittest.TestCase):
     def test_typing_mistakes_are_refused(self):
         self.assertEqual(self.read(customers([43, 26]))["customers"]["shares_pct"], [43, 26])
         for bad in (customers([0.43]), customers([60, 50]), {"customers": {"period": "Q3", "shares_pct": [43], "source": "https://blog.example"}},
-                    {"guidance": {"low": 5, "high": 4, "label": "2026 x", "source": SOURCE}}, {"guidance": {"low": 4, "high": 5, "label": "revenue guidance", "source": SOURCE}}):
+                    {"guidance": {"low": 5, "high": 4, "label": "2026 x", "source": SOURCE}}, *({"guidance": {"low": 4, "high": 5, "label": x, "source": SOURCE}} for x in ("revenue guidance", "December 2026: fiscal 2027 revenue", "first quarter 2027 revenue"))):
             with self.assertRaises(ValueError):
                 self.read(bad)
 
@@ -335,7 +335,7 @@ class Notes(unittest.TestCase):
         for bad, said in ((growth(3445, 2474), "now must be the full amount"), (growth(3445e6, 2474), "ago must be"), (growth(3e9, 2e9, ("B", 353)), "usd must be the full"),
                           (growth(3e9, 2e9, ("B", -5e6)), "or null"), (growth(3e9, 2e9, ("B", 0)), "or null"), (change(parts=[]), "parts must list"), (change(what=""), "growth: what must"),
                           (bought(closed="2026-10-01"), "can't be after the quarter"), (bought(ago_usd=353e6), "ago_usd, if any, is smaller"), (bought(ago_usd=-2e6), "is smaller"),
-                          (bought(ago_usd=100), "ago_usd must be the full"), (growth(3e9, 2e9, ("B", 2e9), ("C", 1.1e9)), "for a longer period"),
+                          (bought(ago_usd=100), "ago_usd must be the full"), (bought(usd=None, ago_usd=5e6), "says nothing without usd"), (growth(3e9, 2e9, ("B", 2e9), ("C", 1.1e9)), "for a longer period"),
                           (change(together={**TOGETHER, "now": 12312}), "together: now"), (change(together={**TOGETHER, "names": []}), "names must list"), (change(together={**TOGETHER, "names": [None]}), "names must list"), (change(together={**TOGETHER, "year_end": "2025-10-15"}), "last full fiscal year"),
                           (change(together={**TOGETHER, "year_end": "2026-12-31"}), "last full fiscal year"), (change(together={**TOGETHER, "source": "https://x.y"}), "together: the source")):
             with self.assertRaisesRegex(ValueError, said):

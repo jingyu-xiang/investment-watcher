@@ -235,6 +235,13 @@ class CompanyChecks(unittest.TestCase):
             self.assertEqual(wrong(day, said), ["growth without acquisitions"])
             self.assertEqual(wrong(day, most), [])
 
+    def test_company_data_from_before_these_checks_is_not_called_wrong(self):
+        self.assertEqual(self.wrong(own="Whether it includes acquisitions can't be said"), [])
+        self.assertIn("STALE", [status for status, *_ in cr.results])
+        with mock.patch.object(cr, "results", []):
+            cr.check_growth_shares_promises("**Latest quarterly report (to 2026-09-30):** 1 of 5 checks need a closer look: x", Path("."), {})
+            self.assertEqual([status for status, *_ in cr.results], ["NOT CHECKED"])
+
     def test_what_was_not_copied_has_to_be_named(self):
         both = "where the growth comes from, promised payments"
         self.assertEqual(self.wrong(listed="new shares", unchecked=both, growth=None, promises=None, own="May include acquisitions: not looked into yet"), [])
