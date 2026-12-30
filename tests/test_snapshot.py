@@ -643,7 +643,7 @@ class Message(Case):
                       for i in range(n)]
             line = sn.compose(stocks)
             self.assertLessEqual(len(line), sn.NOTIFY_MAX)
-            kept.append(tuple(x in line for x in ("新闻新闻", "的日子", "满足条件：", "+0.8%", "$214.14", "正常")))
+            kept.append(tuple(x in line for x in ("新闻新闻", "的日子", "满足条件：", "$214.14", "+0.8%", "正常")))
             self.assertTrue(("满足条件：" in line) != ("还有条件满足，见快照" in line))            # never in silence
         self.assertEqual(kept[0], (True,) * 6)
         self.assertEqual(kept[-1], (False,) * 5 + (True,))
@@ -662,6 +662,11 @@ class Message(Case):
         stocks = [dict(self.ONE, ticker=f"AA{i}", new=["单日跌 10% 以上（12-28 收盘）"], conditions=["RSI 低于 30（12-28 收盘）"]) for i in range(4)]
         line = sn.compose(stocks)
         self.assertEqual((line.count("刚满足条件：单日跌 10% 以上"), "RSI" in line, line.endswith("还有条件满足，见快照")), (4, False, True))
+
+    def test_when_everything_falls_the_fall_itself_is_in_the_message(self):
+        new = ["单日跌 10% 以上（12-28 收盘）", "比前一天收盘低 1.5 个日常波动（12-28 收盘）"]
+        line = sn.compose([dict(self.ONE, ticker=f"AA{i}", chg="-10.3%", new=new) for i in range(4)])
+        self.assertEqual((line.count("$214.14 -10.3%"), line.count("刚满足"), line.endswith("还有条件满足，见快照")), (4, 0, True))
 
     def test_news_comes_back_when_the_ranks_make_room_for_it(self):
         stocks = [dict(self.ONE, ticker=f"AA{i}", moved="结论从正常变为偏低", news=["新闻" * 8]) for i in range(4)]

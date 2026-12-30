@@ -868,10 +868,14 @@ SEP = " ｜ "
 MEASURE = "和自己两年来比，相对营收："      # without it, "cheaper than on 85% of days" passes for a low share price
 
 
+# What the phone message still has when it is too long, in the order in which it is tried: rank, conditions that were met
+# before, change on the day, price, new conditions. On a day when many new ones don't fit, the fall itself comes back.
+ROOM = ((1, 1, 1, 1, 1), (0, 1, 1, 1, 1), (0, 0, 1, 1, 1), (0, 0, 1, 0, 1), (0, 0, 0, 0, 1), (0, 0, 1, 1, 0), (0, 0, 1, 0, 0), (0, 0, 0, 0, 0))
+
+
 def compose(messages: list[dict], limit: int = NOTIFY_MAX) -> str | None:
     """One line for all stocks, a low verdict first, and last what has no verdict. When it is too long, it drops the news first,
-    then the rank, the conditions that were met before, the day's change, the price, and at last the new conditions. The verdicts
-    stay, and so does a change of verdict. Left-out conditions are never passed over in silence: a day without a word
+    then what ROOM says. The verdicts stay, and so does a change of verdict. Left-out conditions are never passed over in silence: a day without a word
     about them reads as a day on which none was met."""
     if not messages:
         return None
@@ -879,8 +883,8 @@ def compose(messages: list[dict], limit: int = NOTIFY_MAX) -> str | None:
     measure = MEASURE if messages[0].get("band") else ""
     news = [n for m in messages for n in m.get("news", [])]
 
-    def line(stories: int, dropped: int, hint: bool) -> str:
-        rank, before, chg, price, new = (dropped < n for n in range(1, 6))
+    def line(stories: int, room: tuple, hint: bool) -> str:
+        rank, before, chg, price, new = room
         parts, left_out = [], False
         for m in messages:
             if m["kind"] == "problem":
@@ -902,7 +906,7 @@ def compose(messages: list[dict], limit: int = NOTIFY_MAX) -> str | None:
         if hint and stories < len(news):
             parts.append(f"另有 {len(news) - stories} 条新闻，见快照")
         return measure + SEP.join(parts)
-    tries = [line(n, dropped, hint) for dropped in range(6) for n in range(len(news), -1, -1) for hint in (True, False)]
+    tries = [line(n, room, hint) for room in ROOM for n in range(len(news), -1, -1) for hint in (True, False)]
     return next((t for t in tries if len(t) <= limit), tries[-1][:limit - 1] + "…")
 
 

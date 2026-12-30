@@ -35,7 +35,7 @@ News never changes the verdict. The AI model supplies the news, and a script sup
 
 ## Phone messages
 
-One per run on trading days, in Chinese, for all stocks together, with each stock's verdict, and as far as there is room its price, change on the day and rank. Its first words say that verdict and rank compare the price for the company's sales with the stock's own past two years. A low verdict comes first. What is new since the last snapshot is named: a changed verdict, a watch condition that has just been met, and material news. News that isn't from the same day comes with its date. The same story isn't sent twice within 14 days. The message has at most 200 characters. What doesn't fit is only in the snapshots: news first, then the ranks, then conditions that were met before. It says so when conditions are left out.
+One per run on trading days, in Chinese, for all stocks together, with each stock's verdict, and as far as there is room its price, change on the day and rank. Its first words say that verdict and rank compare the price for the company's sales with the stock's own past two years. A low verdict comes first. What is new since the last snapshot is named: a changed verdict, a watch condition that has just been met, and material news. News that isn't from the same day comes with its date. The same story isn't sent twice within 14 days. The message has at most 200 characters. What does not fit is only in the snapshots: news goes first, then the ranks, then conditions that were met before. It says so when conditions are left out.
 
 ## What a quarterly report contains
 
