@@ -25,7 +25,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from entry_levels import NO_CLOSE, last_trade_date, load_chart, parse_chart  # noqa: E402
+from entry_levels import NO_CLOSE, download, last_trade_date, load_chart, parse_chart  # noqa: E402
 
 # ----------------------------------------------------------------- data
 
@@ -33,11 +33,30 @@ def load_bars(ticker: str, data_dir: str | None) -> tuple[dict, list[dict]]:
     return parse_chart(load_chart(ticker, data_dir, max_age_s=0))
 
 
-def skipped_day(bars: list[dict], benches: dict[str, list[dict]]) -> str | None:
-    """A session between the last two bars that the benchmarks had and the stock hasn't: its last change would span two days."""
+def skipped_day(ticker: str, meta: dict, bars: list[dict], benches: dict[str, list[dict]]) -> str | None:
+    """A session that Yahoo left out between the last two bars: the last change would span two days. A chart of the one day
+    shows whether the stock traded; if that can't be had, the benchmarks' days tell."""
     if len(bars) < 2:
         return None
-    return max((b["date"] for rows in benches.values() for b in rows[-10:] if bars[-2]["date"] < b["date"] < bars[-1]["date"]), default=None)
+    day, last = (dt.date.fromisoformat(b["date"]) for b in bars[-2:])
+    while (day := day + dt.timedelta(days=1)) < last:
+        if day.weekday() >= 5:
+            continue
+        midnight = int(dt.datetime(day.year, day.month, day.day, tzinfo=dt.timezone.utc).timestamp()) - meta.get("gmtoffset", 0)
+        try:
+            traded = has_prices(download(ticker, midnight, midnight + 86400 - 1), midnight)
+        except Exception as exc:
+            print(f"(asking whether {day} was a session failed: {exc!r})")
+            traded = any(b["date"] == day.isoformat() for rows in benches.values() for b in rows[-10:])
+        if traded:
+            return day.isoformat()
+    return None
+
+
+def has_prices(payload: dict, midnight: int) -> bool:
+    result = payload["chart"]["result"][0]
+    closes = result["indicators"]["quote"][0].get("close") or []
+    return any(midnight <= t < midnight + 86400 and c for t, c in zip(result.get("timestamp") or [], closes))
 
 
 # ----------------------------------------------------------- indicators
@@ -578,8 +597,8 @@ def main() -> None:
             benches[b] = load_bars(b, args.data_dir)[1]
         except Exception as exc:  # benchmark failure should not stop the snapshot
             print(f"(benchmark {b} unavailable: {exc})")
-    skipped = skipped_day(bars, benches)
-    if skipped and meta.get("currency") == "USD":       # a Canadian listing has other holidays, and days without trades
+    skipped = skipped_day(args.ticker, meta, bars, benches)
+    if skipped:
         raise ValueError(f"{NO_CLOSE} {skipped}")
     report = build(args.ticker, meta, bars, benches, args.chart_bars)
     print_report(report)

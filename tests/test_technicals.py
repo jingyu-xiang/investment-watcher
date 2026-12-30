@@ -141,27 +141,37 @@ class MissingClose(unittest.TestCase):
             self.assertEqual(tc.load_bars("X", d)[1][-2]["close"], 214.14)
             self.assertEqual(el.parse_chart(el.load_chart("X", d))[1][-2]["close"], 214.14)                    # from the file: no third download
 
-    def test_a_day_that_only_the_benchmarks_have(self):
-        rows = lambda *days: [{"date": f"2026-12-{d}"} for d in days]  # noqa: E731
-        full = rows(23, 24, 28, 29)
-        self.assertEqual(tc.skipped_day(rows(23, 24, 29), {"SPY": full}), "2026-12-28")
-        self.assertIsNone(tc.skipped_day(rows(23, 28, 29), {"SPY": full}))      # further back: the last change is right
-        for bars in (full, rows(23, 24, 28), rows(29)):
-            self.assertIsNone(tc.skipped_day(bars, {"SPY": full}))
-        self.assertIsNone(tc.skipped_day(rows(23, 24, 29), {}))
+    def skipped(self, days, answer, spy=()):
+        """Which day the tool finds missing between bars of these December days, and the days it asked about."""
+        asked, rows = [], lambda ds: [{"date": f"2026-12-{d}"} for d in ds]  # noqa: E731
+        def one_day(ticker, start, end):
+            asked.append(dt.datetime.fromtimestamp(start + OFFSET, dt.timezone.utc).isoformat()[5:16])
+            return answer()
+        with mock.patch.object(tc, "download", side_effect=one_day), mock.patch("builtins.print"):
+            return tc.skipped_day("X", {"gmtoffset": OFFSET}, rows(days), {"SPY": rows(spy)}), asked
 
-    def test_the_run_stops_for_a_day_that_only_the_benchmarks_have(self):
-        full, short = ([{"date": f"2026-12-{d}"} for d in days] for days in ((23, 24, 28, 29), (23, 24, 29)))
-        for currency, stops in (("USD", True), ("CAD", False)):
-            with mock.patch.object(tc, "load_bars", side_effect=lambda t, d: ({"currency": currency}, short if t == "X" else full)), \
+    def test_a_session_that_is_left_out_completely(self):
+        traded, closed = (lambda: self.chart([(1, 1.0, 1.0, 1.0, 214.14)])), (lambda: {"chart": {"result": [{"meta": {}, "indicators": {"quote": [{}]}}]}})
+        def blocked():
+            raise OSError("blocked")
+        self.assertEqual(self.skipped((23, 24, 29), traded), ("2026-12-28", ["12-25T00:00", "12-28T00:00"]))       # the 25th: another day's price
+        self.assertEqual(self.skipped((23, 24, 29), closed, spy=(23, 24, 28, 29)), (None, ["12-25T00:00", "12-28T00:00"]))      # the stock was halted
+        self.assertEqual(self.skipped((23, 24, 29), blocked, spy=(23, 24, 28, 29))[0], "2026-12-28")
+        self.assertIsNone(self.skipped((23, 24, 29), blocked, spy=(23, 24, 29))[0])
+        for days in ((24, 28, 29), (18, 21), (29,)):                            # nothing between the last two but a weekend
+            self.assertEqual(self.skipped(days, traded), (None, []))
+
+    def test_the_run_stops_for_such_a_session(self):
+        for day in ("2026-12-28", None):
+            with mock.patch.object(tc, "load_bars", return_value=({}, [])), mock.patch.object(tc, "skipped_day", return_value=day), \
                     mock.patch.object(tc, "build", return_value={}) as build, mock.patch.object(tc, "print_report"), \
                     mock.patch.object(sys, "argv", ["technicals.py", "--ticker", "X"]):
-                if stops:
+                if day:
                     with self.assertRaisesRegex(ValueError, f"{el.NO_CLOSE} 2026-12-28"):
                         tc.main()
                 else:
                     tc.main()
-                self.assertEqual(build.called, not stops)
+                self.assertEqual(build.called, not day)
 
     def test_a_missing_day_is_not_a_holiday(self):
         t = {"last_bar_date": "2026-12-28", "last_trade_date": "2026-12-29"}
