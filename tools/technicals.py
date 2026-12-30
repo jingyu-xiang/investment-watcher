@@ -23,36 +23,21 @@ import os
 import statistics
 import sys
 import time
-import urllib.parse
-import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from entry_levels import last_trade_date, parse_chart  # noqa: E402
-
-UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-      "(KHTML, like Gecko) Chrome/124.0 Safari/537.36")
-
+from entry_levels import NO_CLOSE, last_trade_date, load_chart, parse_chart  # noqa: E402
 
 # ----------------------------------------------------------------- data
 
-def fetch_chart(ticker: str, interval: str = "1d") -> dict:
-    # Explicit period1/period2: with range=max Yahoo silently downsamples to weekly bars.
-    p2 = int(time.time()) + 86400
-    url = ("https://query1.finance.yahoo.com/v8/finance/chart/"
-           f"{urllib.parse.quote(ticker)}?period1=0&period2={p2}&interval={interval}&includePrePost=false&events=split")
-    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        return json.load(resp)
-
-
 def load_bars(ticker: str, data_dir: str | None) -> tuple[dict, list[dict]]:
-    payload = fetch_chart(ticker)
-    if data_dir:
-        os.makedirs(data_dir, exist_ok=True)
-        safe = ticker.replace("^", "_").replace("/", "_")
-        with open(os.path.join(data_dir, f"{safe}_1d_max.json"), "w", encoding="utf-8") as fh:
-            json.dump(payload, fh)
-    return parse_chart(payload)
+    return parse_chart(load_chart(ticker, data_dir, max_age_s=0))
+
+
+def skipped_day(bars: list[dict], benches: dict[str, list[dict]]) -> str | None:
+    """A session between the last two bars that the benchmarks had and the stock hasn't: its last change would span two days."""
+    if len(bars) < 2:
+        return None
+    return max((b["date"] for rows in benches.values() for b in rows[-10:] if bars[-2]["date"] < b["date"] < bars[-1]["date"]), default=None)
 
 
 # ----------------------------------------------------------- indicators
@@ -593,6 +578,9 @@ def main() -> None:
             benches[b] = load_bars(b, args.data_dir)[1]
         except Exception as exc:  # benchmark failure should not stop the snapshot
             print(f"(benchmark {b} unavailable: {exc})")
+    skipped = skipped_day(bars, benches)
+    if skipped and meta.get("currency") == "USD":       # a Canadian listing has other holidays, and days without trades
+        raise ValueError(f"{NO_CLOSE} {skipped}")
     report = build(args.ticker, meta, bars, benches, args.chart_bars)
     print_report(report)
     if args.out_dir:

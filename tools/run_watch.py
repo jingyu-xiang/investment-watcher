@@ -5,9 +5,8 @@ Every run ends with a snapshot for each stock and one phone message, both made b
 tools/snapshot.py after this script.
 
 For each enabled stock (config in research/<slug>/watch_config.json):
-  1. technicals.py for the stock (retried once if it fails, and for a few minutes
-     if the market has just opened and there are no prices for today yet)
-     If today's prices aren't there yet, or Yahoo left out a recent close, it tries again for a few minutes.
+  1. technicals.py for the stock. If it fails, it is retried once; if there are no
+     prices for today yet, or Yahoo left out a recent close, for a few minutes
   2. if that failed, or the US market had no session today (weekend or holiday),
      skip the rest for that stock and leave a one-line note as its snapshot (one
      a day if the market is closed). Otherwise add this run's row to the stock's
@@ -34,6 +33,7 @@ import argparse
 import datetime as dt
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -77,6 +77,7 @@ def write_note(snap_dir: Path, text: str, when: dt.datetime) -> str:
 
 
 WAIT_FOR_TODAY = 6  # tries, retry_wait seconds apart (3 minutes), for today's first prices after the open or a close that Yahoo left out
+NOT_YET = "the market is open, but Yahoo has no prices for today yet"
 EARLY_MINUTES = 5  # a run scheduled at the time of the odds may start a little early
 
 
@@ -127,7 +128,14 @@ def run_steps(slug: str, research: Path, data_dir: str, out_root: Path, env: dic
                   "--out-dir", tech.as_posix())
     def no_data(error: str) -> dict:
         res["status"], res["error"] = "data failed", error
-        res["note"] = write_note(snaps, f"No snapshot: there are no complete prices ({error}). 没有快照：没拿到完整的股价。", now)
+        missing = re.search(NO_CLOSE + r" (\d{4}-\d\d-\d\d)", error)
+        res["missing_close"] = missing[1] if missing else None
+        en, zh = f"the price download failed ({re.sub(r'^[A-Za-z_.]+: ', '', error)})", "股价下载失败"
+        if missing:
+            en, zh = missing[0], f"雅虎缺 {missing[1]} 的收盘价"
+        elif error == NOT_YET:
+            en, zh = error, "已经开盘，但雅虎还没有今天的股价"
+        res["note"] = write_note(snaps, f"No snapshot: {en}. 没有快照：{zh}。", now)
         return res
 
     for attempt in range(1 + WAIT_FOR_TODAY):
@@ -142,7 +150,7 @@ def run_steps(slug: str, research: Path, data_dir: str, out_root: Path, env: dic
         session = session_kind(t, to_et(dt.datetime.fromisoformat(t["generated_at"])))
         if session not in ("waiting", "missing"):
             break
-        error = "the market is open, but Yahoo has no prices for today yet" if session == "waiting" else f"{NO_CLOSE} {t['last_trade_date']}"
+        error = NOT_YET if session == "waiting" else f"{NO_CLOSE} {t['last_trade_date']}"
     else:
         return no_data(error)
     res["session"], res["generated_at"] = session, t["generated_at"]

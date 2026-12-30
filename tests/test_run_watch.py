@@ -136,7 +136,10 @@ class RunWatch(unittest.TestCase):
         self.assertEqual(runner.calls, [("technicals.py", "AAA"), ("technicals.py", "AAA")])
         self.assertEqual(res["status"], "data failed")
         self.assertIn("data failed (HTTP Error 403: Forbidden)", rw.summary([res], MONDAY))
-        self.assertIn("HTTP Error 403", Path(res["note"]).read_text(encoding="utf-8"))
+        self.assertEqual(Path(res["note"]).read_text(encoding="utf-8"), "No snapshot: the price download failed (HTTP Error 403: Forbidden). 没有快照：股价下载失败。\n")
+        self.assertIsNone(res["missing_close"])
+        res = self.run_one("alpha", FakeRunner(self.research, fail=fail, error="urllib.error.URLError: <timed out>"))
+        self.assertIn("failed (<timed out>).", Path(res["note"]).read_text(encoding="utf-8"))
 
     def test_a_run_right_after_the_open_waits_for_todays_prices(self):
         runner = FakeRunner(self.research, today_after=2)
@@ -150,6 +153,7 @@ class RunWatch(unittest.TestCase):
         self.assertIn("no prices for today yet", rw.summary([res], MONDAY))
         self.assertEqual(runner.calls, [("technicals.py", "AAA")] * (1 + rw.WAIT_FOR_TODAY))
         self.assertEqual(self.logged, [])
+        self.assertIn("没有快照：已经开盘，但雅虎还没有今天的股价。", Path(res["note"]).read_text(encoding="utf-8"))
 
     def test_a_missing_close_is_tried_again_and_never_called_a_holiday(self):
         gone = "ValueError: Yahoo has no closing price for 2026-11-06"
@@ -162,7 +166,9 @@ class RunWatch(unittest.TestCase):
             res = self.run_one("alpha", runner)
             self.assertEqual((res["status"], runner.calls, self.logged), ("data failed", every, []))
             self.assertIn(f"Yahoo has no closing price for {day}", res["error"])
-            self.assertIn("没拿到完整的股价", Path(res["note"]).read_text(encoding="utf-8"))
+            self.assertEqual(res["missing_close"], day)
+            self.assertEqual(Path(res["note"]).read_text(encoding="utf-8"), f"No snapshot: Yahoo has no closing price for {day}. 没有快照：雅虎缺 {day} 的收盘价。\n")
+        self.assertLessEqual(2 * rw.WAIT_FOR_TODAY * 30, 400)       # two stocks have to fit into the routine's 10 minutes
 
     def test_failed_later_step_is_reported(self):
         res = self.run_one("alpha", FakeRunner(self.research, fail={"conditions.py"}))

@@ -4,8 +4,11 @@
 import datetime as dt
 import os
 import sys
+import tempfile
 import time
 import unittest
+from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
 import conditions as cn  # noqa: E402
@@ -26,7 +29,7 @@ class RightAfterTheOpen(unittest.TestCase):
             bars.append({"date": (today - dt.timedelta(days=299 - i - last_day_offset)).isoformat(), "open": c, "high": c + 1, "low": c - 1,
                          "close": c, "volume": 1000})
         bars[-1]["close"] = 80.0                      # the last day fell by about a fifth
-        meta = {"gmtoffset": OFFSET, "currency": "USD", "regularMarketPrice": 80.0, "currentTradingPeriod": {
+        meta = {"gmtoffset": OFFSET, "currency": "USD", "regularMarketPrice": 80.0, **({"regularMarketTime": now} if open_now else {}), "currentTradingPeriod": {
             "regular": {"start": now - 180 if open_now else now + 180, "end": now + 9999}}}
         return tc.build("X", meta, bars, {}, 260)
 
@@ -35,6 +38,7 @@ class RightAfterTheOpen(unittest.TestCase):
 
     def test_todays_bar_is_live(self):
         t = self.build(0)
+        self.assertEqual(t["last_trade_date"], t["last_bar_date"])
         self.assertEqual((t["market_open_now"], t["last_bar_is_partial"]), (True, True))
         self.assertFalse(self.fell(t)["met"])         # today's fall isn't a completed session yet
         self.assertEqual(sf.session_kind(t, dt.datetime.now()), "open")
@@ -68,9 +72,8 @@ class MissingClose(unittest.TestCase):
     FULL = [(n, 214.0, 215.0, 213.0, 214.14) for n in range(20, 0, -1)]
 
     def test_the_last_trade_is_the_close(self):
-        for parse in (el.parse_chart, tc.parse_chart):
-            bars = parse(self.chart([*self.FULL, (0, 213.0, 219.43, 207.92, None)]))[1]
-            self.assertEqual((len(bars), bars[-1]["date"], bars[-1]["close"], bars[-1]["high"], bars[-1]["low"]), (21, "2026-12-29", 208.51, 219.43, 207.92))
+        bars = el.parse_chart(self.chart([*self.FULL, (0, 213.0, 219.43, 207.92, None)]))[1]
+        self.assertEqual((len(bars), bars[-1]["date"], bars[-1]["close"], bars[-1]["high"], bars[-1]["low"]), (21, "2026-12-29", 208.51, 219.43, 207.92))
         bars = el.parse_chart(self.chart([*self.FULL, (0, 213.0, 219.43, 207.92, 208.4)]))[1]
         self.assertEqual(bars[-1]["close"], 208.4)                              # a close that is there stays
         for price, low, high in ((207.0, 207.0, 219.43), (220.0, 207.92, 220.0)):
@@ -82,7 +85,7 @@ class MissingClose(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, f"{el.NO_CLOSE} 2026-12-28$"):
             el.parse_chart(self.chart(full))
         last = [*self.FULL, (0, 213.0, 219.43, 207.92, None)]
-        for change in ({"traded": self.OPEN - self.DAY}, {"price": None}):
+        for change in ({"traded": self.OPEN - self.DAY}, {"price": None}, {"price": 21.4}, {"price": 2085.1}):         # far outside the day: another split?
             with self.assertRaisesRegex(ValueError, f"{el.NO_CLOSE} 2026-12-29$"):
                 el.parse_chart(self.chart(last, **change))
         for row in ((0, None, 219.43, 207.92, None), (0, 213.0, None, 207.92, None)):                       # the other prices aren't guessed
@@ -101,6 +104,64 @@ class MissingClose(unittest.TestCase):
                 self.assertFalse(stops, n)
             except ValueError:
                 self.assertTrue(stops, n)
+
+    def test_a_close_is_asked_for_on_its_own(self):
+        asked = []
+        def day(close, days_ago=1):
+            def one_day(start, end):
+                asked.append((start, end))
+                return self.chart([(days_ago, 1.0, 1.0, 1.0, close)])
+            return one_day
+        gone = [*self.FULL[:-1], (1, 214.0, 215.0, 213.0, None), (0, 213.0, 219.43, 207.92, 208.51)]
+        payload = self.chart(gone)
+        el.fill_closes(payload, day(214.14))
+        self.assertEqual([b["close"] for b in el.parse_chart(payload)[1]][-2:], [214.14, 208.51])
+        midnight = self.OPEN - self.DAY - 34200                                 # 9:30 in New York
+        self.assertEqual(asked, [(midnight, midnight + 86399)])
+        payload = self.chart(gone)
+        el.fill_closes(payload, day(215.5))                                     # a little above the day's high
+        self.assertEqual({k: v for k, v in el.parse_chart(payload)[1][-2].items() if k in ("close", "high")}, {"close": 215.5, "high": 215.5})
+        def refused(start, end):
+            raise OSError("blocked")
+        for answer in (day(None), day(21.4), day(214.14, days_ago=0), day(214.14, days_ago=2), refused):       # nothing, another split, another day
+            payload = self.chart(gone)
+            with mock.patch("builtins.print"):
+                el.fill_closes(payload, answer)
+            with self.assertRaisesRegex(ValueError, f"{el.NO_CLOSE} 2026-12-28$"):
+                el.parse_chart(payload)
+        asked.clear()
+        el.fill_closes(self.chart(self.FULL), day(1.0))
+        el.fill_closes(self.chart([*self.FULL, (0, None, None, None, None)]), day(1.0))                         # a day without trades
+        self.assertEqual(asked, [])
+
+    def test_a_download_fills_the_close_before_it_is_kept(self):
+        gone = self.chart([*self.FULL[:-1], (1, 214.0, 215.0, 213.0, None), (0, 213.0, 219.43, 207.92, 208.51)])
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(el, "download", side_effect=[gone, self.chart([(1, 1.0, 1.0, 1.0, 214.14)])]):
+            Path(el.cache_path(d, "X")).write_text("{}")                        # left by an earlier run: today's prices must be new
+            self.assertEqual(tc.load_bars("X", d)[1][-2]["close"], 214.14)
+            self.assertEqual(el.parse_chart(el.load_chart("X", d))[1][-2]["close"], 214.14)                    # from the file: no third download
+
+    def test_a_day_that_only_the_benchmarks_have(self):
+        rows = lambda *days: [{"date": f"2026-12-{d}"} for d in days]  # noqa: E731
+        full = rows(23, 24, 28, 29)
+        self.assertEqual(tc.skipped_day(rows(23, 24, 29), {"SPY": full}), "2026-12-28")
+        self.assertIsNone(tc.skipped_day(rows(23, 28, 29), {"SPY": full}))      # further back: the last change is right
+        for bars in (full, rows(23, 24, 28), rows(29)):
+            self.assertIsNone(tc.skipped_day(bars, {"SPY": full}))
+        self.assertIsNone(tc.skipped_day(rows(23, 24, 29), {}))
+
+    def test_the_run_stops_for_a_day_that_only_the_benchmarks_have(self):
+        full, short = ([{"date": f"2026-12-{d}"} for d in days] for days in ((23, 24, 28, 29), (23, 24, 29)))
+        for currency, stops in (("USD", True), ("CAD", False)):
+            with mock.patch.object(tc, "load_bars", side_effect=lambda t, d: ({"currency": currency}, short if t == "X" else full)), \
+                    mock.patch.object(tc, "build", return_value={}) as build, mock.patch.object(tc, "print_report"), \
+                    mock.patch.object(sys, "argv", ["technicals.py", "--ticker", "X"]):
+                if stops:
+                    with self.assertRaisesRegex(ValueError, f"{el.NO_CLOSE} 2026-12-28"):
+                        tc.main()
+                else:
+                    tc.main()
+                self.assertEqual(build.called, not stops)
 
     def test_a_missing_day_is_not_a_holiday(self):
         t = {"last_bar_date": "2026-12-28", "last_trade_date": "2026-12-29"}

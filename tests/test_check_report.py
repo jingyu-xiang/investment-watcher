@@ -153,6 +153,13 @@ class Prices(unittest.TestCase):
         self.assertEqual(last(start + 23400, 9.4), ("2026-12-29", 9.4))
         self.assertEqual(last(start - 86400), ("2026-12-28", 9.0))
 
+    def test_an_older_close_comes_from_a_chart_of_that_day(self):
+        start = 1798554600
+        chart = lambda days, closes: {"chart": {"result": [{"meta": {"gmtoffset": -18000}, "timestamp": [start - 86400 * n for n in days],  # noqa: E731
+                                                            "indicators": {"quote": [{"open": [9.0] * len(days), "high": [10.0] * len(days), "low": [8.0] * len(days), "close": closes}]}}]}}
+        with mock.patch.object(cr, "get", side_effect=[chart(range(5, -1, -1), [9.0] * 4 + [None, 9.2]), chart([1], [9.1])]):
+            self.assertEqual([b["c"] for b in cr.prices("X")[0]][-3:], [9.0, 9.1, 9.2])
+
 
 class CompanyChecks(unittest.TestCase):
     """Growth, shares and promised payments, worked out from tagged data and the copied notes."""

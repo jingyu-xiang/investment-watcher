@@ -50,6 +50,15 @@ def cache_path(data_dir: str, ticker: str) -> str:
     return os.path.join(data_dir, ticker.replace("^", "_").replace("/", "_") + "_1d_max.json")
 
 
+def download(ticker: str, start: int = 0, end: int | None = None) -> dict:
+    """Yahoo's daily chart. With explicit days, because range=max silently returns weekly bars."""
+    url = ("https://query1.finance.yahoo.com/v8/finance/chart/"
+           f"{urllib.parse.quote(ticker)}?period1={start}&period2={end or int(time.time()) + 86400}&interval=1d&includePrePost=false&events=split")
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        return json.load(resp)
+
+
 def load_chart(ticker: str, data_dir: str | None, max_age_s: int = 6 * 3600) -> dict:
     """Use the JSON cached by tools/technicals.py when it is fresh, else download."""
     if data_dir:
@@ -57,17 +66,42 @@ def load_chart(ticker: str, data_dir: str | None, max_age_s: int = 6 * 3600) -> 
         if os.path.exists(p) and time.time() - os.path.getmtime(p) < max_age_s:
             with open(p, encoding="utf-8") as fh:
                 return json.load(fh)
-    p2 = int(time.time()) + 86400
-    url = ("https://query1.finance.yahoo.com/v8/finance/chart/"
-           f"{urllib.parse.quote(ticker)}?period1=0&period2={p2}&interval=1d&includePrePost=false&events=split")
-    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        payload = json.load(resp)
+    payload = download(ticker)
+    fill_closes(payload, lambda start, end: download(ticker, start, end))
     if data_dir:
         os.makedirs(data_dir, exist_ok=True)
         with open(cache_path(data_dir, ticker), "w", encoding="utf-8") as fh:
             json.dump(payload, fh)
     return payload
+
+
+NO_CLOSE = "Yahoo has no closing price for"
+RECENT = 10  # sessions; a gap further back hardly changes a figure
+
+
+def believable(close: float | None, low: float, high: float) -> bool:
+    """A close belongs into its day's range. A little outside is rounding; far outside is another day, or another split."""
+    return bool(close) and 0.98 * low <= close <= 1.02 * high
+
+
+def fill_closes(payload: dict, one_day) -> None:
+    """On the evening of 2026-12-29 Yahoo's long charts had that day's open, high, low and volume, but no close, for every
+    US stock. A chart of the one day had it. So ask for such a day on its own; one_day(start, end) downloads it."""
+    result = payload["chart"]["result"][0]
+    stamps, quote = result.get("timestamp") or [], result["indicators"]["quote"][0]
+    offset = result["meta"].get("gmtoffset", 0)
+    for i in range(max(0, len(stamps) - RECENT - 1), len(stamps)):
+        if quote["close"][i] is not None or None in (quote["low"][i], quote["high"][i]):
+            continue
+        midnight = stamps[i] - (stamps[i] + offset) % 86400
+        try:
+            day = one_day(midnight, midnight + 86400 - 1)["chart"]["result"][0]
+            close = next(c for t, c in zip(day["timestamp"], day["indicators"]["quote"][0]["close"]) if midnight <= t < midnight + 86400 and c)
+        except Exception as exc:  # parse_chart says what is missing
+            print(f"(asking for one day's close failed: {exc!r})")
+            continue
+        if believable(close, quote["low"][i], quote["high"][i]):
+            quote["close"][i], quote["low"][i], quote["high"][i] = close, min(close, quote["low"][i]), max(close, quote["high"][i])
 
 
 def last_trade_date(meta: dict) -> str | None:
@@ -76,14 +110,10 @@ def last_trade_date(meta: dict) -> str | None:
     return dt.datetime.fromtimestamp(t + meta.get("gmtoffset", 0), dt.timezone.utc).date().isoformat() if t else None
 
 
-NO_CLOSE = "Yahoo has no closing price for"
-RECENT = 10  # sessions; a gap further back hardly changes a figure
-
-
 def parse_chart(payload: dict) -> tuple[dict, list[dict]]:
-    """(meta, complete daily bars). In the evening Yahoo sometimes leaves out the close of the day that has just ended, and
-    has it only as the last trade price: that one is used. If a recent close can't be known, this raises: without that
-    day, the day before it would pass for the last session, and changes would span two days."""
+    """(meta, complete daily bars). If the newest day has no close, the last trade's price is used, since that is the close
+    once the day is over. If a recent day has some prices but its close can't be known, this raises: without that day, the
+    day before it would pass for the last session, and changes would span two days."""
     result = payload["chart"]["result"][0]
     meta = result["meta"]
     if meta.get("dataGranularity") not in (None, "1d"):
@@ -95,7 +125,7 @@ def parse_chart(payload: dict) -> tuple[dict, list[dict]]:
     for i, ts in enumerate(result.get("timestamp") or []):
         o, h, l, c = (quote[k][i] for k in ("open", "high", "low", "close"))
         day = dt.datetime.fromtimestamp(ts + offset, dt.timezone.utc).date().isoformat()
-        if c is None and None not in (o, h, l) and day == last_trade_date(meta) and meta.get("regularMarketPrice"):
+        if c is None and None not in (o, h, l) and day == last_trade_date(meta) and believable(meta.get("regularMarketPrice"), l, h):
             c = meta["regularMarketPrice"]
             h, l = max(h, c), min(l, c)
         if None in (o, h, l, c):
