@@ -74,7 +74,12 @@ Then `python3 -I tools/quarterly_report.py --write <slug>`. Done when no check s
 
 ## 4. What the owner thinks, what is open, what is coming
 
-- `thesis.json`: three or four points with `"status": "draft"`, each with a limit that a later filing can show to be broken. Only the owner makes it final. Compare each limit with today's figure, and with the quarter that drops out of "the last four" next: one that is already broken, breaks with the next report whatever happens, or can't break, says nothing.
+- `thesis.json`: three or four reasons with `"status": "draft"`, each with a limit that a later filing can show to be broken. Only the owner makes it final. Compare each limit with today's figure, and with the quarter that drops out of "the last four" next: one that is already broken, breaks with the next report whatever happens, or can't break within about two reports, says nothing. Three ways to find a limit that means something, all used for Alphabet:
+  - Work back from the price. The snapshot says how fast revenue must grow; what the other businesses add at their present pace leaves the rest for the one in the point. Google Cloud needed about 36%, so its limit is 40%.
+  - Try the limit on the past five years. Search grew less than 5% in four quarters in a row in 2022 and 2023, when advertising was weak, and recovered: a broken limit asks for the reason, it doesn't prove the point wrong.
+  - Measure what the point says. "The spending brings in cash" is about cash from operations; free cash flow falls whenever a company invests more.
+
+  The owner decides each point. Go through them one at a time, with the figures, the limit you suggest and what speaks against it.
 - `open_matters.json`: `ROUTINE_PROMPT.md` step 9. Read the filing's legal and commitments notes and its 8-Ks since, and search for what regulators in the US and in Europe have open: the first list for Alphabet missed a settlement of two weeks before and an EU case. What a US court decided doesn't settle the EU's case. At most 5; open every page you link. The tool refuses long texts (`MATTER_TEXT` in `tools/snapshot.py`): 220 characters for "en".
 - `dates.json`: step 8.
 
