@@ -42,8 +42,8 @@
     "purchase_gap": {
       "name": "VMware",
       "from": "2023-12-15",
-      "to": "2024-12-20",
-      "why": "The report of 2023-12-14 has the shares paid for VMware on its first page, but revenue only had four full quarters with VMware in the 10-K of 2024-12-20. On the days between, price-to-sales looks too high. As long as they are in a comparison, the verdict is marked low confidence."
+      "to": "2025-03-12",
+      "why": "The report of 2023-12-14 has the shares paid for VMware on its first page, but revenue only had four full quarters with VMware in the 10-Q of 2025-03-12. On the days between, price-to-sales looks too high. As long as they are in a comparison, the verdict is marked low confidence."
     },
     "discount_rates": [
       0.08,

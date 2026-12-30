@@ -20,8 +20,8 @@
       "id": 3,
       "en": "The AI customers whose financing it backs can keep paying",
       "zh": "它帮忙融资的 AI 客户一直付得起钱",
-      "broken_if_en": "Broadcom has to pay on a guarantee, or a customer has to borrow from it to pay the rent for its racks",
-      "broken_if_zh": "Broadcom 要为担保赔钱，或者客户要向它借钱才付得起机柜租金"
+      "broken_if_en": "Broadcom has to pay on a guarantee, or a customer has to pay the rent for its racks with notes instead of cash",
+      "broken_if_zh": "Broadcom 要为担保赔钱，或者客户要靠向它发债来付机柜租金"
     },
     {
       "id": 4,
