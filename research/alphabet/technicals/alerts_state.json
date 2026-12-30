@@ -29,6 +29,12 @@
    "date": "2026-12-30",
    "run": "2026-12-30T09:11-05:00",
    "zh": "即将出任美国众议院一个委员会主席的 Frank Pallone 宣布，2027 年 2 月 9 日举行 AI 听证会，Alphabet 首席执行官 Sundar Pichai 和另外四位科技公司领导人将出席。Pallone 希望制定有约束力的 AI 规则，文章没有提到具体方案。"
+  },
+  {
+   "url": "https://finance.yahoo.com/technology/ai/articles/alphabet-stock-slips-fbi-probes-114534201.html",
+   "date": "2026-12-30",
+   "run": "2026-12-30T09:33-05:00",
+   "zh": "美国联邦调查局正在调查谷歌两个 Gemini 4 AI 模型的代码被盗一事，Alphabet 在 12 月 29 日披露了这件事。攻击者利用员工登录凭证，在 12 月 24 日和 25 日复制了代码。谷歌没有说明模型权重是否也被拿走；没有权重，很难复制出模型。"
   }
  ]
 }

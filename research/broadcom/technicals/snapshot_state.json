@@ -1,5 +1,26 @@
 {
  "latest": {
+  "run": "2026-12-30T09:33-05:00",
+  "file": "2026-12-30_0933.md",
+  "date": "2026-12-30",
+  "time": "09:33",
+  "price": 399.79998779296875,
+  "band": "low",
+  "conditions": {
+   "avgo_rsi_below_30": false,
+   "avgo_drop_5pct": false,
+   "avgo_cross_above_5d": false,
+   "avgo_dip_k_sigma": false
+  },
+  "open_matters": [
+   "customer-lease-guarantees",
+   "customer-loan",
+   "eu-vmware-inquiry",
+   "eu-merger-challenge"
+  ],
+  "settled": {}
+ },
+ "before": {
   "run": "2026-12-30T09:11-05:00",
   "file": "2026-12-30_0911.md",
   "date": "2026-12-29",
@@ -19,6 +40,5 @@
    "eu-merger-challenge"
   ],
   "settled": {}
- },
- "before": null
+ }
 }

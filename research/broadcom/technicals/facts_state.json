@@ -1,8 +1,8 @@
 {
  "ticker": "AVGO",
- "generated_at": "2026-12-30T09:11-05:00",
- "last_bar_date": "2026-12-29",
- "partial": false,
+ "generated_at": "2026-12-30T09:33-05:00",
+ "last_bar_date": "2026-12-30",
+ "partial": true,
  "crossovers": [
   [
    "SMA10 x SMA20",
@@ -56,11 +56,6 @@
   ],
   [
    "close x SMA20",
-   "2026-12-01",
-   "up"
-  ],
-  [
-   "close x SMA20",
    "2026-12-04",
    "down"
   ],
@@ -78,6 +73,11 @@
    "close x SMA5",
    "2026-12-10",
    "up"
+  ],
+  [
+   "close x SMA5",
+   "2026-12-30",
+   "down"
   ],
   [
    "close x SMA50",

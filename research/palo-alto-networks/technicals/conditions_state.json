@@ -1,5 +1,5 @@
 {
- "checked": "2026-12-30 09:11 EST",
+ "checked": "2026-12-30 09:33 EST",
  "met": {
   "panw_rsi_below_30": false,
   "panw_drop_5pct": false,
@@ -36,9 +36,9 @@
   "panw_dip_k_sigma": {
    "short": "1.5-sigma dip",
    "short_zh": "比前一天收盘低 1.5 个日常波动",
-   "value": "US$499.33",
-   "session": "2026-12-29",
-   "live": false,
+   "value": "US$516.09",
+   "session": "2026-12-30",
+   "live": true,
    "if_closed_now": false
   }
  },
