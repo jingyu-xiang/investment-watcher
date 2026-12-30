@@ -388,6 +388,7 @@ class Layout(Case):
             self.s.run()
             en, zh = self.halves(self.s.write())
             self.assertEqual("the price is +13% from a year ago, but revenue over four quarters is +67%." in en, expected, change)
+            self.assertEqual("> Low for its sales" in en, expected, change)
             self.assertEqual("比一年前 +13%，但近四季的营收 +67%，涨得更快。" in zh, expected, change)
 
     def test_the_doubt_names_the_purchase_only_when_the_windows_agree(self):
