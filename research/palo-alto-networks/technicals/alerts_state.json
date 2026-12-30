@@ -41,6 +41,12 @@
    "date": "2026-12-30",
    "run": "2026-12-30T09:11-05:00",
    "zh": "StoneX 把评级从“买入”下调到“持有”，并撤回目标价。理由是估值高、算力投入变大，而且收购 CyberArk 和 Chronosphere 满一年后，营收增长会放慢。这是分析师的看法，不是公司发生的事。"
+  },
+  {
+   "url": "https://finance.yahoo.com/markets/stocks/articles/zscaler-soars-6-palo-alto-152745955.html",
+   "date": "2026-12-30",
+   "run": "2026-12-30T12:33-05:00",
+   "zh": "网络安全股继续上涨，Palo Alto Networks 早盘涨 5%，没有受 StoneX 下调评级影响。文章认为，这和谷歌 12 月 29 日披露 Gemini 代码被盗有关。这是行业的事，文章没有提到公司因此得到新业务。"
   }
  ]
 }
