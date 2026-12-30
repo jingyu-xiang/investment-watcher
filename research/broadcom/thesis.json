@@ -13,8 +13,8 @@
       "id": 2,
       "en": "It keeps its high margin while AI chips become a larger part of sales",
       "zh": "AI 芯片占比变大，利润率仍然很高",
-      "broken_if_en": "its operating margin, as the company reports it without stock pay and purchase costs, falls below 60% (66% in the quarter to November 2026)",
-      "broken_if_zh": "公司自己公布的营业利润率（不算股票薪酬和收购成本）低于 60%（到 2026 年 11 月的一季是 66%）"
+      "broken_if_en": "its operating margin, as the company reports it without stock pay and purchase costs, falls below 64% in any quarter (66% in the one to November 2026)",
+      "broken_if_zh": "公司自己公布的营业利润率（不算股票薪酬和收购成本）任何一季低于 64%（到 2026 年 11 月的一季是 66%）"
     },
     {
       "id": 3,
@@ -27,8 +27,8 @@
       "id": 4,
       "en": "VMware customers stay, and its software keeps bringing in steady money",
       "zh": "VMware 的客户留得住，软件业务持续带来稳定收入",
-      "broken_if_en": "yearly recurring software revenue (ARR) grows less than 10%",
-      "broken_if_zh": "软件的年度经常性收入（ARR）增长低于 10%"
+      "broken_if_en": "yearly recurring software revenue (ARR) grows less than 10%, or the company no longer says that it grows by double digits",
+      "broken_if_zh": "软件的年度经常性收入（ARR）增长低于 10%，或者公司不再说它有两位数增长"
     }
   ]
 }
