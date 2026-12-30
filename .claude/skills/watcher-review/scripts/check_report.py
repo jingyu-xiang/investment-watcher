@@ -800,18 +800,25 @@ def check_links(text: str) -> None:
 
 def check_message(message: str, ticker: str, en: str, zh: str) -> None:
     say("OK" if len(message) <= 200 else "WRONG", "message length", f"{len(message)} characters")
+    measure = "和自己两年来比，相对营收："
+    said, message = message.startswith(measure), message.removeprefix(measure)
     mine = next((p for p in message.split(" ｜ ") if p.startswith(ticker + " ")), None)
     if mine is None:
         say("WRONG", "message", f"{ticker} isn't in it")
         return
     verdict = zh.splitlines()[0].split("：", 1)[1]
-    say("OK" if verdict.rstrip("）") in mine else "WRONG", "message verdict", f"snapshot \"{verdict}\", message \"{mine}\"")
+    words, _, marks = verdict.partition("（")                                    # the message has the first word and the marks
+    short = words if words.startswith("数据不足") else words.split("，")[0]
+    right = mine.startswith(f"{ticker} {short}") and all(x in mine for x in marks.rstrip("）").split("，"))
+    say("OK" if right else "WRONG", "message verdict", f"snapshot \"{verdict}\", message \"{mine}\"")
+    say("OK" if said or short == words else "WRONG", "message measure", "says what the verdicts compare" if said else "doesn't say what the verdicts compare")
     price = re.search(r"\$([\d,.]+)", mine)
     if price:
         say("OK" if f"US${price[1]} " in en else "WRONG", "message price", price[0])
-    rank = re.search(r"两年里 (\d+)% 的日子", mine)
+    rank = re.search(r"比 (\d+)% 的日子(便宜|贵)|，最(便宜|贵)", mine)
     if rank:
-        say("OK" if f"than on {rank[1]}% of days" in en else "WRONG", "message rank", rank[0])
+        side = "cheaper" if "便宜" in rank[0] else "dearer"
+        say("OK" if f"{side} than on {rank[1] or 100}% of days" in en else "WRONG", "message rank", rank[0])
     today = re.search(r"^\d{4}-\d{2}-\d{2}", en, re.M)[0]
     events = re.findall(r"^- \[\w+\] (\d{4}-\d{2}-\d{2}): ", en, re.M)
     left = [d[5:] if d < today else "" for d in events]                         # one headline per item, with its day unless it is today's

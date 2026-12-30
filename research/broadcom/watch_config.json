@@ -51,7 +51,7 @@
       0.12
     ]
   },
-  "conditions_note": "Drafted on 2026-12-29 after the owner's conditions for BE, PANW and GOOGL; the owner hasn't confirmed them yet. Only the one-day drop differs: 5%, because it has come about 6 or 7 times a year on AVGO since 2020, about as often as 10% on BE and 5% on PANW (see research/broadcom/entry-levels/README.md). To change the dip size, change only the number in \"k\" below. Report whether each is met; never turn them into a buy/sell recommendation. Evaluated by tools/conditions.py.",
+  "conditions_note": "Copied on 2026-12-29 from the owner's conditions for BE, PANW and GOOGL; the owner confirmed them the same day. Only the one-day drop differs: 5%, because it has come about 6 or 7 times a year on AVGO since 2020, about as often as 10% on BE and 5% on PANW (see research/broadcom/entry-levels/README.md). To change the dip size, change only the number in \"k\" below. Report whether each is met; never turn them into a buy/sell recommendation. Evaluated by tools/conditions.py.",
   "conditions": [
     {
       "id": "avgo_rsi_below_30",

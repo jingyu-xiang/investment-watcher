@@ -146,7 +146,7 @@ TEXT = {
         "title": "# {name}（{ticker}）：{verdict}{marks}", "mark_join": "，", "marks": "（{}）",
         "verdict": {"low": "偏低，值得认真研究", "normal": "正常，继续观察", "high": "偏高，继续观察", None: "数据不足，无法判断"},
         "band": {"low": "偏低", "normal": "正常", "high": "偏高", None: "无结论"},
-        "low_confidence": "把握低", "near_edge": "接近分界", "cheap_mark": "便宜可能有原因",
+        "low_confidence": "把握低", "near_edge": "接近分界", "cheap_mark": "可能有原因",
         "open": "{date} {time}（美东时间），盘中", "closed": "{date} 收盘",
         "price": "{when} · {price}（当天 {chg}） · CDR {cdr}", "price_no_cdr": "{when} · {price}（当天 {chg}）",
         "cdr_day": "{cdr}（{date}）", "cdr_missing": "这次没有取到",
@@ -799,11 +799,12 @@ def headline(d: dict, n: dict) -> str:
 
 
 def rank_zh(p: float | None) -> str:
+    """The rank for the phone message, whose first words (MEASURE) say what is compared with what."""
     if p is None:
         return ""
     if p in (0, 1):
-        return "两年里最贵" if p else "两年里最便宜"
-    return f"比两年里 {day_share(p)}% 的日子贵" if p >= 0.5 else f"比两年里 {day_share(1 - p)}% 的日子便宜"
+        return "最贵" if p else "最便宜"
+    return f"比 {day_share(p)}% 的日子贵" if p >= 0.5 else f"比 {day_share(1 - p)}% 的日子便宜"
 
 
 def price_then(before: dict, d: dict) -> float:
@@ -850,8 +851,8 @@ def write_snapshot(d: dict, notes: dict, dates: tuple[list[dict], str | None], m
     T = TEXT["zh"]
     marks = [T[m] for m in marks] + ([T["cheap_mark"]] if cheap_reasons(d, T) else [])
     save(out / "message.json", {
-        "kind": "snapshot", "ticker": d["ticker"],
-        "verdict": T["verdict"][band] + (T["marks"].format(T["mark_join"].join(marks)) if marks else ""),
+        "kind": "snapshot", "ticker": d["ticker"], "band": band,
+        "verdict": T["band" if band else "verdict"][band] + (T["marks"].format(T["mark_join"].join(marks)) if marks else ""),
         "price": f"${d['price']:,.2f}", "chg": "" if d["chg"] is None else signed(d["chg"], 1),
         "rank": rank_zh(d["level"]["pct"]["2y"] if band else None),
         "moved": T["moved"].format(T["band"][before["band"]], T["band"][band]) if moved else "",
@@ -864,13 +865,16 @@ def write_snapshot(d: dict, notes: dict, dates: tuple[list[dict], str | None], m
 
 
 SEP = " ｜ "
+MEASURE = "和自己两年来比，相对营收："      # without it, "cheaper than on 85% of days" passes for a low share price
 
 
 def compose(messages: list[dict], limit: int = NOTIFY_MAX) -> str | None:
-    """One line for all stocks. When it is too long, it drops the news first, then the rank, the day's change, the
+    """One line for all stocks, a low verdict first, and last what has no verdict. When it is too long, it drops the news first, then the rank, the day's change, the
     price and the conditions; the verdicts stay, and so does a change of verdict."""
     if not messages:
         return None
+    messages = sorted(messages, key=lambda m: 0 if m.get("band") == "low" else 1 if m.get("band") else 2)
+    measure = MEASURE if messages[0].get("band") else ""
     news = [n for m in messages for n in m.get("news", [])]
 
     def line(stories: int, rank=True, chg=True, price=True, conditions=True) -> str:
@@ -891,7 +895,7 @@ def compose(messages: list[dict], limit: int = NOTIFY_MAX) -> str | None:
             if conditions and m["would"]:
                 tail.append("按现价收盘会满足：" + "、".join(m["would"]))
             parts.append("，".join([head] + tail))
-        return SEP.join(parts + news[:stories])
+        return measure + SEP.join(parts + news[:stories])
     tries = [line(n) for n in range(len(news), -1, -1)]
     tries += [line(0, rank=False), line(0, False, chg=False), line(0, False, False, price=False), line(0, False, False, False, False)]
     return next((t for t in tries if len(t) <= limit), tries[-1][:limit - 1] + "…")

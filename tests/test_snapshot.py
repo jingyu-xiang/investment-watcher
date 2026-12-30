@@ -368,7 +368,7 @@ class Layout(Case):
             en, zh = self.halves(self.s.write())
             self.assertEqual("> It may be cheap for a reason" in en, expected is not None, change)
             self.assertEqual("> 便宜可能有原因" in zh, expected is not None, change)
-            self.assertEqual("便宜可能有原因" in self.s.call("--notify"), expected is not None, change)
+            self.assertEqual("可能有原因" in self.s.call("--notify"), expected is not None, change)
             if expected:
                 self.assertIn(expected, en)
 
@@ -425,7 +425,7 @@ class Layout(Case):
 
     def test_a_rank_of_100_means_every_day(self):
         self.assertEqual([sn.day_share(p) for p in (1.0, 0.998, 0.56, 0.001, 0.0)], [100, 99, 56, 1, 0])
-        self.assertEqual([sn.rank_zh(p) for p in (1.0, 0.998, 0.0)], ["两年里最贵", "比两年里 99% 的日子贵", "两年里最便宜"])
+        self.assertEqual([sn.rank_zh(p) for p in (1.0, 0.998, 0.0)], ["最贵", "比 99% 的日子贵", "最便宜"])
 
     def test_thesis_follows_the_notes_and_the_owner(self):
         note = {"id": 2, "date": "2026-12-20", "effect": "against", "en": "payments are late", "zh": "收款推迟"}
@@ -570,7 +570,7 @@ class WhatIsNew(Case):
         return self.s.call("--notify")
 
     def test_every_run_writes_a_snapshot_and_sends_a_message(self):
-        same = "AAA 正常，继续观察（把握低）$214.14 +0.8%，比两年里 56% 的日子贵"
+        same = "和自己两年来比，相对营收：AAA 正常（把握低）$214.14 +0.8%，比 56% 的日子贵"
         self.assertEqual([self.message(t) for t in ("09:33", "12:33", "14:33", "15:33")], [same] * 4)
         self.assertEqual(self.s.snapshots(), [f"2026-12-30_{t}.md" for t in ("0933", "1233", "1433", "1533")])
 
@@ -588,7 +588,7 @@ class WhatIsNew(Case):
     def test_a_changed_verdict_is_named_once(self):
         self.assertNotIn("变为", self.message("09:33"))
         self.s.level["band"] = "high"
-        self.assertIn("$214.14 +0.8%，结论从正常变为偏高，比两年里", self.message("12:33"))
+        self.assertIn("$214.14 +0.8%，结论从正常变为偏高，比 ", self.message("12:33"))
         self.assertNotIn("变为", self.message("14:33"))
         self.s.level.update(band=None, pct={"1y": None, "2y": None, "3y": None}, problem="short history", low_below=None, high_above=None)
         self.assertNotIn("变为", self.message("15:33"))                                                # no verdict is not a change of verdict
@@ -607,8 +607,8 @@ class WhatIsNew(Case):
 
 
 class Message(Case):
-    ONE = {"kind": "snapshot", "ticker": "AAA", "verdict": "正常，继续观察（把握低）", "price": "$214.14", "chg": "+0.8%",
-            "rank": "比两年里 56% 的日子贵", "moved": "", "new": [], "conditions": [], "would": [], "news": []}
+    ONE = {"kind": "snapshot", "ticker": "AAA", "band": "normal", "verdict": "正常（把握低）", "price": "$214.14", "chg": "+0.8%",
+            "rank": "比 56% 的日子贵", "moved": "", "new": [], "conditions": [], "would": [], "news": []}
 
     def test_one_line_for_all_stocks(self):
         beta = Stock(self.root, "beta", "BBB")
@@ -618,8 +618,8 @@ class Message(Case):
         self.s.write()
         beta.write()
         self.assertEqual(self.s.call("--notify"),
-                         "AAA 正常，继续观察（把握低）$214.14 +0.8%，比两年里 56% 的日子贵 ｜ "
-                         "BBB 偏高，继续观察 $500.11 +0.8%，两年里最贵，满足条件：单日跌 10% 以上（12-28 收盘） ｜ AAA 拿到大订单")
+                         "和自己两年来比，相对营收：AAA 正常（把握低）$214.14 +0.8%，比 56% 的日子贵 ｜ "
+                         "BBB 偏高 $500.11 +0.8%，最贵，满足条件：单日跌 10% 以上（12-28 收盘） ｜ AAA 拿到大订单")
 
     def test_a_stock_without_a_snapshot_is_named_unless_the_market_is_closed(self):
         beta = Stock(self.root, "beta", "BBB")
@@ -638,12 +638,12 @@ class Message(Case):
 
     def test_a_long_message_is_shortened_in_order(self):
         kept = []
-        for n in range(1, 11):
+        for n in range(1, 14):
             stocks = [dict(self.ONE, ticker=f"AA{i}", news=["新闻" * 10] if i == 0 else [], conditions=["RSI 低于 30"] if i == 0 else [])
                       for i in range(n)]
             line = sn.compose(stocks)
             self.assertLessEqual(len(line), sn.NOTIFY_MAX)
-            kept.append(tuple(x in line for x in ("新闻", "两年里", "+0.8%", "$214.14", "满足条件", "正常")))
+            kept.append(tuple(x in line for x in ("新闻", "的日子", "+0.8%", "$214.14", "满足条件", "正常")))
         self.assertEqual(kept[0], (True,) * 6)
         self.assertEqual(kept[-1], (False,) * 5 + (True,))
         for shorter, longer in zip(kept[1:], kept):                 # what is gone stays gone as stocks are added
@@ -656,6 +656,14 @@ class Message(Case):
         line = sn.compose(stocks)
         self.assertLessEqual(len(line), sn.NOTIFY_MAX)
         self.assertEqual((line.count("结论从正常变为偏低"), "刚满足" in line), (5, False))
+
+    def test_a_low_verdict_comes_first_and_a_stock_without_one_last(self):
+        gone = {"kind": "problem", "ticker": "AAD", "text": "这次没取到股价，没有快照"}
+        none = dict(self.ONE, ticker="AAE", band=None, verdict="数据不足，无法判断", rank="")
+        line = sn.compose([gone, none, self.ONE, dict(self.ONE, ticker="AAB", band="high"), dict(self.ONE, ticker="AAC", band="low", verdict="偏低", news=["AAC 新闻"])])
+        self.assertTrue(line.startswith("和自己两年来比，相对营收：AAC 偏低 $214.14"))
+        self.assertEqual([part.removeprefix("和自己两年来比，相对营收：")[:3] for part in line.split(sn.SEP)][:5], ["AAC", "AAA", "AAB", "AAD", "AAE"])
+        self.assertTrue(sn.compose([gone, none]).startswith("AAD "))            # nothing is compared with anything
 
     def test_messages_too_long_are_cut(self):
         line = sn.compose([{"kind": "problem", "ticker": "AAA", "text": "长" * 240}])
