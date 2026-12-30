@@ -48,6 +48,7 @@ from run_watch import enabled_stocks  # noqa: E402
 
 OTHER_SHARE = 0.25           # check 1: other items at this share of operating income or more ...
 TAX_RATE_MAX = 0.40          # ... or a tax rate above this, or below zero ...
+OUTSIDE = 0.10               # profit from outside the main business is named next to the cash from this share of profit before tax on
 ONE_OFF_REVENUE = 0.02       # ... if the amount is at least this share of revenue; also for one-offs in operating income
 MARGIN_MOVE = 5              # check 1: points the operating margin may move in a year before the report asks for the reason
 USUAL_TAX = 0.21             # the US federal rate, to take one-off items out of profit
@@ -171,7 +172,10 @@ def check_profit_source(q: dict, ends: list[str], notes: dict | None) -> dict:
             text = (f"Without them: operating income {usd(op)}, against {usd(op0)} a year ago ({change(op, op0)}); "
                     f"profit about {usd(net)}, against {usd(net0)} ({change(net, net0)}); "
                     f"operating margin {100 * op / now['revenue']:.1f}%, against {100 * op0 / then['revenue']:.1f}%.")
-            finding += f" **Without the one-off items below, operating income moved {change(op, op0)} and profit about {change(net, net0)}.**"
+            if min(op, op0, net, net0) > 0:
+                finding += f" **Without the one-off items below: operating income {change(op, op0)}, profit about {change(net, net0)}.**"
+            else:
+                finding += f" **Without the one-off items below: operating income {usd(op)}, against {usd(op0)}; profit about {usd(net)}, against {usd(net0)}.**"
         untaxed = " Fines and other items that don't lower the tax are counted in full." if any(not i.get("deductible", True) for i in items) else ""
         details += ["", text + f" Items before tax are counted after {100 * USUAL_TAX:.0f}% tax.{untaxed}"]
     reason = (notes or {}).get("margin")
@@ -286,10 +290,16 @@ def check_cash_conversion(q: dict, ends: list[str]) -> dict:
     quarter_low = q_profit > 0 > q_cash
     finding = (f"Last four quarters: profit {usd(profit)}, cash from operations {usd(cash)}. "
                f"Latest quarter: profit {usd(q_profit)}, cash from operations {usd(q_cash)}.")
-    main = total(q, "operating_income", last4)
-    if main and 0 < main < profit:
-        finding += (f" The profit is higher than the operating income of the same quarters ({usd(main)}): a large part came from outside the main business, "
-                    "such as gains on shares it owns or a tax credit, and often isn't cash. A price-to-earnings ratio based on it makes the stock look cheaper than its business is.")
+    steps = [profit_steps(q, e) for e in last4]
+    if profit > 0 and all(steps):
+        main, outside, credit = (sum(s[k] for s in steps) for k in ("operating", "other", "tax"))
+        parts = [f"{usd(outside)} from outside the main business, before tax, such as interest and gains on shares it owns"] if outside > 0 and outside >= OUTSIDE * (main + outside) else []
+        parts += [f"{usd(credit)} of tax credits"] if credit > 0 else []
+        if parts:
+            finding += f" The profit includes {' and '.join(parts)}. Such amounts often aren't cash."
+        if parts and profit > main:
+            finding += (f" The main business {'earned ' + usd(main) if main > 0 else 'lost ' + usd(-main)} before tax, so a price-to-earnings ratio based on this profit "
+                        "makes the stock look cheaper than its business is.")
     return check(name, LOOK if year_low or quarter_low else OK, finding, why, follow)
 
 

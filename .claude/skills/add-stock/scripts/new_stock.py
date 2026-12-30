@@ -118,7 +118,7 @@ def check(ticker: str, cdr: str | None) -> list[str]:
         out.append("No CDR given: the snapshots will show US$ prices only.")
     stocks = [s for s in json.loads((ROOT / "watchlist.json").read_text(encoding="utf-8"))["stocks"] if s.get("enabled", True)]
     out.append(f"The watchlist has {len(stocks)} stock{'s' if len(stocks) != 1 else ''} now. The phone message has room for about 4 of them with their ranks; it drops the news first, then the ranks.")
-    return out + ([""] + [f"PROBLEM: {s}" for s in stop] if stop else ["", "Nothing speaks against adding it."])
+    return out + ([""] + [f"PROBLEM: {s}" for s in stop] if stop else ["", "Wait for the owner: see NEWER RESULTS." if any("NEWER RESULTS" in x for x in out) else "Nothing speaks against adding it."])
 
 
 # ------------------------------------------------------------ research
@@ -184,6 +184,8 @@ def foreign_tickers(cfg: dict) -> list[str]:
     """What a config copied from another stock still has of it."""
     tk, cdr = cfg["underlying"], cfg.get("cdr_yahoo_symbol")
     out = [f"{c['id']}: {key} {c[key]}" for c in cfg["conditions"] for key, right in (("ticker", tk), ("cdr_ticker", cdr)) if key in c and c[key] != right]
+    out += [f"{c['id']}: {key} \"{c[key]}\" without {abs(c['value']):g}" for c in cfg["conditions"] for key in ("short", "short_zh")
+            if "value" in c and key in c and f"{abs(c['value']):g}" not in re.findall(r"[\d.]+", c[key])]
     return out + [f"{c['id']}: label \"{c['label']}\"" for c in cfg["conditions"] if not c["label"].startswith(f"{tk} ")]
 
 
@@ -194,7 +196,11 @@ def research(slug: str) -> list[str]:
     target, tk, cdr = folder / "entry-levels", cfg["underlying"], cfg.get("cdr_yahoo_symbol")
     wrong = foreign_tickers(cfg)
     if wrong:
-        raise SystemExit(f"{path}: these belong to another stock, so their conditions could never be met: {', '.join(wrong)}")
+        raise SystemExit(f"{path}: these don't fit underlying {tk}, cdr_yahoo_symbol {cdr} or the condition's value. One of the two sides is left from another stock: {', '.join(wrong)}")
+    if cdr:
+        names = [parse_chart(load_chart(t, None))[0].get("longName") or "" for t in (tk, cdr)]
+        if names[0].split()[:1] != names[1].split()[:1]:
+            raise SystemExit(f"{path}: cdr_yahoo_symbol {cdr} is {names[1]}, but {tk} is {names[0]}")
     target.mkdir(exist_ok=True)
 
     def run(*args: str) -> str:

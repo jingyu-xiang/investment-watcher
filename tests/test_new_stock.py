@@ -14,7 +14,7 @@ ns = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ns)
 
 CFG = {"underlying": "X", "slug": "example", "cdr_yahoo_symbol": "X.TO", "conditions": [
-    {"id": "x_drop", "label": "X one-day drop of 4% or more", "type": "day_change_at_or_below", "ticker": "X", "value": -4},
+    {"id": "x_drop", "label": "X one-day drop of 4% or more", "short": "4% drop day", "short_zh": "单日跌 4% 以上", "type": "day_change_at_or_below", "ticker": "X", "value": -4},
     {"id": "x_dip", "label": "X trades lower", "type": "dip_below_prev_close", "ticker": "X", "cdr_ticker": "X.TO"}]}
 TEXT = """X: 500 sessions 2020-01-02 to 2026-12-29. 20-session return: mean +1.7%, median +1.8%, up in 60% of windows.
 
@@ -67,7 +67,7 @@ class NewStock(unittest.TestCase):
 
     def test_what_is_left_of_another_stock_is_refused(self):
         self.assertEqual(ns.foreign_tickers(CFG), [])
-        for n, key, value in ((0, "ticker", "OLD"), (1, "cdr_ticker", "OLD.TO"), (0, "label", "OLD one-day drop")):
+        for n, key, value in ((0, "ticker", "OLD"), (1, "cdr_ticker", "OLD.TO"), (0, "label", "OLD one-day drop"), (0, "short_zh", "单日跌 14% 以上"), (0, "short", "5% drop day")):
             cfg = json.loads(json.dumps(CFG))
             cfg["conditions"][n][key] = value
             self.assertEqual(len(ns.foreign_tickers(cfg)), 1, key)

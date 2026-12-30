@@ -161,6 +161,15 @@ class Prices(unittest.TestCase):
             self.assertEqual([b["c"] for b in cr.prices("X")[0]][-3:], [9.0, 9.1, 9.2])
 
 
+class Links(unittest.TestCase):
+    def test_a_missing_page_is_wrong_unless_the_site_says_so_to_every_program(self):
+        gone = lambda request, timeout: (_ for _ in ()).throw(cr.urllib.error.HTTPError(request.full_url, 404, "Not Found", None, None))  # noqa: E731
+        cr.results.clear()
+        with mock.patch.object(cr.urllib.request, "urlopen", side_effect=gone):
+            cr.check_links("[a](https://a.example/x) [b](https://www.ftc.gov/x)")
+        self.assertEqual([r[0] for r in cr.results], ["WRONG", "NOT CHECKED"])
+
+
 class Revenue(unittest.TestCase):
     ROWS = [(0, "2024-01-01", "2024-12-31", 100, "2025-02-01"), (1, "2024-01-01", "2024-03-31", 20, "2024-05-01"), (1, "2025-01-01", "2025-03-31", 30, "2025-05-01"),
             (0, "2024-01-01", "2024-06-30", 45, "2024-08-01"), (0, "2025-01-01", "2025-06-30", 65, "2025-08-01")]

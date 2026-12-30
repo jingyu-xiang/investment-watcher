@@ -33,7 +33,7 @@
       "title_zh": "欧盟广告技术案",
       "en": "The EU fined Google €2.95 billion for favoring its own ad exchange. Its first view: only a sale of part of the business helps. It is testing Google's offer to change without a sale. Google went to court over the fine.",
       "zh": "欧盟委员会因谷歌偏袒自家广告交易平台，罚了 29.5 亿欧元，并初步认为只有卖掉部分业务才管用。谷歌提出不卖业务的改进办法，欧盟还在评估；谷歌也已就罚款起诉。",
-      "means_en": "it could have to sell part of its advertising technology in Europe; the fine is in the accounts already",
+      "means_en": "it could have to sell part of its advertising technology; the fine is in the accounts already",
       "means_zh": "可能要卖掉一部分广告技术业务；罚款已经计入账目",
       "ends_en": "the Commission decides on Google's offer",
       "ends_zh": "欧盟委员会对谷歌的办法作出决定",
@@ -41,7 +41,11 @@
         4
       ],
       "source": "TopDisputes",
-      "url": "https://topdisputes.com/disputes/google-v-ec-adtech"
+      "url": "https://topdisputes.com/disputes/google-v-ec-adtech",
+      "also": {
+        "source": "Alphabet 10-Q",
+        "url": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm"
+      }
     },
     {
       "id": "ad-tech-judgment",
@@ -71,8 +75,8 @@
       "latest": "2026-10-29",
       "title_en": "New shares for the market",
       "title_zh": "发行新股",
-      "en": "In June it sold US$30.5 billion of shares, and US$19 billion of preferred stock that turns into shares, for AI. Of another US$40 billion, mainly for tax on staff shares, US$27.6 billion was left in September.",
-      "zh": "6 月，公司为 AI 卖出 305 亿美元股票，另有 190 亿美元优先股以后会转成股票。还有一项 400 亿美元的计划，主要付员工股票的税，9 月底剩 276 亿没卖。",
+      "en": "In June it sold US$20.5 billion of shares to the public, US$10 billion privately and US$19 billion of preferred stock that turns into shares, partly for AI. Of US$40 billion more, mainly for staff taxes, 27.6 is left.",
+      "zh": "6 月，公司公开发行 205 亿、定向发行 100 亿美元股票，另有 190 亿优先股以后转成股票，部分用于 AI。还有 400 亿的计划，主要付员工股票的税，剩 276 亿。",
       "means_en": "each share is a smaller part of the company, and it bought back none in the first nine months of 2026",
       "means_zh": "每股占公司的份额变小，而且 2026 年前九个月没有回购股票",
       "ends_en": "the program is used up or ended",

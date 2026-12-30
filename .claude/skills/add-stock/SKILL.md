@@ -25,6 +25,7 @@ The CDR's Yahoo symbol usually is `<TICKER>.TO`. Alphabet's is `GOOG.TO`: look a
 
 `research/<slug>/watch_config.json`, from Alphabet's. Slug: the company's name in lower case with hyphens.
 
+- **name, underlying, cdr_ticker, cdr_yahoo_symbol**: first of all. `research` compares the CDR's company with the stock's.
 - **conditions**: the owner's four. Change `id`, `label`, `ticker` and `cdr_ticker` in each to the new stock; `research` refuses what is left of the old one. The one-day drop is the size that `check` suggests, in `value`, `id`, `label`, `short` and `short_zh`. The other limits stay. They are a draft until the owner confirms them; say so in `conditions_note`.
 - **cdr_name, cdr_exchange, cdr_listed**: from the issuer (cdr.cibc.com) or the exchange's bulletin; check there that it is CAD-hedged. Yahoo's first day can be a move from one exchange to another.
 - **fundamentals**: three or four peers that sell the same kind of thing to the same customers; the company's 10-K names its competitors. `fcf_margins`: a low, middle and high case around what `check` prints for the past five years, not only for now. Alphabet makes 4% now and made 16-26% before, so it has 15, 20 and 25%. `discount_rates`: 8, 10 and 12% for a large, steady company, 9, 11 and 13% for a young one or one that moves more than about 5% on a typical day.

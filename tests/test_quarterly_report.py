@@ -185,11 +185,29 @@ class Checks(unittest.TestCase):
             qr.check_one_off({**item, "line": "tax"}, "x", ENDS[-1])
 
     def test_profit_from_outside_the_main_business_is_named_next_to_the_cash(self):
-        self.assertNotIn("price-to-earnings", qr.check_cash_conversion(quarters(), ENDS)["finding"])
-        got = qr.check_cash_conversion(quarters(net_income=[10, 13, 13, 13, 13]), ENDS)["finding"]
-        self.assertIn("higher than the operating income of the same quarters (US$0M)", got)
-        self.assertIn("makes the stock look cheaper than its business is", got)
-        self.assertNotIn("price-to-earnings", qr.check_cash_conversion(quarters(net_income=[12] * 5), ENDS)["finding"])       # as much, not more
+        million = lambda *v: [x * 1e6 for x in v]  # noqa: E731
+        def said(operating, tax, net):
+            return qr.check_cash_conversion(quarters(operating_income=million(*[operating] * 5), income_tax=million(*[tax] * 5), net_income=million(*[net] * 5),
+                                                     operating_cash_flow=million(*[net] * 5)), ENDS)["finding"]
+        self.assertNotIn("includes", said(100, 20, 80))
+        self.assertNotIn("includes", said(100, 20, 91))                         # 11 of 111
+        got = said(100, 20, 92)                                                 # 12 of 112, but the profit is below operating income
+        self.assertIn("The profit includes US$48M from outside the main business, before tax", got)
+        self.assertNotIn("price-to-earnings", got)
+        self.assertIn("The main business earned US$400M before tax, so a price-to-earnings ratio", said(100, 50, 150))
+        self.assertIn("The main business lost US$40M before tax, so a price-to-earnings", said(-10, 5, 30))
+        credit = said(100, -30, 130)
+        self.assertIn("The profit includes US$120M of tax credits.", credit)
+        self.assertIn("price-to-earnings", credit)
+        self.assertNotIn("includes", said(-50, -10, -40))                       # a loss isn't made of tax credits
+
+    def test_growth_without_one_offs_is_not_put_in_percent_after_a_loss(self):
+        fine = [{"quarter": ENDS[-1], "line": "operating", "usd": -5e6, "what": "A fine.", "source": SOURCE}]
+        million = lambda *v: [x * 1e6 for x in v]  # noqa: E731
+        said = lambda first: self.source(fine, revenue=million(*[100] * 5), operating_income=million(first, 1, 1, 1, 15), income_tax=million(*[1] * 5),  # noqa: E731
+                                         net_income=million(first - 1, 1, 1, 1, 14))["finding"]
+        self.assertIn("**Without the one-off items below: operating income +100%, profit about ", said(10))
+        self.assertIn("**Without the one-off items below: operating income US$20M, against -US$10M; profit about ", said(-10))
 
     def test_quarters_that_burned_cash_are_counted_from_the_latest(self):
         said = lambda *cash: qr.check_cash_left(quarters(operating_cash_flow=[9, *cash]), ENDS)["finding"]  # noqa: E731
