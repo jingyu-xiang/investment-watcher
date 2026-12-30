@@ -1,6 +1,6 @@
 {
  "ticker": "PANW",
- "generated_at": "2026-12-29T21:42-05:00",
+ "generated_at": "2026-12-30T09:11-05:00",
  "date": "2026-12-29",
  "price": 507.7099914550781,
  "partial": false,
@@ -21,6 +21,9 @@
  "low_below": 215.19905408022683,
  "high_above": 240.40013171196216,
  "low_confidence": false,
+ "purchase_gap": null,
+ "price_1y": 1.6941363739821167,
+ "sales_1y": 0.3028555882260613,
  "splits": [
   [
    "2022-09-14",
@@ -440,35 +443,43 @@
  "checks": [
   {
    "short": "where the profit comes from",
-   "status": "LOOK CLOSER"
+   "status": "LOOK CLOSER",
+   "year_ago_only": false
   },
   {
    "short": "where the growth comes from",
-   "status": "LOOK CLOSER"
+   "status": "LOOK CLOSER",
+   "year_ago_only": false
   },
   {
    "short": "cash behind the profit",
-   "status": "OK"
+   "status": "OK",
+   "year_ago_only": false
   },
   {
    "short": "cash left over",
-   "status": "OK"
+   "status": "OK",
+   "year_ago_only": false
   },
   {
    "short": "unpaid sales",
-   "status": "OK"
+   "status": "OK",
+   "year_ago_only": false
   },
   {
    "short": "customer concentration",
-   "status": "OK"
+   "status": "OK",
+   "year_ago_only": false
   },
   {
    "short": "new shares",
-   "status": "LOOK CLOSER"
+   "status": "LOOK CLOSER",
+   "year_ago_only": false
   },
   {
    "short": "promised payments",
-   "status": "OK"
+   "status": "OK",
+   "year_ago_only": false
   }
  ],
  "growth_inputs": {

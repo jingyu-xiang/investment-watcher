@@ -1,0 +1,46 @@
+{
+ "checked": "2026-12-30 09:11 EST",
+ "met": {
+  "avgo_rsi_below_30": false,
+  "avgo_drop_5pct": false,
+  "avgo_cross_above_5d": false,
+  "avgo_dip_k_sigma": false
+ },
+ "met_count": 0,
+ "total": 4,
+ "names": {
+  "avgo_rsi_below_30": {
+   "short": "RSI<30",
+   "short_zh": "RSI 低于 30",
+   "value": "64.6",
+   "session": "2026-12-29",
+   "live": false,
+   "if_closed_now": false
+  },
+  "avgo_drop_5pct": {
+   "short": "5% drop day",
+   "short_zh": "单日跌 5% 以上",
+   "value": "-1.5%",
+   "session": "2026-12-29",
+   "live": false,
+   "if_closed_now": false
+  },
+  "avgo_cross_above_5d": {
+   "short": "back above 5d avg",
+   "short_zh": "重新站上 5 日均线",
+   "value": "US$397.98",
+   "session": "2026-12-29",
+   "live": false,
+   "if_closed_now": false
+  },
+  "avgo_dip_k_sigma": {
+   "short": "1.5-sigma dip",
+   "short_zh": "比前一天收盘低 1.5 个日常波动",
+   "value": "US$397.50",
+   "session": "2026-12-29",
+   "live": false,
+   "if_closed_now": false
+  }
+ },
+ "changed": []
+}

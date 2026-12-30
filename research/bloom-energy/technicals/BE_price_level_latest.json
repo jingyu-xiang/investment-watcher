@@ -1,6 +1,6 @@
 {
  "ticker": "BE",
- "generated_at": "2026-12-29T21:41-05:00",
+ "generated_at": "2026-12-30T09:11-05:00",
  "date": "2026-12-29",
  "price": 208.50999450683594,
  "partial": false,
@@ -21,6 +21,9 @@
  "low_below": 94.55944699504116,
  "high_above": 252.83020664513745,
  "low_confidence": true,
+ "purchase_gap": null,
+ "price_1y": 1.3121534020982781,
+ "sales_1y": 1.1058616465351152,
  "splits": [],
  "implied_growth": 0.26576516128216043,
  "implied_growth_same_margin": 0.3444482278895712,
@@ -269,35 +272,43 @@
  "checks": [
   {
    "short": "where the profit comes from",
-   "status": "OK"
+   "status": "OK",
+   "year_ago_only": false
   },
   {
    "short": "where the growth comes from",
-   "status": "OK"
+   "status": "OK",
+   "year_ago_only": false
   },
   {
    "short": "cash behind the profit",
-   "status": "LOOK CLOSER"
+   "status": "LOOK CLOSER",
+   "year_ago_only": false
   },
   {
    "short": "cash left over",
-   "status": "OK"
+   "status": "OK",
+   "year_ago_only": false
   },
   {
    "short": "unpaid sales",
-   "status": "OK"
+   "status": "OK",
+   "year_ago_only": false
   },
   {
    "short": "customer concentration",
-   "status": "LOOK CLOSER"
+   "status": "LOOK CLOSER",
+   "year_ago_only": false
   },
   {
    "short": "new shares",
-   "status": "LOOK CLOSER"
+   "status": "LOOK CLOSER",
+   "year_ago_only": false
   },
   {
    "short": "promised payments",
-   "status": "LOOK CLOSER"
+   "status": "LOOK CLOSER",
+   "year_ago_only": false
   }
  ],
  "growth_inputs": {

@@ -1,6 +1,6 @@
 {
  "ticker": "GOOGL",
- "generated_at": "2026-12-29T21:42-05:00",
+ "generated_at": "2026-12-30T09:11-05:00",
  "date": "2026-12-29",
  "price": 285.54998779296875,
  "partial": false,
@@ -21,6 +21,9 @@
  "low_below": 272.5934127885204,
  "high_above": 359.04316406130937,
  "low_confidence": true,
+ "purchase_gap": null,
+ "price_1y": -0.0891838254018068,
+ "sales_1y": 0.22211701346643253,
  "splits": [
   [
    "2014-04-03",
@@ -292,35 +295,43 @@
  "checks": [
   {
    "short": "where the profit comes from",
-   "status": "LOOK CLOSER"
+   "status": "LOOK CLOSER",
+   "year_ago_only": true
   },
   {
    "short": "where the growth comes from",
-   "status": "OK"
+   "status": "OK",
+   "year_ago_only": false
   },
   {
    "short": "cash behind the profit",
-   "status": "LOOK CLOSER"
+   "status": "LOOK CLOSER",
+   "year_ago_only": false
   },
   {
    "short": "cash left over",
-   "status": "LOOK CLOSER"
+   "status": "LOOK CLOSER",
+   "year_ago_only": false
   },
   {
    "short": "unpaid sales",
-   "status": "OK"
+   "status": "OK",
+   "year_ago_only": false
   },
   {
    "short": "customer concentration",
-   "status": "OK"
+   "status": "OK",
+   "year_ago_only": false
   },
   {
    "short": "new shares",
-   "status": "OK"
+   "status": "OK",
+   "year_ago_only": false
   },
   {
    "short": "promised payments",
-   "status": "LOOK CLOSER"
+   "status": "LOOK CLOSER",
+   "year_ago_only": false
   }
  ],
  "growth_inputs": {

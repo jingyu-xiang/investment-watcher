@@ -1,0 +1,2 @@
+generated_at,last_bar_date,partial,price,chg_pct,sma5,sma10,sma20,vs5_pct,vs10_pct,vs20_pct,rsi14,position,alignment
+2026-12-30T09:11-05:00,2026-12-29,False,397.98,-1.52,397.814,387.959,359.164,0.0417,2.583,10.8073,64.6,above5/above10/above20,bull stack (close>5>10>20)

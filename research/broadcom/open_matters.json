@@ -28,11 +28,11 @@
     {
       "id": "customer-loan",
       "since": "2026-12-16",
-      "latest": "2026-12-16",
+      "latest": "2026-12-30",
       "title_en": "Loans to customers for AI racks",
       "title_zh": "借钱给客户用 AI 机柜",
-      "en": "On December 16 Broadcom reported a loan of up to US$15.7 billion for a customer's AI racks. If needed, a customer can also pay its rent with up to US$42 billion of convertible notes. Neither was used by November 1.",
-      "zh": "12 月 16 日年报披露：答应借客户最多 157 亿美元买 AI 机柜；必要时，租机柜的客户还可向它发行最多 420 亿可转债，用来付租金。到 11 月 1 日都没动用。",
+      "en": "On December 16 Broadcom reported a loan of up to US$15.7 billion to a customer: Oracle, says The Information. A customer can also pay rent with up to US$42 billion of convertible notes. Neither was used by November 1.",
+      "zh": "12 月 16 日年报披露：答应借客户最多 157 亿美元，The Information 说是甲骨文；客户还可用最多 420 亿可转债付租金。到 11 月 1 日都没动用。",
       "means_en": "it helps to sell chips, but each part of the loan runs five years, and Broadcom carries the risk that customers can't pay",
       "means_zh": "有助于卖芯片，但那 157 亿每笔要五年才收回，还要承担客户付不起的风险",
       "ends_en": "the loan and notes are repaid or turned into shares, or go unused",
@@ -40,8 +40,12 @@
       "thesis": [
         3
       ],
-      "source": "Broadcom 10-K",
-      "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000094/avgo-20261101.htm"
+      "source": "CNBC",
+      "url": "https://www.cnbc.com/2026/12/30/oracle-broadcom-financing-openai-chips.html",
+      "also": {
+        "source": "Broadcom 10-K",
+        "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000094/avgo-20261101.htm"
+      }
     },
     {
       "id": "eu-vmware-inquiry",
