@@ -31,6 +31,7 @@ import statistics as st
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -123,6 +124,7 @@ def four_quarters(rows: list[dict], filed_by: str) -> tuple[str, float] | None:
     newest = max((x["e"] for x in rows if x["f"] <= filed_by), default="")
     joined = one_tag(rows, filed_by) if len({x["r"] for x in rows}) > 1 and (not best or best[0] < newest) else None
     if joined and (not best or joined[0] > best[0]):
+        say("ODD", "revenue over four quarters", f"no single tag reaches {joined[0]} in what was filed by {filed_by}; joined from several ({joined[1] / 1e6:,.0f}M): are they the same kind of revenue?")
         return joined
     return (best[0], best[2]) if best else None
 
@@ -399,7 +401,7 @@ def check_numbers(en: str, folder: Path, cfg: dict, s: Stock, cdr_bars: list[dic
             margin, value = (cash[1] - spent[1]) / sales[1], s.price * s.shares + g["net_debt"]
             target, rate = st.median(setting["fcf_margins"]), st.median(setting["discount_rates"])
             fits, same = growth_that_fits(value, start, margin, target, rate), growth_that_fits(value, start, margin, margin, rate) if margin > 0 else None
-            compare("cash margin today", number(r[1], r"from (-?\d+)% to"), 100 * margin, 0.6, "%")
+            compare("cash margin today", number(r[1], r"from (-?\d+)% (?:\([^)]*\) )?to"), 100 * margin, 0.6, "%")
             if actual and "Company figures downloaded on" not in en:         # older data may not have the start
                 year = re.search(r"\b20\d\d\b", note["label"]) if note else None
                 want = f"guidance for fiscal {year[0]}, " if year else "revenue of the last four quarters. "
@@ -547,7 +549,7 @@ def check_growth_shares_promises(en: str, folder: Path, facts: dict) -> None:
             right = t["year_end"][:7] in words and near(0, rate) and near(1, reported) and "in both years" in words and all(n in words for n in t["names"])
             want = f"{rate:+.1f}% with {t['names']} in both years, {reported:+.1f}% as reported"
         elif g["acquired"] and all(a.get("reason") is False for a in g["acquired"]):
-            right, want = "doesn't name them as a reason" in words, "that the purchases aren't named as a reason"
+            right, want = "or name them as a reason" in words, "that the purchases aren't named as a reason"
         elif not g["acquired"]:
             right, want = "No recently bought company in it" in words, "that there is no recently bought company in it"
         elif not bought or partly and math.ceil(exact) >= round(100 * (now / then - 1)):
@@ -762,6 +764,9 @@ def check_text(en: str, zh: str) -> None:
         say("ODD", "half-width brackets in Chinese text", m[0][:60])
 
 
+SAYS_404_TO_PROGRAMS = ("www.ftc.gov",)       # even for its front page: open these by hand
+
+
 def check_links(text: str) -> None:
     urls = sorted(u for u in set(re.findall(r"\]\((https://[^)\s]+)\)", text)) if "//example.com/" not in u)     # stand-ins
 
@@ -770,7 +775,8 @@ def check_links(text: str) -> None:
             with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": BROWSER}), timeout=15) as r:
                 return "OK", str(r.status)
         except urllib.error.HTTPError as exc:
-            return ("WRONG" if exc.code in (404, 410) else "NOT CHECKED"), f"HTTP {exc.code}"
+            refuses = urllib.parse.urlsplit(url).hostname in SAYS_404_TO_PROGRAMS
+            return ("WRONG" if exc.code in (404, 410) and not refuses else "NOT CHECKED"), f"HTTP {exc.code}"
         except Exception as exc:
             return "NOT CHECKED", type(exc).__name__
     with ThreadPoolExecutor(6) as pool:

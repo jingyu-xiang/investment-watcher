@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
 import run_watch as rw  # noqa: E402
@@ -178,6 +179,18 @@ class RunWatch(unittest.TestCase):
         self.assertEqual(tries, [7, 5, 2, 2, 2, 2, 2, 2])           # everyone gets a second try
         self.assertLessEqual((sum(tries[:6]) - 6) * 30, 450)         # six stocks have to fit into the routine's 10 minutes
         self.assertEqual(self.run_one("alpha", FakeRunner(self.research), waits=[0])["status"], "ok")
+
+    def test_the_run_hands_the_same_waiting_time_to_every_stock(self):
+        seen = []
+        (self.root / "watchlist.json").write_text(json.dumps({"stocks": [{"slug": "alpha"}, {"slug": "beta"}]}))
+        argv = ["run_watch.py", "--watchlist", str(self.root / "watchlist.json"), "--research-dir", str(self.research), "--out", str(self.root / "out")]
+        def stock(slug, *args, waits, **kw):
+            seen.append(waits)
+            return {"slug": slug, "ticker": slug, "status": "ok", "out": "x", "note": None}
+        with mock.patch.object(rw, "watch_stock", side_effect=stock), mock.patch.object(sys, "argv", argv), mock.patch("builtins.print"):
+            rw.main()
+        self.assertEqual(seen, [[rw.WAIT_IN_ALL]] * 2)
+        self.assertIs(seen[0], seen[1])
 
     def test_failed_later_step_is_reported(self):
         res = self.run_one("alpha", FakeRunner(self.research, fail={"conditions.py"}))

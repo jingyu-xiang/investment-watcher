@@ -171,8 +171,19 @@ class Revenue(unittest.TestCase):
 
     def test_a_company_may_change_the_tag_from_one_report_to_the_next(self):
         self.assertEqual(self.total("2025-03-01", 0, 1), ("2024-12-31", 100))
+        cr.results.clear()
         self.assertEqual(self.total("2025-06-01", 0, 1), ("2025-03-31", 110))               # the quarters have one tag, the year another
+        self.assertEqual([r[0] for r in cr.results], ["ODD"])                                # a person has to look at it
         self.assertEqual(self.total("2025-09-01", 0, 1), ("2025-06-30", 120))
+        self.assertEqual(len(cr.results), 1)                                                # one tag was enough again
+
+    def test_the_balance_sheet_counts_the_shares_if_nothing_else_does(self):
+        gaap = {"Revenues": {"units": {"USD": [{"start": "2025-01-01", "end": "2025-12-31", "val": 400e6, "filed": "2026-01-30", "form": "10-K"}]}}}
+        gaap["CommonStockSharesOutstanding"] = {"units": {"shares": [{"end": "2025-12-31", "val": 50e6, "filed": "2026-01-30"}, {"end": "2025-12-31", "val": 99e6, "filed": "2026-12-01"}]}}
+        bars = [{"d": f"2026-08-{d:02d}", "c": 10.0, "l": 9.0, "h": 11.0} for d in range(1, 29)]
+        stock = lambda facts: cr.Stock(bars, [], {"facts": {"us-gaap": facts}}, "2026-08-28", 10.0, False)  # noqa: E731
+        self.assertEqual(stock(gaap).shares, 50e6)                                          # what was filed later isn't known yet
+        self.assertEqual(stock({**gaap, **tagged({"WeightedAverageNumberOfSharesOutstandingBasic": [40e6] * 5})}).shares, 40e6)
         self.assertIsNone(self.total("2025-06-01", 1))
 
 
@@ -243,7 +254,8 @@ class CompanyChecks(unittest.TestCase):
             self.assertEqual(self.wrong(growth=g, own=f"Includes acquisitions: {good} without them"), [], good)
             self.assertEqual(self.wrong(growth=g, own=f"Includes acquisitions: {bad} without them"), ["growth without acquisitions"], bad)
         minor = {"parts": parts, "acquired": [{"name": "B", "closed": "2026-02-11", "usd": None, "reason": False}]}
-        self.assertEqual(self.wrong("new shares, promised payments", growth=minor, own="It bought companies in that time, but doesn't name them as a reason for the growth"), [])
+        self.assertEqual(self.wrong("new shares, promised payments", growth=minor, own="It doesn't say how much revenue came with them, or name them as a reason for the growth"), [])
+        self.assertEqual(self.wrong("new shares, promised payments", growth=minor, own="Includes acquisitions; the company doesn't say how much"), ["growth without acquisitions"])
         self.assertEqual(self.wrong("new shares, promised payments", growth=minor, own="No recently bought company in it"), ["growth without acquisitions"])
         none = {"parts": parts, "acquired": []}
         self.assertEqual(self.wrong("new shares, promised payments", growth=none, own="No recently bought company in it"), [])

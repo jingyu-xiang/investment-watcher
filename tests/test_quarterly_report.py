@@ -174,6 +174,30 @@ class Checks(unittest.TestCase):
         self.assertIn("on the first page of the report, some weeks after the quarter", pages)
         self.assertNotIn("per share", pages)
 
+    def test_a_fine_does_not_lower_the_tax(self):
+        s = {"operating": 90.0, "net": 60.0}
+        fine = {"line": "operating", "usd": -10.0}
+        self.assertEqual(qr.without_one_offs(s, [fine]), (100.0, 60.0 + 7.9))
+        self.assertEqual(qr.without_one_offs(s, [{**fine, "deductible": False}]), (100.0, 70.0))
+        item = {"quarter": ENDS[-1], "line": "operating", "usd": -10e6, "what": "A fine.", "source": SOURCE, "deductible": False}
+        qr.check_one_off(item, "x", ENDS[-1])
+        with self.assertRaisesRegex(ValueError, "before tax"):
+            qr.check_one_off({**item, "line": "tax"}, "x", ENDS[-1])
+
+    def test_profit_from_outside_the_main_business_is_named_next_to_the_cash(self):
+        self.assertNotIn("price-to-earnings", qr.check_cash_conversion(quarters(), ENDS)["finding"])
+        got = qr.check_cash_conversion(quarters(net_income=[10, 13, 13, 13, 13]), ENDS)["finding"]
+        self.assertIn("higher than the operating income of the same quarters (US$0M)", got)
+        self.assertIn("makes the stock look cheaper than its business is", got)
+        self.assertNotIn("price-to-earnings", qr.check_cash_conversion(quarters(net_income=[12] * 5), ENDS)["finding"])       # as much, not more
+
+    def test_quarters_that_burned_cash_are_counted_from_the_latest(self):
+        said = lambda *cash: qr.check_cash_left(quarters(operating_cash_flow=[9, *cash]), ENDS)["finding"]  # noqa: E731
+        self.assertNotIn("negative", said(1, 1, 1, 9))
+        self.assertIn("was negative in the latest quarter (", said(1, 1, 9, 1))
+        self.assertIn("was negative in each of the last 2 quarters (", said(1, 9, 1, 1))
+        self.assertIn("each of the last 4 quarters", said(1, 1, 1, 1))
+
     def test_promised_payments(self):
         # Revenue 400 a year, operating income 48: costs of 352 a year.
         status = lambda total, **c: qr.check_promises(quarters(**c), ENDS, promises(total))["status"]  # noqa: E731
@@ -241,7 +265,7 @@ class Checks(unittest.TestCase):
         self.assertEqual(got["status"], qr.LOOK)
         self.assertIn(f"- Quarter to 2025-09-30, in operating income: -US$619M. Why. ([source]({SOURCE}))", got["details"])
         self.assertIn("Without them: operating income US$4.46B, against US$3.87B a year ago (+15%); profit about US$3.66B, "
-                      "against US$3.04B (+21%). Items before tax are counted after 21% tax.", got["details"])
+                      "against US$3.04B (+21%); operating margin 34.6%, against 33.6%. Items before tax are counted after 21% tax.", got["details"])
         self.assertEqual(self.source([item(ENDS[0], "operating", -200e6)], **netflix)["status"], qr.OK)     # under 2% of revenue
         steps = {"operating": 100, "net": 90}
         self.assertEqual(qr.without_one_offs(steps, [item("", "tax", 20), item("", "other", 10), item("", "operating", -10)]), (110, 70))

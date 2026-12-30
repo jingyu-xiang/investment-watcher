@@ -21,7 +21,8 @@
           "line": "operating",
           "usd": -1000000000,
           "what": "Two fines from the European Commission under the Digital Markets Act, for Google Play and Search. Alphabet has appealed; more fines can follow.",
-          "source": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm"
+          "source": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm",
+          "deductible": false
         },
         {
           "quarter": "2025-09-30",
@@ -35,11 +36,12 @@
           "line": "operating",
           "usd": -3500000000,
           "what": "A fine from the European Commission over its advertising technology. Alphabet has appealed.",
-          "source": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm"
+          "source": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm",
+          "deductible": false
         }
       ],
       "margin": {
-        "what": "The fine a year ago (US$3.5 billion) weighed on last year's margin. Google Cloud's operating profit rose to US$11.1 billion from US$3.6 billion, while depreciation, TPU inventory and research costs grew.",
+        "what": "Fines weighed on both quarters, US$3.5 billion a year ago and US$1.0 billion now; without them the margin fell. Depreciation, TPU inventory and research costs grew, while Google Cloud's operating profit rose to US$11.1 billion from US$3.6 billion.",
         "source": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm"
       },
       "growth": {
@@ -94,7 +96,7 @@
             "usd": 711000000000
           }
         ],
-        "what": "Chips, parts, factory capacity, energy and content. US$802.1 billion run for more than a year, at their highest prices and volumes, mostly to 2031. The later sum is the total less the next 12 months. On the other side, customers have signed for US$567.7 billion of future revenue.",
+        "what": "Chips, parts, factory capacity, energy and content; US$802.1 billion of it runs for more than a year, at the highest prices, mostly to 2031. \"Later\" is the rest. Not in the total: US$130.5 billion of leases that haven't begun. Customers have signed for US$567.7 billion of future revenue.",
         "source": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm",
         "also": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/R77.htm"
       }

@@ -11,10 +11,10 @@
     },
     {
       "date": "2027-01-28",
-      "confirmed": false,
+      "confirmed": true,
       "en": "Appeals court hears the Search monopoly case",
-      "zh": "上诉法院开庭听取搜索垄断案",
-      "source": "https://insight.tmcnet.com/insight/ai-defaults-put-googles-gemini-deals-in-antitrust-spotlight-00e80d"
+      "zh": "上诉法院开庭审理搜索垄断案",
+      "source": "https://newzino.com/story/google-search-monopoly-remedies-2026"
     },
     {
       "date": "2027-02",

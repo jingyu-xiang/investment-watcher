@@ -118,10 +118,11 @@ def off_the_main_business(s: dict, now: dict) -> bool:
 
 
 def without_one_offs(s: dict, items: list[dict]) -> tuple[float, float]:
-    """Operating income and profit without the one-off items the filing names. Items before tax are taxed at the usual rate."""
+    """Operating income and profit without the one-off items the filing names. Items before tax are taxed at the usual rate,
+    except those that don't change the tax, such as most fines."""
     part = lambda line: sum(i["usd"] for i in items if i["line"] == line)  # noqa: E731
-    before_tax = part("operating") + part("other")
-    return s["operating"] - part("operating"), s["net"] - before_tax * (1 - USUAL_TAX) - part("tax")
+    after_tax = sum(i["usd"] * (1 - USUAL_TAX if i.get("deductible", True) else 1) for i in items if i["line"] != "tax")
+    return s["operating"] - part("operating"), s["net"] - after_tax - part("tax")
 
 
 def change(now: float, ago: float) -> str:
@@ -168,8 +169,11 @@ def check_profit_source(q: dict, ends: list[str], notes: dict | None) -> dict:
         if then:
             op0, net0 = without_one_offs(then, [i for i in items if i["quarter"] == ago])
             text = (f"Without them: operating income {usd(op)}, against {usd(op0)} a year ago ({change(op, op0)}); "
-                    f"profit about {usd(net)}, against {usd(net0)} ({change(net, net0)}).")
-        details += ["", text + f" Items before tax are counted after {100 * USUAL_TAX:.0f}% tax."]
+                    f"profit about {usd(net)}, against {usd(net0)} ({change(net, net0)}); "
+                    f"operating margin {100 * op / now['revenue']:.1f}%, against {100 * op0 / then['revenue']:.1f}%.")
+            finding += f" **Without the one-off items below, operating income moved {change(op, op0)} and profit about {change(net, net0)}.**"
+        untaxed = " Fines and other items that don't lower the tax are counted in full." if any(not i.get("deductible", True) for i in items) else ""
+        details += ["", text + f" Items before tax are counted after {100 * USUAL_TAX:.0f}% tax.{untaxed}"]
     reason = (notes or {}).get("margin")
     moved = 100 * (now["operating"] / now["revenue"] - then["operating"] / then["revenue"]) if then else 0
     if reason:
@@ -282,6 +286,10 @@ def check_cash_conversion(q: dict, ends: list[str]) -> dict:
     quarter_low = q_profit > 0 > q_cash
     finding = (f"Last four quarters: profit {usd(profit)}, cash from operations {usd(cash)}. "
                f"Latest quarter: profit {usd(q_profit)}, cash from operations {usd(q_cash)}.")
+    main = total(q, "operating_income", last4)
+    if main and 0 < main < profit:
+        finding += (f" The profit is higher than the operating income of the same quarters ({usd(main)}): a large part came from outside the main business, "
+                    "such as gains on shares it owns or a tax credit, and often isn't cash. A price-to-earnings ratio based on it makes the stock look cheaper than its business is.")
     return check(name, LOOK if year_low or quarter_low else OK, finding, why, follow)
 
 
@@ -297,6 +305,11 @@ def check_cash_left(q: dict, ends: list[str]) -> dict:
     left = cash - capex - stock
     finding = (f"Last four quarters: {usd(cash)} from operations, minus {usd(capex)} invested, minus {usd(stock)} of stock pay, "
                f"leaves {usd(left)}.")
+    free = [q["operating_cash_flow"][e] - q["capex"][e] for e in last4]
+    burning = next((n for n, v in enumerate(reversed(free)) if v >= 0), len(free))
+    if burning:
+        which = "the latest quarter" if burning == 1 else f"each of the last {burning} quarters"
+        finding += f" Free cash flow, before stock pay, was negative in {which} ({', '.join(usd(v) for v in free[-burning:])})."
     return check(name, LOOK if left < 0 else OK, finding, why, follow)
 
 
@@ -578,6 +591,8 @@ def check_one_off(i: dict, where: str, quarter_end: str) -> None:
         raise ValueError(f"{where}: line must be operating, other or tax")
     if not isinstance(i["usd"], (int, float)) or abs(i["usd"]) < 1e6:
         raise ValueError(f"{where}: usd must be the full amount in US$, not in millions; plus raises profit, minus lowers it")
+    if i.get("deductible", True) is not True and i["line"] == "tax":
+        raise ValueError(f"{where}: deductible: false is for an item before tax")
     check_reason(i, where)
 
 

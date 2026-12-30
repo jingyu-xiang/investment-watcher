@@ -13,7 +13,9 @@ spec = importlib.util.spec_from_file_location("new_stock", ROOT / ".claude/skill
 ns = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ns)
 
-CFG = {"underlying": "X", "slug": "example", "conditions": [{"type": "day_change_at_or_below", "value": -4}]}
+CFG = {"underlying": "X", "slug": "example", "cdr_yahoo_symbol": "X.TO", "conditions": [
+    {"id": "x_drop", "label": "X one-day drop of 4% or more", "type": "day_change_at_or_below", "ticker": "X", "value": -4},
+    {"id": "x_dip", "label": "X trades lower", "type": "dip_below_prev_close", "ticker": "X", "cdr_ticker": "X.TO"}]}
 TEXT = """X: 500 sessions 2020-01-02 to 2026-12-29. 20-session return: mean +1.7%, median +1.8%, up in 60% of windows.
 
 Window: 10 sessions. Cost per share.
@@ -55,6 +57,26 @@ class NewStock(unittest.TestCase):
         self.assertIn("| 1.5 | 3.3% | 62% | 73% | 61% | 63% |", text)
         self.assertIn("- X RSI(14) below 30: on 2% of sessions", text)
         self.assertIn("start days 2021-01-04 to 2026-11-30", text)
+        self.assertIn("A stock that mostly rises punishes waiting.", text)
+        self.assertIn("differed by at most 2 points", text)
+
+    def test_a_stock_that_mostly_falls_is_not_said_to_rise(self):
+        for old, new in (("mean +1.7%", "mean -1.2%"), ("up in 60%", "up in 43%")):
+            self.assertNotIn("mostly rises", ns.readme(CFG, TEXT.format("+1.67").replace(old, new), "2026-12-29", "levels.txt"))
+        self.assertIn("differed by at most 31 points", ns.readme(CFG, TEXT.format("+1.67").replace("from 63%", "from 30%"), "2026-12-29", "levels.txt"))
+
+    def test_what_is_left_of_another_stock_is_refused(self):
+        self.assertEqual(ns.foreign_tickers(CFG), [])
+        for n, key, value in ((0, "ticker", "OLD"), (1, "cdr_ticker", "OLD.TO"), (0, "label", "OLD one-day drop")):
+            cfg = json.loads(json.dumps(CFG))
+            cfg["conditions"][n][key] = value
+            self.assertEqual(len(ns.foreign_tickers(cfg)), 1, key)
+
+    def test_results_that_are_newer_than_the_last_report(self):
+        recent = {"form": ["8-K", "8-K", "10-Q", "8-K"], "filingDate": ["2026-12-20", "2026-12-09", "2026-09-22", "2026-09-10"], "items": ["5.02", "2.02,9.01", "", "2.02"]}
+        with mock.patch.object(ns.sec_facts, "cik_for", return_value=1), mock.patch.object(ns.sec_facts, "_get", return_value={"filings": {"recent": recent}}):
+            self.assertEqual(ns.newer_results("X", "2026-09-22"), "2026-12-09")
+            self.assertIsNone(ns.newer_results("X", "2026-12-09"))
 
     def test_the_readme_never_claims_that_waiting_always_cost_more(self):
         text = ns.readme(CFG, TEXT.format("-0.20"), "2026-12-29", "levels.txt")
@@ -75,6 +97,7 @@ class NewStock(unittest.TestCase):
         ends = [f"{y}-{m}" for y in (2024, 2025, 2026) for m in ("03-31", "06-30", "09-30", "12-31")]
         q = {"revenue": dict.fromkeys(ends, 100.0), "operating_cash_flow": {e: 30.0 if e >= "2026" else 20.0 for e in ends}, "capex": dict.fromkeys(ends, 10.0)}
         self.assertEqual(ns.cash_margins(q, ends), [("2026-12-31", 20.0), ("2025-12-31", 10.0), ("2024-12-31", 10.0)])
+        self.assertEqual([e for e, _ in ns.cash_margins(q, [e for e in ends if e != "2025-03-31"])], ["2026-12-31"])
 
 
 if __name__ == "__main__":

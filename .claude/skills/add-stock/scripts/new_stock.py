@@ -8,7 +8,7 @@ From the repository root:
       Adds a company or a peer to tools/sec_ciks.json, after asking the SEC whether the number is right.
   python3 -I .claude/skills/add-stock/scripts/new_stock.py research <slug>
       Needs research/<slug>/watch_config.json. Runs the backtest and writes research/<slug>/entry-levels/
-      (backtest_results.txt, example_output_<day>.txt, README.md). About a minute.
+      (backtest_results.txt, example_output_<day>.txt, README.md). About 10 seconds.
 """
 from __future__ import annotations
 
@@ -43,6 +43,8 @@ def cash_margins(q: dict, ends: list[str]) -> list[tuple[str, float]]:
     """Free cash flow in % of revenue over the four quarters to each of the last ends, a year apart, newest first."""
     out = []
     for i in range(len(ends), 3, -4):
+        if not sec_facts.consecutive(ends[max(0, i - 5):i]):      # a report is missing: what comes before it isn't a year apart
+            break
         cash, spent, sales = (total(q, k, ends[i - 4:i]) for k in ("operating_cash_flow", "capex", "revenue"))
         if None not in (cash, spent, sales):
             out.append((ends[i - 1], 100 * (cash - spent) / sales))
@@ -58,6 +60,13 @@ def add_cik(ticker: str, cik: int) -> str:
     known[ticker] = cik
     sec_facts.CIK_FILE.write_text(json.dumps(dict(sorted(known.items())), indent=2) + "\n", encoding="utf-8", newline="\n")
     return f"{ticker} is {data['name']}, SEC number {cik}: added to tools/sec_ciks.json"
+
+
+def newer_results(ticker: str, filed: str) -> str | None:
+    """The day of a results press release (8-K, item 2.02) that is newer than the last 10-Q or 10-K."""
+    recent = sec_facts._get(f"https://data.sec.gov/submissions/CIK{sec_facts.cik_for(ticker):010d}.json")["filings"]["recent"]
+    days = [d for form, d, items in zip(recent["form"], recent["filingDate"], recent["items"]) if form == "8-K" and "2.02" in items and d > filed]
+    return max(days, default=None)
 
 
 def check(ticker: str, cdr: str | None) -> list[str]:
@@ -79,6 +88,10 @@ def check(ticker: str, cdr: str | None) -> list[str]:
         ends = sec_facts.quarter_ends(q)
         filing = sec_facts.fetch_latest_report(ticker)
         out.append(f"SEC: {len(ends)} quarters to {ends[-1]}; newest report {filing['form']} filed {filing['filed']}: {filing['url']}")
+        newer = newer_results(ticker, filing["filed"])
+        if newer:
+            out.append(f"  NEWER RESULTS: the company published results on {newer}, but not the report on them yet. The snapshots and the quarterly report "
+                       f"would show the quarter to {ends[-1]}. Tell the owner, and offer to wait for the report.")
         r = price_level.build(ticker, bars, price_level.splits_from(payload), {"filings": price_level.filings_from(facts)})
         out.append(f"Verdict: {r['band'] or 'none, ' + r['problem']}; price-to-sales {'n/a' if r['ps'] is None else format(r['ps'], '.1f')}, dearer than on "
                    + " / ".join("n/a" if v is None else f"{100 * v:.0f}%" for v in r["pct"].values()) + " of days in 1 / 2 / 3 years")
@@ -133,6 +146,7 @@ def readme(cfg: dict, text: str, day: str, levels: str) -> str:
     first, last = re.search(r"sessions (\S+) to (\S+)\.", text).groups()
     ret = re.search(r"20-session return: mean ([+-][\d.]+%), median ([+-][\d.]+%), up in (\d+%)", text)
     starts = re.search(r"Window: 20 sessions\..*?\nStart days (\S+) to (\S+);", text, re.S)
+    mostly_up = float(ret[1][:-1]) > 0 and int(ret[3][:-1]) > 50
     fills = re.findall(r"^k=([\d.]+) \(now ([\d.]+%) below\): reached within \d+% / (\d+%) / \d+% \| model (\d+%) \| before (\d+%), from (\d+%)", text, re.M)
     met = re.search(r"How often each condition was met.*", text, re.S)[0].splitlines()
     out = [f"# Entry levels for {tk}: what the data supports", "",
@@ -145,8 +159,8 @@ def readme(cfg: dict, text: str, day: str, levels: str) -> str:
             if not lower else
             f"- **{len(lower)} of {len(rules)} rules for waiting had a lower average cost than buying at once** ({', '.join(lower)}). Before you rely on it, look at the "
             "interval in the full numbers, and at whether it held both before and from 2020: with this many rules, one can look good by chance."),
-           f"- {tk}'s 20-session return averaged {ret[1]} (median {ret[2]}), and it was up in {ret[3]} of cases. A stock that mostly rises punishes waiting.",
-           "- How often a level gets reached is steadier than what waiting costs: compare the last two columns of the second table.", "",
+           f"- {tk}'s 20-session return averaged {ret[1]} (median {ret[2]}), and it was up in {ret[3]} of cases." + (" A stock that mostly rises punishes waiting." if mostly_up else ""),
+           f"- How often a level got reached differed by at most {max(abs(int(b[:-1]) - int(a[:-1])) for *_, b, a in fills)} points between the years before 2020 and those from 2020 on (second table).", "",
            f"## Main results (20-session window, start days {starts[1]} to {starts[2]})", "",
            "| Rule | Avg cost vs buying now | Median | Cheaper in | Filled |", "|---|---|---|---|---|"]
     for name, start in RULES:
@@ -166,11 +180,21 @@ def readme(cfg: dict, text: str, day: str, levels: str) -> str:
     return "\n".join(out) + "\n"
 
 
+def foreign_tickers(cfg: dict) -> list[str]:
+    """What a config copied from another stock still has of it."""
+    tk, cdr = cfg["underlying"], cfg.get("cdr_yahoo_symbol")
+    out = [f"{c['id']}: {key} {c[key]}" for c in cfg["conditions"] for key, right in (("ticker", tk), ("cdr_ticker", cdr)) if key in c and c[key] != right]
+    return out + [f"{c['id']}: label \"{c['label']}\"" for c in cfg["conditions"] if not c["label"].startswith(f"{tk} ")]
+
+
 def research(slug: str) -> list[str]:
     folder = ROOT / "research" / slug
     path = folder / "watch_config.json"
     cfg = json.loads(path.read_text(encoding="utf-8"))
     target, tk, cdr = folder / "entry-levels", cfg["underlying"], cfg.get("cdr_yahoo_symbol")
+    wrong = foreign_tickers(cfg)
+    if wrong:
+        raise SystemExit(f"{path}: these belong to another stock, so their conditions could never be met: {', '.join(wrong)}")
     target.mkdir(exist_ok=True)
 
     def run(*args: str) -> str:

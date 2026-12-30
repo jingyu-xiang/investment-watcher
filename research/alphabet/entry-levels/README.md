@@ -10,7 +10,7 @@ This is information about how prices have behaved, not advice. Nothing here says
 
 - **No rule for waiting lowered the average cost.** Over 20 sessions, waiting for a lower price, and buying at the market if it never came, cost 0.5% to 1.7% more on average than buying at once, for all 25 rules.
 - GOOGL's 20-session return averaged +1.7% (median +1.8%), and it was up in 60% of cases. A stock that mostly rises punishes waiting.
-- How often a level gets reached is steadier than what waiting costs: compare the last two columns of the second table.
+- How often a level got reached differed by at most 3 points between the years before 2020 and those from 2020 on (second table).
 
 ## Main results (20-session window, start days 2005-08-18 to 2026-11-30)
 

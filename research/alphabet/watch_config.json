@@ -7,7 +7,7 @@
   "cdr_exchange": "TSX",
   "cdr_name": "Alphabet CDR (CAD Hedged), issued by CIBC",
   "cdr_listed": "2021-08-11 on Cboe Canada (then the NEO Exchange); moved to the TSX in December 2025 (Yahoo's GOOG.TO history starts 2022-07-26)",
-  "note": "The CDR holds Alphabet's class C stock (GOOG, no votes); the snapshots follow class A (GOOGL). The two trade within about 1% of each other, and a GOOGL level is turned into CDR terms with the ratio of both prices on the same day. The CDR trades only during TSX hours (9:30-16:00 ET); on US holidays when the TSX is open it trades without a live price of the stock. Alphabet gives no revenue guidance, so the growth that the price needs is counted from the last four quarters.",
+  "note": "The CDR holds Alphabet's class C stock (GOOG, no votes); the snapshots follow class A (GOOGL). The two trade within about 2% of each other, and a GOOGL level is turned into CDR terms with the ratio of both prices on the same day. The CDR trades only during TSX hours (9:30-16:00 ET); on US holidays when the TSX is open it trades without a live price of the stock. Alphabet gives no revenue guidance, so the growth that the price needs is counted from the last four quarters.",
   "news": {
     "company": "Alphabet (Google)",
     "example_searches": [

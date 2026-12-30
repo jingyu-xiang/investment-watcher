@@ -20,15 +20,15 @@
       "id": 3,
       "en": "The heavy spending on data centers turns into cash later",
       "zh": "现在大笔投入数据中心，以后能变成现金",
-      "broken_if_en": "free cash flow over the last four quarters is negative",
-      "broken_if_zh": "最近四季的自由现金流变成负数"
+      "broken_if_en": "free cash flow over the last four quarters stays negative for two years",
+      "broken_if_zh": "最近四季的自由现金流连续两年都是负数"
     },
     {
       "id": 4,
       "en": "Courts and regulators don't force it to sell a main business",
       "zh": "法院和监管机构不会逼它卖掉主要业务",
-      "broken_if_en": "a final court ruling orders the sale of Chrome, Android or its advertising exchange",
-      "broken_if_zh": "法院最终判它卖掉 Chrome、安卓或广告交易平台"
+      "broken_if_en": "a final decision of a court or regulator orders the sale of Chrome, Android or its advertising exchange",
+      "broken_if_zh": "法院或监管机构最终要求它卖掉 Chrome、安卓或广告交易平台"
     }
   ]
 }
