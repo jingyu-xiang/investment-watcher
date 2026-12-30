@@ -1,0 +1,34 @@
+{
+  "note": "Why the owner is interested in this stock, and what would prove each reason wrong. The snapshots show these points next to the news. Only the owner changes this file. Set status to \"final\" to drop the word \"draft\" from the snapshots.",
+  "status": "draft",
+  "points": [
+    {
+      "id": 1,
+      "en": "Large AI companies buy more and more of its custom AI chips",
+      "zh": "大型 AI 公司越来越多地买它定制的 AI 芯片",
+      "broken_if_en": "AI chip revenue is lower than in the quarter before, or the company lowers its forecast for the year (US$125 billion for fiscal 2027)",
+      "broken_if_zh": "AI 芯片营收比上一季少，或者公司调低全年预期（2027 财年为 1,250 亿美元）"
+    },
+    {
+      "id": 2,
+      "en": "It keeps its high margin while AI chips become a larger part of sales",
+      "zh": "AI 芯片占比变大，利润率仍然很高",
+      "broken_if_en": "its operating margin, as the company reports it without stock pay and purchase costs, falls below 60%",
+      "broken_if_zh": "公司自己公布的营业利润率（不算股票薪酬和收购成本）低于 60%"
+    },
+    {
+      "id": 3,
+      "en": "Its AI customers can pay for the chips themselves",
+      "zh": "买芯片的 AI 客户自己付得起钱",
+      "broken_if_en": "Broadcom has to pay on a guarantee, or expects its guarantees to go above US$50 billion",
+      "broken_if_zh": "Broadcom 要为担保赔钱，或者预计担保金额会超过 500 亿美元"
+    },
+    {
+      "id": 4,
+      "en": "VMware customers stay, and its software keeps bringing in steady money",
+      "zh": "VMware 的客户留得住，软件业务持续带来稳定收入",
+      "broken_if_en": "yearly recurring software revenue (ARR) grows less than 10%",
+      "broken_if_zh": "软件的年度经常性收入（ARR）增长低于 10%"
+    }
+  ]
+}

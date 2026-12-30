@@ -289,7 +289,8 @@ def load_dates(folder: Path, today: str) -> tuple[list[dict], str | None]:
             check_url(d.get("source"), where, "source")
     except (TypeError, AttributeError) as exc:
         raise ValueError(f"{path.as_posix()}: not in the expected shape ({exc!r})") from exc
-    coming = sorted((d for d in rows if d["date"] >= today[:len(d["date"])]), key=lambda d: (d["date"] + "-99")[:10])[:2]
+    # A date with only its month comes first in that month: it may be any day of it, and it is usually the results.
+    coming = sorted((d for d in rows if d["date"] >= today[:len(d["date"])]), key=lambda d: (d["date"] + "-00")[:10])[:2]
     return coming, checked.isoformat() if too_old(checked, today) else None
 
 

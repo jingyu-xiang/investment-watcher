@@ -162,6 +162,9 @@ class Layout(Case):
             Stock.put(Path(d, "dates.json"), {"checked": "2026-12-22", "dates": [{"date": "2026-12", "en": "a", "zh": "甲", "source": "https://x.y"}]})
             self.assertEqual([len(x or "") for x in sn.load_dates(Path(d), "2026-12-29")], [1, 0])      # the month isn't over
             self.assertEqual(sn.load_dates(Path(d), "2027-01-01"), ([], "2026-12-22"))
+            Stock.put(Path(d, "dates.json"), {"checked": "2026-12-22", "dates": [
+                {"date": day, "en": "a", "zh": "甲", "source": "https://x.y"} for day in ("2027-03-17", "2027-03", "2027-01-27")]})
+            self.assertEqual([x["date"] for x in sn.load_dates(Path(d), "2026-12-29")[0]], ["2027-01-27", "2027-03"])      # results, day not known yet
 
     def test_an_open_matter_says_what_it_means_and_what_would_settle_it(self):
         self.s.matters(SUIT)

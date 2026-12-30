@@ -1,0 +1,80 @@
+{
+  "note": "Facts copied by hand from each quarterly filing, because the SEC's data service doesn't include them. tools/quarterly_report.py reads them. Amounts are in US$. ROUTINE_PROMPT.md, the quarterly report step, says where to find them.",
+  "quarters": {
+    "2026-11-01": {
+      "customers": {
+        "period": "Fiscal year to 2026-11-01 (the 10-K gives no figure for the quarter)",
+        "kind": "distributor",
+        "shares_pct": [
+          49
+        ],
+        "year_ago": "one distributor at 32%",
+        "comment": "It buys chips and passes them on. The company believes that its five largest end customers, through all channels, made up about 50% of revenue (40% a year earlier). One customer owes 68% of the unpaid bills.",
+        "source": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000094/avgo-20261101.htm"
+      },
+      "one_offs": [
+        {
+          "quarter": "2025-11-02",
+          "line": "tax",
+          "usd": 2100000000,
+          "what": "A tax benefit that was counted once and brought no cash: the time in which tax offices could still ask for tax of earlier years ran out.",
+          "source": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000089/avgo-11012026x8kxex99.htm"
+        }
+      ],
+      "margin": {
+        "what": "Revenue nearly doubled, while research, sales and administration together cost slightly less than a year ago. That more than made up for AI chips, which leave less after the cost of making them than software does.",
+        "source": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000089/avgo-11012026x8kxex99.htm"
+      },
+      "growth": {
+        "parts": [
+          {
+            "name": "Semiconductor solutions (AI chips, networking, wireless, storage)",
+            "now": 26534000000,
+            "ago": 11072000000
+          },
+          {
+            "name": "Infrastructure software (VMware, mainframe, security)",
+            "now": 8908000000,
+            "ago": 6943000000
+          }
+        ],
+        "acquired": [],
+        "what": "AI chips brought in US$22.3 billion, 245% more than a year ago. Over the year, software grew mainly with VMware's main product, partly because more license revenue is counted for contracts that customers have no right to end.",
+        "source": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000089/avgo-11012026x8kxex99.htm",
+        "also": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000094/avgo-20261101.htm"
+      },
+      "promises": {
+        "total": 130471000000,
+        "due": [
+          {
+            "by": "2027-10-31",
+            "usd": 27318000000
+          },
+          {
+            "by": "2028-10-29",
+            "usd": 96499000000
+          },
+          {
+            "by": "2029-10-28",
+            "usd": 5789000000
+          },
+          {
+            "by": "2030-11-03",
+            "usd": 276000000
+          },
+          {
+            "by": "2031-11-02",
+            "usd": 272000000
+          },
+          {
+            "by": null,
+            "usd": 317000000
+          }
+        ],
+        "what": "Mainly inventory, in contracts with more than a year left. Not in the total: US$3.7 billion for IT and services, up to US$15.7 billion of loans to a customer, and guarantees for leases of AI racks, up to US$43 billion and US$29 billion. Customers have signed for US$186 billion of future revenue.",
+        "source": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000094/avgo-20261101.htm",
+        "also": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000094/R98.htm"
+      }
+    }
+  }
+}
