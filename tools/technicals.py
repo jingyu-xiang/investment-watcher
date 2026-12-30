@@ -21,53 +21,42 @@ import json
 import math
 import os
 import statistics
+import sys
 import time
-import urllib.parse
-import urllib.request
 
-UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-      "(KHTML, like Gecko) Chrome/124.0 Safari/537.36")
-
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from entry_levels import NO_CLOSE, download, last_trade_date, load_chart, parse_chart  # noqa: E402
 
 # ----------------------------------------------------------------- data
 
-def fetch_chart(ticker: str, interval: str = "1d") -> dict:
-    # Explicit period1/period2: with range=max Yahoo silently downsamples to weekly bars.
-    p2 = int(time.time()) + 86400
-    url = ("https://query1.finance.yahoo.com/v8/finance/chart/"
-           f"{urllib.parse.quote(ticker)}?period1=0&period2={p2}&interval={interval}&includePrePost=false&events=split")
-    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        return json.load(resp)
-
-
-def parse_chart(payload: dict, interval: str = "1d") -> tuple[dict, list[dict]]:
-    result = payload["chart"]["result"][0]
-    meta = result["meta"]
-    if meta.get("dataGranularity") != interval:
-        raise ValueError(f"expected {interval} bars, Yahoo returned {meta.get('dataGranularity')}")
-    stamps = result.get("timestamp") or []
-    quote = result["indicators"]["quote"][0]
-    offset = meta.get("gmtoffset", 0)
-    by_date: dict[str, dict] = {}
-    for i, ts in enumerate(stamps):
-        o, h, l, c = (quote[k][i] for k in ("open", "high", "low", "close"))
-        if None in (o, h, l, c):
-            continue
-        day = dt.datetime.fromtimestamp(ts + offset, dt.timezone.utc).date().isoformat()
-        by_date[day] = {"date": day, "open": o, "high": h, "low": l, "close": c,
-                        "volume": quote["volume"][i] or 0}
-    return meta, [by_date[d] for d in sorted(by_date)]
-
-
 def load_bars(ticker: str, data_dir: str | None) -> tuple[dict, list[dict]]:
-    payload = fetch_chart(ticker)
-    if data_dir:
-        os.makedirs(data_dir, exist_ok=True)
-        safe = ticker.replace("^", "_").replace("/", "_")
-        with open(os.path.join(data_dir, f"{safe}_1d_max.json"), "w", encoding="utf-8") as fh:
-            json.dump(payload, fh)
-    return parse_chart(payload)
+    return parse_chart(load_chart(ticker, data_dir, max_age_s=0))
+
+
+def skipped_day(ticker: str, meta: dict, bars: list[dict], benches: dict[str, list[dict]]) -> str | None:
+    """A session that Yahoo left out between the last two bars: the last change would span two days. A chart of the one day
+    shows whether the stock traded; if that can't be had, the benchmarks' days tell."""
+    if len(bars) < 2:
+        return None
+    day, last = (dt.date.fromisoformat(b["date"]) for b in bars[-2:])
+    while (day := day + dt.timedelta(days=1)) < last:
+        if day.weekday() >= 5:
+            continue
+        midnight = int(dt.datetime(day.year, day.month, day.day, tzinfo=dt.timezone.utc).timestamp()) - meta.get("gmtoffset", 0)
+        try:
+            traded = has_prices(download(ticker, midnight, midnight + 86400 - 1), midnight)
+        except Exception as exc:
+            print(f"(asking whether {day} was a session failed: {exc!r})")
+            traded = any(b["date"] == day.isoformat() for rows in benches.values() for b in rows[-10:])
+        if traded:
+            return day.isoformat()
+    return None
+
+
+def has_prices(payload: dict, midnight: int) -> bool:
+    result = payload["chart"]["result"][0]
+    closes = result["indicators"]["quote"][0].get("close") or []
+    return any(midnight <= t < midnight + 86400 and c for t, c in zip(result.get("timestamp") or [], closes))
 
 
 # ----------------------------------------------------------- indicators
@@ -473,7 +462,7 @@ def build(ticker: str, meta: dict, bars: list, benches: dict, chart_bars: int) -
     return {
         "ticker": ticker, "currency": meta.get("currency"), "exchange": meta.get("fullExchangeName") or meta.get("exchangeName"),
         "generated_at": dt.datetime.now().astimezone().isoformat(timespec="minutes"),
-        "last_bar_date": dates[last], "market_open_now": market_open,
+        "last_bar_date": dates[last], "last_trade_date": last_trade_date(meta), "market_open_now": market_open,
         "last_bar_is_partial": partial, "live_price": live_px,
         "first_bar_date": dates[0], "bars": n,
         "last": {"open": bars[last]["open"], "high": bars[last]["high"], "low": bars[last]["low"],
@@ -608,6 +597,9 @@ def main() -> None:
             benches[b] = load_bars(b, args.data_dir)[1]
         except Exception as exc:  # benchmark failure should not stop the snapshot
             print(f"(benchmark {b} unavailable: {exc})")
+    skipped = skipped_day(args.ticker, meta, bars, benches)
+    if skipped:
+        raise ValueError(f"{NO_CLOSE} {skipped}")
     report = build(args.ticker, meta, bars, benches, args.chart_bars)
     print_report(report)
     if args.out_dir:

@@ -288,6 +288,15 @@ class Layout(Case):
         self.s.run()
         self.assertNotIn("How fast does revenue grow?", self.s.write())
 
+    def test_checks_saved_before_the_new_ones_are_not_counted(self):
+        self.s.level.update(own_growth={"missing": True})
+        self.s.run()
+        en, zh = self.halves(self.s.write())
+        self.assertNotIn("need a closer look", en)
+        self.assertIn("so see the report itself for its checks", en)
+        self.assertIn("检查结果请直接看报告", zh)
+        self.assertNotIn("项要细看", zh)
+
     def test_the_needed_growth_says_what_it_is_counted_from(self):
         needed = lambda text, q: next(x for x in text.splitlines() if x.startswith(q))  # noqa: E731
         inputs = self.s.level["growth_inputs"]
@@ -588,6 +597,10 @@ class Message(Case):
         self.assertTrue(self.s.call("--notify").endswith(" ｜ BBB 这次的快照没写成"))
         beta.run(status="data failed")
         self.assertTrue(self.s.call("--notify").endswith(" ｜ BBB 这次没取到股价，没有快照"))
+        beta.run(status="data failed")
+        path = beta.out / "run.json"
+        path.write_text(json.dumps({**json.loads(path.read_text()), "missing_close": "2026-12-29"}))
+        self.assertTrue(self.s.call("--notify").endswith(" ｜ BBB 雅虎缺 12-29 的收盘价，这次没有快照"))
         beta.run(status="market closed today")
         self.assertNotIn("BBB", self.s.call("--notify"))
         self.s.run(status="market closed today")
@@ -622,20 +635,23 @@ class Message(Case):
 
 class Benchmarks(unittest.TestCase):
     def test_day_change_and_old_prices(self):
+        days = ["2026-12-28", "2026-12-29"]
         with tempfile.TemporaryDirectory() as d:
-            self.assertIsNone(sn.bench_change("SPY", d))
+            self.assertIsNone(sn.bench_change("SPY", d, days))
             stamp = int(dt.datetime(2026, 12, 28, 15, tzinfo=dt.timezone.utc).timestamp())
             closes = [700.0, 707.0]
             path = Path(d, "SPY_1d_max.json")
             path.write_text(json.dumps({"chart": {"result": [{"meta": {}, "timestamp": [stamp, stamp + 86400], "indicators": {
                 "quote": [{k: closes for k in ("open", "high", "low", "close", "volume")}]}}]}}))
-            self.assertAlmostEqual(sn.bench_change("SPY", d), 0.01)
+            self.assertAlmostEqual(sn.bench_change("SPY", d, days), 0.01)
+            for other in (["2026-12-29", "2026-12-30"], ["2026-12-24", "2026-12-29"]):          # the stock's days: never another day's change
+                self.assertIsNone(sn.bench_change("SPY", d, other))
             import time
             for hours, known in ((5.9, True), (6.1, False)):
                 os.utime(path, (time.time() - hours * 3600,) * 2)
-                self.assertEqual(sn.bench_change("SPY", d) is not None, known)
+                self.assertEqual(sn.bench_change("SPY", d, days) is not None, known)
             os.utime(path, (0, 0))
-            self.assertIsNone(sn.bench_change("SPY", d))
+            self.assertIsNone(sn.bench_change("SPY", d, days))
 
 
 if __name__ == "__main__":

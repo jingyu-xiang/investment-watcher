@@ -124,6 +124,7 @@ TEXT = {
         "matters_none": "**Still open:** nothing known (last checked on {checked}{old})", "matters_unchecked": "**Still open:** not looked into yet",
         "matter": "- **{title}** (since {since}): {text} For the company: {means}. Settled when {ends}. ([{source}]({url}), {latest}{also})",
         "settled": "- **Settled on {date}: {title}.** {text} ([{source}]({url}))", "related": "; still open and related: {}", "decided": "; settled and related: {}", "also": "; also [{source}]({url})",
+        "report_old": "**Latest quarterly report (to {end}):** the newest company figures couldn't be downloaded, so see the report itself for its checks{link}",
         "report": "**Latest quarterly report (to {end}):** {n} of {total} checks need a closer look{names}{link}",
         "report_clear": "**Latest quarterly report (to {end}):** none of the {total} checks needs a closer look{names}{link}", "report_link": " ([report]({}))",
         "report_unchecked": "; not checked yet: {}", "report_missing": "**Latest quarterly report:** the company's figures couldn't be downloaded in this run",
@@ -185,6 +186,7 @@ TEXT = {
         "matters_none": "**还没了结的事：** 目前没有发现（上次核对是 {checked}{old}）", "matters_unchecked": "**还没了结的事：** 还没有查过",
         "matter": "- **{title}**（{since} 起）：{text}对公司意味着：{means}。怎样算有结果：{ends}。（{latest} 的报道：[{source}]({url}){also}）",
         "settled": "- **{date} 有结果了：{title}。**{text}（[{source}]({url})）", "related": "；有关的事还没了结：{}", "decided": "；有关的事刚有结果：{}", "also": "，另见 [{source}]({url})",
+        "report_old": "**最近的季度报告（截至 {end}）：** 这次没下载到新的公司数据，检查结果请直接看报告{link}",
         "report": "**最近的季度报告（截至 {end}）：** {total} 项检查里有 {n} 项要细看{names}{link}",
         "report_clear": "**最近的季度报告（截至 {end}）：** {total} 项检查都没有触发提醒{names}{link}", "report_link": "（[报告]({})）",
         "report_unchecked": "；还没检查：{}", "report_missing": "**最近的季度报告：** 这次没有下载到公司的数据",
@@ -230,14 +232,14 @@ def load_json(path: Path) -> dict:
     return data
 
 
-def bench_change(symbol: str, data_dir: str) -> float | None:
-    """Today's change of SPY or QQQ from the prices tools/technicals.py cached in this run."""
+def bench_change(symbol: str, data_dir: str, days: list[str]) -> float | None:
+    """The change of SPY or QQQ from the prices tools/technicals.py cached in this run, if it is between the same two days."""
     path = Path(cache_path(data_dir, symbol))
     try:
         if time.time() - path.stat().st_mtime > 6 * 3600:
             return None
         bars = parse_chart(json.loads(path.read_text(encoding="utf-8")))[1]
-        return bars[-1]["close"] / bars[-2]["close"] - 1
+        return bars[-1]["close"] / bars[-2]["close"] - 1 if [b["date"] for b in bars[-2:]] == days else None
     except (OSError, ValueError, KeyError, IndexError):
         return None
 
@@ -377,7 +379,7 @@ def gather(slug: str, research: Path, out_root: Path, data_dir: str) -> dict:
         "chg": None if t["last"].get("chg_pct") is None else t["last"]["chg_pct"] / 100,
         "cdr": {"price": cdr["last"]["close"], "date": cdr["last_bar_date"], "ratio": ratio} if cdr else None,
         "level": level, "dip": dip, "conditions": state,
-        "bench": [(b.strip(), bench_change(b.strip(), data_dir)) for b in cfg.get("benchmarks", "SPY,QQQ").split(",") if b.strip()],
+        "bench": [(b.strip(), bench_change(b.strip(), data_dir, [x["d"] for x in t["chart"][-2:]])) for b in cfg.get("benchmarks", "SPY,QQQ").split(",") if b.strip()],
         "report": f"../quarterly/{report.name}" if report and report.exists() else None,
         "thesis": load_thesis(folder),
     }
@@ -706,7 +708,9 @@ def render(d: dict, notes: dict, dates: tuple[list[dict], str | None], matters: 
     out += matter_lines(matters, settled, d["when"].date().isoformat(), lang)
 
     level = d["level"]
-    if level and level.get("checks"):
+    if level and level.get("checks") and (level.get("own_growth") or {}).get("missing"):        # saved before there were eight checks
+        out += ["", T["report_old"].format(end=level["quarter_end"], link=T["report_link"].format(d["report"]) if d["report"] else "")]
+    elif level and level.get("checks"):
         closer, unchecked = (check_names(level, s, T) for s in (LOOK, NOT_CHECKED))
         names = (T["names"].format(T["join"].join(closer)) if closer else "") + \
             (T["report_unchecked"].format(T["join"].join(unchecked)) if unchecked else "")
@@ -880,8 +884,10 @@ def collect(slugs: list[str], out_root: Path) -> list[dict]:
         if message:
             out.append(message)
         else:
-            failed = run["status"] == "data failed"
-            out.append({"kind": "problem", "ticker": run["ticker"], "text": "这次没取到股价，没有快照" if failed else "这次的快照没写成"})
+            text = "这次没取到股价，没有快照" if run["status"] == "data failed" else "这次的快照没写成"
+            if run.get("missing_close"):
+                text = f"雅虎缺 {run['missing_close'][5:]} 的收盘价，这次没有快照"
+            out.append({"kind": "problem", "ticker": run["ticker"], "text": text})
     return out
 
 

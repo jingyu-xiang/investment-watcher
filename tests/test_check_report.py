@@ -140,6 +140,27 @@ def tagged(values: dict, unit="USD", kind="us-gaap") -> dict:
     return out
 
 
+class Prices(unittest.TestCase):
+    def test_the_newest_close_can_come_from_the_last_trade(self):
+        start = 1798554600                      # 2026-12-29 9:30 in New York
+        def last(trade, close=None):
+            chart = {"meta": {"gmtoffset": -18000, "regularMarketTime": trade, "regularMarketPrice": 9.5}, "timestamp": [start - 86400 * n for n in range(5, -1, -1)],
+                     "indicators": {"quote": [{"open": [9.0] * 6, "high": [10.0] * 6, "low": [8.0] * 6, "close": [9.0] * 5 + [close]}]}}
+            with mock.patch.object(cr, "get", return_value={"chart": {"result": [chart]}}):
+                bar = cr.prices("X")[0][-1]
+            return bar["d"], bar["c"]
+        self.assertEqual(last(start + 23400), ("2026-12-29", 9.5))
+        self.assertEqual(last(start + 23400, 9.4), ("2026-12-29", 9.4))
+        self.assertEqual(last(start - 86400), ("2026-12-28", 9.0))
+
+    def test_an_older_close_comes_from_a_chart_of_that_day(self):
+        start = 1798554600
+        chart = lambda days, closes: {"chart": {"result": [{"meta": {"gmtoffset": -18000}, "timestamp": [start - 86400 * n for n in days],  # noqa: E731
+                                                            "indicators": {"quote": [{"open": [9.0] * len(days), "high": [10.0] * len(days), "low": [8.0] * len(days), "close": closes}]}}]}}
+        with mock.patch.object(cr, "get", side_effect=[chart(range(5, -1, -1), [9.0] * 4 + [None, 9.2]), chart([1], [9.1])]):
+            self.assertEqual([b["c"] for b in cr.prices("X")[0]][-3:], [9.0, 9.1, 9.2])
+
+
 class CompanyChecks(unittest.TestCase):
     """Growth, shares and promised payments, worked out from tagged data and the copied notes."""
 

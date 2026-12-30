@@ -285,8 +285,8 @@ def main() -> None:
                                sec_facts.fetch_company_facts(tk))
     except Exception as exc:
         saved = json.loads(Path(a.out).read_text(encoding="utf-8")) if a.out and Path(a.out).exists() else {}
-        company = {k: saved.get(k) for k in COMPANY_KEYS}
-        print(f"(company figures unavailable: {exc}; " + (f"using the figures saved on {company['sec_date']})" if company["sec_date"]
+        company = {k: saved[k] for k in COMPANY_KEYS if k in saved}
+        print(f"(company figures unavailable: {exc}; " + (f"using the figures saved on {company['sec_date']})" if company.get("sec_date")
                                                     else "nothing saved to fall back on)"))
     if company.get("growth_error"):
         print(f"(growth in the price unavailable: {company['growth_error']})")

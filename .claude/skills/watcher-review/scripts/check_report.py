@@ -82,6 +82,13 @@ def prices(symbol: str) -> tuple[list[dict], list[tuple[str, float]]]:
     local = lambda t: dt.datetime.fromtimestamp(t + j["meta"]["gmtoffset"], dt.timezone.utc).date().isoformat()  # noqa: E731
     q = j["indicators"]["quote"][0]
     rows = {}
+    for i in range(max(0, len(j["timestamp"]) - 10), len(j["timestamp"]) - 1):      # an older one: a chart of that day alone has it
+        if q["close"][i] is None and q["low"][i] is not None:
+            alone = get(f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?period1={j['timestamp'][i] - 3600}&period2={j['timestamp'][i] + 3600 * 8}&interval=1d")
+            q["close"][i] = alone["chart"]["result"][0]["indicators"]["quote"][0]["close"][0]
+    final = j["meta"].get("regularMarketTime")
+    if final and q["low"] and q["close"][-1] is None and q["low"][-1] is not None and local(final) == local(j["timestamp"][-1]):
+        q["close"][-1] = j["meta"]["regularMarketPrice"]        # Yahoo sometimes has the newest close only here
     for i, t in enumerate(j["timestamp"]):
         if q["close"][i] is not None and q["low"][i] is not None:
             rows[local(t)] = {"d": local(t), "o": q["open"][i], "c": q["close"][i], "l": q["low"][i], "h": q["high"][i]}
