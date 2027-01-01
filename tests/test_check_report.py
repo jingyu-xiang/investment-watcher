@@ -278,6 +278,9 @@ class CompanyChecks(unittest.TestCase):
         self.assertEqual(self.wrong("new shares, promised payments", growth=minor, own="It doesn't say how much revenue came with them, or name them as a reason for the growth"), [])
         self.assertEqual(self.wrong("new shares, promised payments", growth=minor, own="Includes acquisitions; the company doesn't say how much"), ["growth without acquisitions"])
         self.assertEqual(self.wrong("new shares, promised payments", growth=minor, own="The company names no purchase as a reason"), ["growth without acquisitions"])
+        small = {"parts": parts, "acquired": [{**minor["acquired"][0], "small": True}]}
+        self.assertEqual(self.wrong("new shares, promised payments", growth=small, own="It calls the revenue that came with them not significant, and doesn't name them as a reason for the growth"), [])
+        self.assertEqual(self.wrong("new shares, promised payments", growth=small, own="It doesn't say how much revenue came with them, or name them as a reason for the growth"), ["growth without acquisitions"])
         none = {"parts": parts, "acquired": []}
         self.assertEqual(self.wrong("new shares, promised payments", growth=none, own="The company names no purchase as a reason"), [])
         self.assertEqual(self.wrong("new shares, promised payments", growth=none), ["growth without acquisitions"])

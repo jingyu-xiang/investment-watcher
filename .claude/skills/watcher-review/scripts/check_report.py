@@ -563,7 +563,9 @@ def check_growth_shares_promises(en: str, folder: Path, facts: dict) -> None:
             right = t["year_end"][:7] in words and near(0, rate) and near(1, reported) and "in both years" in words and all(n in words for n in t["names"])
             want = f"{rate:+.1f}% with {t['names']} in both years, {reported:+.1f}% as reported"
         elif g["acquired"] and all(a.get("reason") is False for a in g["acquired"]):
-            right, want = "or name them as a reason" in words, "that the purchases aren't named as a reason"
+            small = all(a.get("small") for a in g["acquired"])
+            right = ("not significant" in words and "doesn't name them as a reason" in words) if small else "or name them as a reason" in words
+            want = "that the purchases aren't named as a reason" + (" and their revenue isn't significant" if small else "")
         elif not g["acquired"]:
             right, want = "names no purchase as a reason" in words or "No recently bought company in it" in words, "that no purchase is named as a reason"
         elif not bought or partly and math.ceil(exact) >= round(100 * (now / then - 1)):

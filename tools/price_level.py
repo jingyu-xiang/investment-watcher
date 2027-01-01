@@ -214,8 +214,9 @@ def company_part(cfg: dict, notes_path: Path, price: float, day: str, facts: dic
             "latest_growth": q["revenue"][last] / ago - 1 if ago else None}
     notes = quarterly_report.notes_for(notes_path, last)
     checks, own = quarterly_report.run_checks(q, ends, notes), quarterly_report.own_growth(q, ends, notes)
-    part["own_growth"] = {k: own[k] for k in ("any", "own", "open", "bought", "together", "minor")} if own else None       # None: nobody has looked yet
+    part["own_growth"] = {k: own[k] for k in ("any", "own", "open", "bought", "together", "minor", "small")} if own else None       # None: nobody has looked yet
     part["checks"] = [{"short": quarterly_report.SHORT[c["name"]], "status": c["status"], "year_ago_only": c.get("year_ago_only", False)} for c in checks]
+    part["one_offs"] = quarterly_report.one_offs_in(notes, last)
     try:
         figures = valuation.company_figures(tk, valuation.fetch_fundamentals(tk, facts), price, day)
         part["growth_inputs"] = growth_inputs(cfg, notes_path, figures)
@@ -226,7 +227,7 @@ def company_part(cfg: dict, notes_path: Path, price: float, day: str, facts: dic
 
 # -------------------------------------------------------------- result
 
-COMPANY_KEYS = ("sec_date", "filings", "quarter_end", "latest_growth", "own_growth", "checks", "growth_inputs")
+COMPANY_KEYS = ("sec_date", "filings", "quarter_end", "latest_growth", "own_growth", "checks", "one_offs", "growth_inputs")
 
 
 def sales_change(filings: list[dict]) -> float | None:

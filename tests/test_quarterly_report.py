@@ -114,6 +114,10 @@ class Checks(unittest.TestCase):
         self.assertNotIn("names", got["finding"])
         self.assertIn("name them as a reason", qr.check_growth_source(q, ENDS, notes(("Wiz", None), ("Intersect", None), reason=(False, False)))["finding"])
         self.assertIn("but doesn't name them as a reason", qr.own_growth_named(qr.own_growth(q, ENDS, notes(("Wiz", None)))))
+        small = notes(("Wiz", None))
+        small["growth"]["acquired"][0]["small"] = True
+        self.assertIn("calls the revenue that came with it not significant.", qr.check_growth_source(q, ENDS, small)["finding"])
+        self.assertEqual((qr.own_growth(q, ENDS, small)["small"], qr.own_growth(q, ENDS, notes(("Wiz", None)))["small"]), (True, False))
         both = notes(("Wiz", None), ("B", 30e6))
         self.assertEqual((qr.check_growth_source(q, ENDS, both)["status"], qr.own_growth(q, ENDS, both)["minor"]), (qr.LOOK, False))
         self.assertFalse(qr.own_growth(q, ENDS, growth(1, 1))["minor"])
@@ -236,6 +240,12 @@ class Checks(unittest.TestCase):
         self.assertEqual("US$828M in signed contracts, against US$352M of costs in the last four quarters.", qr.check_promises(q, ENDS, promises(828e6))["finding"])
         q["operating_cash_flow"] = {e: 1e6 for e in ENDS}
         self.assertIn(" The company also burned cash in these four quarters: -US$8M of free cash flow.", qr.check_promises(q, ENDS, promises(828e6))["finding"])
+        older = promises(828e6, ("2026-12-31", 800e6), (None, 28e6))
+        older["promises"]["as_of"] = "2025-12-31"                               # the 10-K's figures, in a report for September
+        got = qr.check_promises(q, ENDS, older)
+        self.assertIn("US$828M in signed contracts on 2025-12-31, the newest figure noted", got["finding"])
+        self.assertIn("US$800M of it was due in the year to 2026-12-31.", got["finding"])
+        self.assertEqual(["| Year to | To be paid in it, as of 2025-12-31 |", "| 2026-12-31 | US$800M |"], [got["details"][0], got["details"][2]])
         none = qr.check_promises(q, ENDS, promises(0))
         self.assertEqual((none["finding"], none["details"]), ("The filing names no such contracts of note.", [f"Parts. ([source]({SOURCE}))"]))
 

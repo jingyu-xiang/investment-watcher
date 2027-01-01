@@ -11,17 +11,17 @@
     },
     {
       "id": 2,
-      "en": "New rivals such as Medtronic's Hugo don't take its US hospitals away",
-      "zh": "美敦力 Hugo 等新对手抢不走它的美国医院",
-      "broken_if_en": "da Vinci operations in the US grow less than 8% from a year earlier",
-      "broken_if_zh": "美国达芬奇手术量同比增长低于 8%"
+      "en": "New rivals such as Medtronic's Hugo don't win hospitals away from it",
+      "zh": "美敦力 Hugo 等新对手抢不走它的医院",
+      "broken_if_en": "the number of installed da Vinci robots grows less than 10% from a year earlier",
+      "broken_if_zh": "装机的达芬奇机器人数量同比增长低于 10%"
     },
     {
       "id": 3,
       "en": "Cheaper instruments bring enough extra operations to make up for the lower price",
       "zh": "器械降价后，多做的手术能补回少收的钱",
-      "broken_if_en": "revenue from instruments and accessories grows less than 10% from a year earlier",
-      "broken_if_zh": "器械和配件的营收同比增长低于 10%"
+      "broken_if_en": "revenue from instruments and accessories grows less than 12% from a year earlier",
+      "broken_if_zh": "器械和配件的营收同比增长低于 12%"
     }
   ]
 }

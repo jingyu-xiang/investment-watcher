@@ -38,6 +38,7 @@ import sec_facts  # noqa: E402
 
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/124.0 Safari/537.36")
+SAME_SHARES = 0.1        # further apart, one of the two misses a split or a class of shares
 YAHOO_TYPES = ("quarterlyOperatingIncome", "quarterlyTotalDebt", "quarterlyCashCashEquivalentsAndShortTermInvestments",
                "quarterlyOrdinarySharesNumber")
 
@@ -77,6 +78,9 @@ def combine(q: dict[str, dict[str, float]], yahoo: dict[str, dict[str, float]]) 
     shares, yahoo_shares, newest = {}, yahoo.get("quarterlyOrdinarySharesNumber", {}), None
     for e in ends:  # a 10-K has no fourth-quarter share average, so the one before it is carried over
         newest = yahoo_shares.get(e) or q["shares"].get(e) or newest
+        cover = q.get("cover_shares", {}).get(e)        # the report's first page is newer: Yahoo can be a quarter behind a buyback
+        if cover and newest and abs(cover / newest - 1) < SAME_SHARES:
+            newest = cover
         if newest:
             shares[e] = newest
     return {
@@ -188,6 +192,7 @@ def report(main: dict, peers: list[dict], base_revenue: float, base_label: str, 
         out.append(f"| {c['ticker']} | {money_b(c['ev'])} | {c['ev'] / c['ttm_revenue']:.1f}x | {pct(c['latest_q_growth'], True)} | "
                    f"{pct(c['ttm_op_margin'], True)} | {c['last_quarter']} |")
     m0 = main["ttm_fcf_margin"] or 0.0
+    out += ["", "Operating margins are as reported, so a one-off gain or charge in the last four quarters is in them, also for the peers."]
     out += ["", f"## Reverse DCF: yearly revenue growth that today's EV implies", "",
             f"Start: {base_label} ({money_b(base_revenue)}); FCF margin moves from {pct(m0)} today to the steady level over {ramp} years; "
             f"{years} years, then {pct(tg)} growth.", "",

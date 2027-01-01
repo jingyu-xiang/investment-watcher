@@ -266,6 +266,7 @@ class Layout(Case):
         for given, en_text, zh_text in (
                 (None, "May include acquisitions: not looked into yet", "可能含收购来的，还没查"),
                 (dict(own(0.392, bought=0, open_=True), minor=True), "or name them as a reason", "带来多少营收没有说明，也没列为增长的原因"),
+                (dict(own(0.392, bought=0, open_=True), minor=True, small=True), "not significant, and doesn't name them as a reason", "公司说带来的营收不多，也没列为增长的原因"),
                 ({"missing": True}, "acquisitions can't be said: the new", "是不是含收购来的说不准"),
                 (own(0.392, bought=0, any_=False), "One quarter only. The company names no purchase as a reason", "只是一个季度；公司没有把收购列为增长的原因"),
                 (own(0.2498, open_=True, reported=[0.245]), "One quarter only, with acquisitions. With C and D in both years, the fiscal year to 2026-07 grew +17% (+24% as reported)",
@@ -371,6 +372,18 @@ class Layout(Case):
             self.assertEqual("可能有原因" in self.s.call("--notify"), expected is not None, change)
             if expected:
                 self.assertIn(expected, en)
+
+    def test_one_off_items_behind_the_profit_are_named(self):
+        look = [{"short": "where the profit comes from", "status": "LOOK CLOSER"}]
+        for once, en_text, zh_text in ((-422.2e6, "lowered the quarter's profit by US$422M before tax.", "税前利润少了 US$422M。"),
+                                       (1.5e9, "raised the quarter's profit by US$1.5B before tax.", "税前利润多了 US$1.5B。"), (0, None, None), (None, None, None)):
+            self.s.level = dict(copy.deepcopy(LEVEL), band="low", latest_growth=0.4, checks=look, one_offs=once)
+            self.s.run()
+            en, zh = self.halves(self.s.write())
+            self.assertEqual("one-off items" in en, bool(once), once)
+            if once:
+                self.assertIn(en_text, en)
+                self.assertIn(zh_text, zh)
 
     def test_a_check_that_only_last_year_triggered_is_no_reason_to_be_cheap(self):
         look = [{"short": "where the profit comes from", "status": "LOOK CLOSER", "year_ago_only": True}, {"short": "customer concentration", "status": "LOOK CLOSER"}]
