@@ -84,14 +84,15 @@ def balance_shares(facts: dict, end: str, day: str) -> tuple[float, str] | None:
     return (float(best["val"]), best["filed"]) if best else None
 
 
-def filings_from(facts: dict) -> list[dict]:
+def filings_from(facts: dict, diluted: bool = False) -> list[dict]:
     """What each report made known: revenue over the last four quarters and the share count, using only figures filed by
     that day. Later restatements therefore don't change earlier readings (Bloom restated 2018 and 2019, for example).
     The share count is the one on the report's first page, or the average if that is missing or can't be right, or else
-    the one on the balance sheet."""
+    the one on the balance sheet.
+    diluted: take the diluted average instead (see diluted_count)."""
     tags = [sec_facts._rows(facts, tag) for tag in sec_facts.CONCEPTS["revenue"][1]]
-    averages = sorted((x for tag in sec_facts.SHARE_TAGS["shares"] for x in sec_facts._rows(facts, tag)), key=lambda x: x["filed"])
-    covers, out = cover_shares(facts), []
+    averages = sorted((x for tag in sec_facts.SHARE_TAGS["diluted_shares" if diluted else "shares"] for x in sec_facts._rows(facts, tag)), key=lambda x: x["filed"])
+    covers, out = {} if diluted else cover_shares(facts), []
     for day in sorted({x["filed"] for rows in tags for x in rows if "start" in x}):
         revenue: dict[str, float] = {}
         for rows in reversed(tags):  # the first tag that has a quarter wins
@@ -103,7 +104,7 @@ def filings_from(facts: dict) -> list[dict]:
         count = average_shares([x for x in averages if x["filed"] <= day], four[-1])
         if day in covers and (count is None or 0.7 < covers[day] / count[0] < 1.4):
             count = covers[day], day
-        count = count or balance_shares(facts, four[-1], day)
+        count = count or (None if diluted else balance_shares(facts, four[-1], day))
         if count:
             row = {"quarter_end": four[-1], "filed": day, "revenue_4q": total, "shares": count[0], "shares_filed": count[1]}
             if not out or any(row[k] != out[-1][k] for k in ("quarter_end", "revenue_4q", "shares")):
@@ -204,13 +205,20 @@ def growth_in_price(price: float, g: dict | None, margin: float | None = None) -
                                     g["discount_rate"], TERMINAL_GROWTH, YEARS, RAMP)
 
 
+def diluted_count(cfg: dict) -> bool:
+    """True if the settings ask for the diluted average. For a company that counts shares it has promised but that nobody has
+    earned yet: Tesla's first page has the 424 million of its chief executive's 2025 award. The diluted average has the
+    options and awards that can really turn into shares, and no jump on the day when such an award is granted."""
+    return cfg.get("fundamentals", {}).get("share_count") == "diluted"
+
+
 def company_part(cfg: dict, notes_path: Path, price: float, day: str, facts: dict) -> dict:
     """Everything taken from the SEC (and debt and cash from Yahoo), saved so a later run can fall back on it."""
     tk, q = cfg["underlying"], sec_facts.quarterly(facts)
     ends = sec_facts.quarter_ends(q)
     last = ends[-1]
     ago = q["revenue"].get(sec_facts.year_before(last, ends))
-    part = {"sec_date": day, "filings": filings_from(facts), "quarter_end": last,
+    part = {"sec_date": day, "filings": filings_from(facts, diluted_count(cfg)), "quarter_end": last,
             "latest_growth": q["revenue"][last] / ago - 1 if ago else None}
     notes = quarterly_report.notes_for(notes_path, last)
     checks, own = quarterly_report.run_checks(q, ends, notes), quarterly_report.own_growth(q, ends, notes)
@@ -218,7 +226,7 @@ def company_part(cfg: dict, notes_path: Path, price: float, day: str, facts: dic
     part["checks"] = [{"short": quarterly_report.SHORT[c["name"]], "status": c["status"], "year_ago_only": c.get("year_ago_only", False)} for c in checks]
     part["one_offs"] = quarterly_report.one_offs_in(notes, last)
     try:
-        figures = valuation.company_figures(tk, valuation.fetch_fundamentals(tk, facts), price, day)
+        figures = valuation.company_figures(tk, valuation.fetch_fundamentals(tk, facts, diluted_count(cfg)), price, day)
         part["growth_inputs"] = growth_inputs(cfg, notes_path, figures)
     except Exception as exc:  # the band doesn't need it
         part["growth_inputs"], part["growth_error"] = None, str(exc)

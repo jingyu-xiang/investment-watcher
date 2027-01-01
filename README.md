@@ -6,7 +6,7 @@
 This repo keeps an automated watch on a short list of US stocks and their Canadian versions, the CAD-hedged CDRs on the TSX.
 Four times each weekday, a scheduled Claude Code routine writes a snapshot for each stock and sends one phone message: is the price low, normal or high compared with its own past two years, and what is in the news.
 
-The stocks are listed in [`watchlist.json`](watchlist.json): now Bloom Energy (BE), Palo Alto Networks (PANW), Alphabet (GOOGL), Broadcom (AVGO) and Intuitive Surgical (ISRG). Each one has its own folder under [`research/`](research/).
+The stocks are listed in [`watchlist.json`](watchlist.json): now Bloom Energy (BE), Palo Alto Networks (PANW), Alphabet (GOOGL), Broadcom (AVGO), Intuitive Surgical (ISRG) and Tesla (TSLA). Each one has its own folder under [`research/`](research/).
 
 ## What a snapshot contains
 
@@ -143,7 +143,7 @@ The `watcher-review` skill in `.claude/skills/` tells Claude how to review a cha
 
 ## Limits
 
-- Prices, debt, cash and share counts come from Yahoo Finance's public data, which isn't an official API and can change without notice. In December 2026 it stopped returning revenue, so revenue, profit and cash flow now come from the SEC.
+- Prices, debt, cash and some share counts come from Yahoo Finance's public data, which isn't an official API and can change without notice. In December 2026 it stopped returning revenue, so revenue, profit and cash flow now come from the SEC.
 - The verdict compares a stock only with itself. It says nothing about whether the company is any good, and "low" doesn't mean the price will rise.
 - It says nothing about when to buy or sell. The test found no sign that it predicts gains.
 - The cloud session can only open sites that its environment's network settings allow, and some news sites refuse programs altogether. The model then works from search results and hasn't opened the article. Follow the link before relying on an item.

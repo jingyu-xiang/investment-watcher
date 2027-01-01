@@ -162,6 +162,14 @@ class Filings(unittest.TestCase):
         self.assertEqual([(f["shares"], f["shares_filed"]) for f in got], [(120, "2026-02-20"), (100, "2025-11-01")])
         self.assertEqual([f["shares"] for f in self.read(covers=[("2026-02-20", 120, "10-K")])], [120])
 
+    def test_the_diluted_average_when_the_settings_ask_for_it(self):
+        gaap = {"Revenues": {"units": {"USD": self.YEAR}}, "WeightedAverageNumberOfSharesOutstandingBasic": {"units": {"shares": [self.Q3]}},
+                "WeightedAverageNumberOfDilutedSharesOutstanding": {"units": {"shares": [dict(self.Q3, val=109)]}}}
+        facts = {"facts": {"us-gaap": gaap, "dei": {"EntityCommonStockSharesOutstanding": {"units": {"shares": [{"filed": "2026-02-20", "val": 125, "form": "10-K"}]}}}}}
+        self.assertEqual([f["shares"] for f in pl.filings_from(facts)], [125, 100])
+        self.assertEqual([f["shares"] for f in pl.filings_from(facts, True)], [109, 109])      # no jump on the day of an award
+        self.assertEqual((pl.diluted_count({"fundamentals": {"share_count": "diluted"}}), pl.diluted_count({})), (True, False))
+
     def test_the_balance_sheet_is_the_last_resort(self):
         held = [{"end": "2025-12-31", "val": 80, "filed": "2026-02-20", "form": "10-K"}, {"end": "2025-12-31", "val": 81, "filed": "2026-06-01", "form": "10-K"},
                 {"end": "2025-12-31", "val": 83, "filed": "2026-05-01", "form": "10-Q"}, {"end": "2026-03-31", "val": 82, "filed": "2026-04-30", "form": "10-Q"}]

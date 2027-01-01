@@ -1,0 +1,109 @@
+{
+  "note": "Facts copied by hand from each quarterly filing, because the SEC's data service doesn't include them. tools/quarterly_report.py reads them. Amounts are in US$. ROUTINE_PROMPT.md, the quarterly report step, says where to find them.",
+  "quarters": {
+    "2026-09-30": {
+      "customers": {
+        "period": "Fiscal year 2025 (from the 10-K; the 10-Q gives no figure)",
+        "kind": "customer",
+        "shares_pct": [],
+        "comment": "The 10-K names no such customer, but doesn't say outright that there is none; US accounting rules require it to disclose one.",
+        "source": "https://www.sec.gov/Archives/edgar/data/1318605/000162828026003952/R25.htm"
+      },
+      "one_offs": [
+        {
+          "quarter": "2026-09-30",
+          "line": "operating",
+          "usd": -475000000,
+          "what": "Revenue from emission credits that it took back, because credits it had delivered were returned. New US rules have cut what such credits are worth.",
+          "source": "https://www.sec.gov/Archives/edgar/data/1318605/000162828026066775/R9.htm"
+        },
+        {
+          "quarter": "2026-09-30",
+          "line": "operating",
+          "usd": 526000000,
+          "what": "Refunds of US tariffs it had paid earlier, in the energy business. They lowered its costs once.",
+          "source": "https://www.sec.gov/Archives/edgar/data/1318605/000162828026066775/R19.htm"
+        },
+        {
+          "quarter": "2026-09-30",
+          "line": "operating",
+          "usd": 260000000,
+          "what": "Refunds of US tariffs it had paid earlier, in the car business. They lowered its costs once.",
+          "source": "https://www.sec.gov/Archives/edgar/data/1318605/000162828026066775/R19.htm"
+        },
+        {
+          "quarter": "2026-09-30",
+          "line": "operating",
+          "usd": -339000000,
+          "what": "The part of the tariff refunds that it owes to its energy storage customers, taken off the revenue.",
+          "source": "https://www.sec.gov/Archives/edgar/data/1318605/000162828026066775/R19.htm"
+        },
+        {
+          "quarter": "2026-09-30",
+          "line": "other",
+          "usd": 288000000,
+          "what": "A gain on the bitcoin it owns, not sold. It follows the price of bitcoin, so a gain or loss can come in any quarter.",
+          "source": "https://www.sec.gov/Archives/edgar/data/1318605/000162828026066738/exhibit9914.htm"
+        },
+        {
+          "quarter": "2026-09-30",
+          "line": "other",
+          "usd": -142000000,
+          "what": "A loss on its SpaceX shares, not sold. It follows their price, so a gain or loss can come in any quarter.",
+          "source": "https://www.sec.gov/Archives/edgar/data/1318605/000162828026066738/exhibit9914.htm"
+        },
+        {
+          "quarter": "2025-09-30",
+          "line": "operating",
+          "usd": -238000000,
+          "what": "Restructuring costs. There were none this year.",
+          "source": "https://www.sec.gov/Archives/edgar/data/1318605/000162828026066738/exhibit9914.htm"
+        }
+      ],
+      "margin": {
+        "what": "It spent much more on artificial intelligence and other research, on pay in shares, also for the chief executive's 2025 award, and on sales and administration. Emission credits, the energy business and the average price of a car brought in less; services earned more.",
+        "source": "https://www.sec.gov/Archives/edgar/data/1318605/000162828026066738/exhibit9914.htm"
+      },
+      "growth": {
+        "parts": [
+          {
+            "name": "Cars sold",
+            "now": 20094000000,
+            "ago": 20359000000
+          },
+          {
+            "name": "Emission credits",
+            "now": 113000000,
+            "ago": 417000000
+          },
+          {
+            "name": "Cars leased",
+            "now": 353000000,
+            "ago": 429000000
+          },
+          {
+            "name": "Energy (batteries and solar)",
+            "now": 2881000000,
+            "ago": 3415000000
+          },
+          {
+            "name": "Services (charging, repairs, used cars and more)",
+            "now": 4605000000,
+            "ago": 3475000000
+          }
+        ],
+        "acquired": [],
+        "what": "Car deliveries fell 2%, to 486,532. Energy revenue fell partly because of the tariff refunds owed to customers. Services and software for driver assistance grew. Tesla doesn't say what its robotaxis bring in.",
+        "source": "https://www.sec.gov/Archives/edgar/data/1318605/000162828026066738/exhibit9914.htm",
+        "also": "https://www.sec.gov/Archives/edgar/data/1318605/000162828026066775/R4.htm"
+      },
+      "promises": {
+        "total": null,
+        "due": [],
+        "what": "The 10-K gives no amount: it says that Tesla generally has no binding orders beyond the short term. Signed but not begun at the end of 2025: US$849 million of leases. Its plans for factories aren't promises either; at the start of 2026 it expected to spend over US$20 billion in the year.",
+        "source": "https://www.sec.gov/Archives/edgar/data/1318605/000162828026003952/tsla-20251231.htm",
+        "also": "https://www.sec.gov/Archives/edgar/data/1318605/000162828026003952/R19.htm"
+      }
+    }
+  }
+}

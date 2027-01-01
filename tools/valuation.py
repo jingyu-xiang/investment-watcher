@@ -64,8 +64,9 @@ def fetch_yahoo(ticker: str) -> dict[str, dict[str, float]]:
     return out
 
 
-def combine(q: dict[str, dict[str, float]], yahoo: dict[str, dict[str, float]]) -> dict[str, list[tuple[str, float]]]:
-    """The series company_figures() needs, oldest first, from SEC quarters (sec_facts.quarterly) and Yahoo's."""
+def combine(q: dict[str, dict[str, float]], yahoo: dict[str, dict[str, float]], diluted: bool = False) -> dict[str, list[tuple[str, float]]]:
+    """The series company_figures() needs, oldest first, from SEC quarters (sec_facts.quarterly) and Yahoo's.
+    diluted: the market value is worked out with the diluted average (price_level.diluted_count)."""
     ends = sec_facts.quarter_ends(q)
     series = lambda values: sorted((e, v) for e, v in values.items() if e in ends)  # noqa: E731
     debt, cash = dict(yahoo.get("quarterlyTotalDebt", {})), dict(yahoo.get("quarterlyCashCashEquivalentsAndShortTermInvestments", {}))
@@ -81,6 +82,8 @@ def combine(q: dict[str, dict[str, float]], yahoo: dict[str, dict[str, float]]) 
         cover = q.get("cover_shares", {}).get(e)        # the report's first page is newer: Yahoo can be a quarter behind a buyback
         if cover and newest and abs(cover / newest - 1) < SAME_SHARES:
             newest = cover
+        if diluted:
+            newest = q["diluted_shares"].get(e) or shares.get(ends[ends.index(e) - 1] if e != ends[0] else None)
         if newest:
             shares[e] = newest
     return {
@@ -92,12 +95,12 @@ def combine(q: dict[str, dict[str, float]], yahoo: dict[str, dict[str, float]]) 
     }
 
 
-def fetch_fundamentals(ticker: str, facts: dict | None = None) -> dict[str, list[tuple[str, float]]]:
+def fetch_fundamentals(ticker: str, facts: dict | None = None, diluted: bool = False) -> dict[str, list[tuple[str, float]]]:
     try:
         yahoo = fetch_yahoo(ticker)
     except Exception:  # the SEC figures are enough without it
         yahoo = {}
-    return combine(sec_facts.quarterly(facts or sec_facts.fetch_company_facts(ticker)), yahoo)
+    return combine(sec_facts.quarterly(facts or sec_facts.fetch_company_facts(ticker)), yahoo, diluted)
 
 
 def fetch_price(ticker: str) -> tuple[float, str]:

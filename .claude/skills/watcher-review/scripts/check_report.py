@@ -39,6 +39,7 @@ from pathlib import Path
 BROWSER = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 SCRIPT = "investment-watcher/1.0 (personal research script)"
 REVENUE = ("Revenues", "RevenueFromContractWithCustomerExcludingAssessedTax", "RevenueFromContractWithCustomerIncludingAssessedTax", "SalesRevenueNet")     # total revenue first
+DILUTED = ("WeightedAverageNumberOfDilutedSharesOutstanding", "WeightedAverageNumberOfShareOutstandingBasicAndDiluted")
 SHARES = ("WeightedAverageNumberOfSharesOutstandingBasic", "WeightedAverageNumberOfShareOutstandingBasicAndDiluted")
 CASH_FLOW = ("NetCashProvidedByUsedInOperatingActivities",)
 CAPEX = ("PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets")
@@ -171,7 +172,7 @@ def average_shares(rows: list[dict], end: str, filed_by: str) -> tuple[float, st
 class Stock:
     """One stock as it looked at the moment of the snapshot."""
 
-    def __init__(self, bars, splits, facts, today: str, price: float, is_open: bool):
+    def __init__(self, bars, splits, facts, today: str, price: float, is_open: bool, diluted: bool = False):
         self.before = [b for b in bars if b["d"] < today]
         self.bar = next((b for b in bars if b["d"] == today), None)
         self.price, self.today, self.open = price, today, is_open
@@ -179,10 +180,11 @@ class Stock:
         self.done = self.before if is_open or not self.bar else self.before + [self.bar]    # completed sessions
         self.closes = [b["c"] for b in self.before] + [price]
         revenue = periods(facts, REVENUE)
-        shares = periods(facts, SHARES, "shares")
+        shares = periods(facts, DILUTED if diluted else SHARES, "shares")
         cover = {x["filed"]: x["val"] for x in facts["facts"].get("dei", {}).get("EntityCommonStockSharesOutstanding", {})
                  .get("units", {}).get("shares", [])}
-        sheet = facts["facts"]["us-gaap"].get("CommonStockSharesOutstanding", {}).get("units", {}).get("shares", [])
+        cover = {} if diluted else cover                                     # the settings say that it has shares nobody has earned
+        sheet = [] if diluted else facts["facts"]["us-gaap"].get("CommonStockSharesOutstanding", {}).get("units", {}).get("shares", [])
         # Two sources for the share count: the reports' covers (missing with two share classes) and the averages. Where
         # they are far apart, one of them is wrong or the company issued many shares.
         self.odd_shares, self.covers = [], 0
@@ -606,7 +608,7 @@ def check_growth_shares_promises(en: str, folder: Path, facts: dict) -> None:
     verdict("new shares", a / b >= 1.05 if a and b else None, f"{a / 1e6:,.1f}M against {b / 1e6:,.1f}M, {100 * (a / b - 1):+.1f}%" if a and b else "")
 
     p = noted.get("promises")
-    if p:
+    if p and p["total"] is not None:
         filed_by = (day(end) + dt.timedelta(days=100)).isoformat()                  # full year + this year so far - last year so far
         year = {k: four_quarters([x for x in rows if x["e"] <= end], filed_by) for k, rows in flows.items()}
         total = {k: v[1] if v and v[0] == end else None for k, v in year.items()}
@@ -870,7 +872,7 @@ def check(path: Path, message: str | None) -> None:
         facts = pool.submit(get, f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json", SCRIPT)
         filings = pool.submit(get, f"https://data.sec.gov/submissions/CIK{cik:010d}.json", SCRIPT)
         links = pool.submit(check_links, text)
-        s = Stock(*own.result(), facts.result(), today, price, is_open)
+        s = Stock(*own.result(), facts.result(), today, price, is_open, cfg.get("fundamentals", {}).get("share_count") == "diluted")
         days = {b: f.result()[0] for b, f in market.items()}
         check_numbers(en, folder, cfg, s, other.result()[0] if other else None, facts.result(), days)
         check_profit_source(en, folder, facts.result())

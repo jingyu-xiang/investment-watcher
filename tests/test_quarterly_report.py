@@ -246,6 +246,8 @@ class Checks(unittest.TestCase):
         self.assertIn("US$828M in signed contracts on 2025-12-31, the newest figure noted", got["finding"])
         self.assertIn("US$800M of it was due in the year to 2026-12-31.", got["finding"])
         self.assertEqual(["| Year to | To be paid in it, as of 2025-12-31 |", "| 2026-12-31 | US$800M |"], [got["details"][0], got["details"][2]])
+        silent = qr.check_promises(q, ENDS, promises(None))
+        self.assertEqual((silent["status"], silent["finding"]), (qr.NOT_CHECKED, "The filing gives no total."))
         none = qr.check_promises(q, ENDS, promises(0))
         self.assertEqual((none["finding"], none["details"]), ("The filing names no such contracts of note.", [f"Parts. ([source]({SOURCE}))"]))
 

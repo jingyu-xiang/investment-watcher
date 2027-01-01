@@ -439,6 +439,8 @@ def check_promises(q: dict, ends: list[str], notes: dict | None) -> dict:
     p, last4 = (notes or {}).get("promises"), ends[-4:]
     if not p:
         return check(name, NOT_CHECKED, "The promised payments haven't been copied from the filing yet.", why, follow)
+    if p["total"] is None:
+        return check(name, NOT_CHECKED, "The filing gives no total.", why, follow, [f"{p['what']} {link(p)}"])
     revenue, operating, cash_in, capex = (total(q, k, last4) for k in ("revenue", "operating_income", "operating_cash_flow", "capex"))
     costs = revenue - operating if None not in (revenue, operating) else None
     free = cash_in - capex if None not in (cash_in, capex) else None
@@ -556,6 +558,10 @@ def check_parts(g: dict, where: str, quarter_end: str) -> None:
 
 
 def check_due(p: dict, where: str, quarter_end: str) -> None:
+    if p["total"] is None:
+        if p["due"]:
+            raise ValueError(f"{where}: total is null only if the filing gives no total, and then due is empty")
+        return
     full_amount(p["total"], f"{where}: total")
     if p.get("as_of") and not 0 < (dt.date.fromisoformat(quarter_end) - dt.date.fromisoformat(p["as_of"])).days < 350:
         raise ValueError(f"{where}: as_of is the day of older figures, less than a year before {quarter_end}. Leave it out if they are this quarter's")
@@ -662,7 +668,7 @@ def build_report(cfg: dict, filing: dict, q: dict, notes: dict | None, valuation
             f"{own_growth_named(own_growth(q, ends, notes))}. Then ask how likely that is to last.", "",
             "## Sources and limits", "",
             "- Revenue, operating income, tax, profit, cash flow, unpaid sales and the shares in the checks: the SEC's tagged numbers from the company's 10-Q and 10-K reports.",
-            "- Prices, and debt, cash and share count in the valuation: Yahoo Finance."]
+            "- Prices, and debt and cash in the valuation: Yahoo Finance. The share count in it: the SEC's reports, or Yahoo Finance where they have none."]
     g = (notes or {}).get("guidance")
     if g:
         out.append(f"- {g['label'][:1].upper() + g['label'][1:]}: {usd(g['low'])} to {usd(g['high'])} ([source]({g['source']})).")
@@ -673,9 +679,11 @@ def build_report(cfg: dict, filing: dict, q: dict, notes: dict | None, valuation
 def valuation_section(cfg: dict, facts: dict, notes: dict | None) -> str:
     settings, tk = cfg.get("fundamentals", {}), cfg["underlying"]
 
+    diluted = settings.get("share_count") == "diluted"      # price_level.diluted_count says why
+
     def figures(ticker: str, known: dict | None = None) -> dict:
         price, day = valuation.fetch_price(ticker)
-        return valuation.company_figures(ticker, valuation.fetch_fundamentals(ticker, known), price, day)
+        return valuation.company_figures(ticker, valuation.fetch_fundamentals(ticker, known, diluted and ticker == tk), price, day)
     peers, skipped = [], []
     try:
         own = figures(tk, facts)
@@ -690,6 +698,8 @@ def valuation_section(cfg: dict, facts: dict, notes: dict | None) -> str:
     base, label = ((g["low"] + g["high"]) / 2, f"{g['label']}, midpoint") if g else (own["ttm_revenue"], "revenue over the last 4 quarters")
     text = valuation.report(own, peers, base, label, settings.get("fcf_margins", [0.15, 0.20, 0.25]),
                             settings.get("discount_rates", [0.09, 0.11, 0.13]), 0.03, 10, 5)
+    if diluted:
+        text += f"\n\nThe market value is counted with the diluted average, {own['shares'] / 1e6:,.1f}M shares: the count on the report's first page has shares that nobody has earned yet."
     return text + (f"\n\nPeers left out: {'; '.join(skipped)}." if skipped else "")
 
 
