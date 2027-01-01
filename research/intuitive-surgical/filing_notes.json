@@ -2,6 +2,13 @@
   "note": "Facts copied by hand from each quarterly filing, because the SEC's data service doesn't include them. tools/quarterly_report.py reads them. Amounts are in US$. ROUTINE_PROMPT.md, the quarterly report step, says where to find them.",
   "quarters": {
     "2026-09-30": {
+      "customers": {
+        "period": "Fiscal years 2023 to 2025 (from the 10-K; the 10-Q gives no figure)",
+        "kind": "customer",
+        "shares_pct": [],
+        "comment": "The 10-K names no such customer, but doesn't say outright that there is none; US accounting rules require it to disclose one. The 10-K for 2018 still said outright that there was none.",
+        "source": "https://www.sec.gov/Archives/edgar/data/1035267/000103526726000010/R21.htm"
+      },
       "one_offs": [
         {
           "quarter": "2026-09-30",
