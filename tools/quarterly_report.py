@@ -171,7 +171,7 @@ def check_profit_source(q: dict, ends: list[str], notes: dict | None) -> dict:
             op0, net0 = without_one_offs(then, [i for i in items if i["quarter"] == ago])
             text = (f"Without them: operating income {usd(op)}, against {usd(op0)} a year ago ({change(op, op0)}); "
                     f"profit about {usd(net)}, against {usd(net0)} ({change(net, net0)}); "
-                    f"operating margin {100 * op / now['revenue']:.1f}%, against {100 * op0 / then['revenue']:.1f}%.")
+                    f"operating margin {100 * op / (now['revenue'] - one_offs_in_revenue(notes, last)):.1f}%, against {100 * op0 / (then['revenue'] - one_offs_in_revenue(notes, ago)):.1f}%.")
             if min(op, op0, net, net0) > 0:
                 finding += f" **Without the one-off items below: operating income {change(op, op0)}, profit about {change(net, net0)}.**"
             else:
@@ -253,6 +253,9 @@ def check_growth_source(q: dict, ends: list[str], notes: dict | None) -> dict:
     finding = f"Revenue {usd(r['now'])}, against {usd(r['ago'])} a year ago ({100 * r['growth']:+.1f}%)."
     if added <= 0:
         finding += " There was no growth."
+    without, moved = growth_without_one_offs(r["now"], r["ago"], notes, ends[-1]), one_offs_in_revenue(notes, ends[-1])
+    if without is not None:
+        finding += f" One-off items {'added' if moved > 0 else 'took'} {usd(abs(moved))} {'to' if moved > 0 else 'off'} it; without them: {100 * without:+.1f}%." if moved else f" Without the one-off items of a year ago: {100 * without:+.1f}%."
     known, unknown = ([a["name"] for a in g["acquired"] if (a["usd"] is None) == missing and not not_a_reason(a)] for missing in (False, True))
     minor = [f"{a['name']} (on {a['closed']})" for a in g["acquired"] if not_a_reason(a)]
     if known:
@@ -440,7 +443,7 @@ def check_promises(q: dict, ends: list[str], notes: dict | None) -> dict:
     if not p:
         return check(name, NOT_CHECKED, "The promised payments haven't been copied from the filing yet.", why, follow)
     if p["total"] is None:
-        return check(name, NOT_CHECKED, "The filing gives no total.", why, follow, [f"{p['what']} {link(p)}"])
+        return {**check(name, NOT_CHECKED, "The filing gives no total.", why, follow, [f"{p['what']} {link(p)}"]), "silent": True}
     revenue, operating, cash_in, capex = (total(q, k, last4) for k in ("revenue", "operating_income", "operating_cash_flow", "capex"))
     costs = revenue - operating if None not in (revenue, operating) else None
     free = cash_in - capex if None not in (cash_in, capex) else None
@@ -466,6 +469,17 @@ def check_promises(q: dict, ends: list[str], notes: dict | None) -> dict:
 def run_checks(q: dict, ends: list[str], notes: dict | None) -> list[dict]:
     return [check_profit_source(q, ends, notes), check_growth_source(q, ends, notes), check_cash_conversion(q, ends), check_cash_left(q, ends),
             check_waiting(q, ends), check_customers(notes), check_shares(q, ends, notes), check_promises(q, ends, notes)]
+
+
+def one_offs_in_revenue(notes: dict | None, quarter: str) -> float:
+    return sum(i["usd"] for i in (notes or {}).get("one_offs") or [] if i["quarter"] == quarter and i.get("in_revenue"))
+
+
+def growth_without_one_offs(now: float, ago: float | None, notes: dict | None, last: str) -> float | None:
+    """The growth of revenue without the one-off items in it, or None if there are none."""
+    here = one_offs_in_revenue(notes, last)
+    there = sum(i["usd"] for i in (notes or {}).get("one_offs") or [] if i["quarter"] != last and i.get("in_revenue"))
+    return (now - here) / (ago - there) - 1 if ago and (here or there) else None
 
 
 def one_offs_in(notes: dict | None, quarter_end: str) -> float:
@@ -620,6 +634,8 @@ def check_one_off(i: dict, where: str, quarter_end: str) -> None:
         raise ValueError(f"{where}: line must be operating, other or tax")
     if not isinstance(i["usd"], (int, float)) or abs(i["usd"]) < 1e6:
         raise ValueError(f"{where}: usd must be the full amount in US$, not in millions; plus raises profit, minus lowers it")
+    if i.get("in_revenue") and i["line"] != "operating":
+        raise ValueError(f"{where}: in_revenue is for an item in operating income that was added to revenue or taken off it")
     if i.get("deductible", True) is not True and i["line"] == "tax":
         raise ValueError(f"{where}: deductible: false is for an item before tax")
     check_reason(i, where)

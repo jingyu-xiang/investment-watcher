@@ -83,7 +83,9 @@ def combine(q: dict[str, dict[str, float]], yahoo: dict[str, dict[str, float]], 
         if cover and newest and abs(cover / newest - 1) < SAME_SHARES:
             newest = cover
         if diluted:
-            newest = q["diluted_shares"].get(e) or shares.get(ends[ends.index(e) - 1] if e != ends[0] else None)
+            count, before = q["diluted_shares"].get(e), shares.get(ends[ends.index(e) - 1]) if e != ends[0] else None
+            loss = count == q["shares"].get(e)              # then it leaves out the options and awards (price_level.without_losses)
+            newest = before or count if loss or not count else count
         if newest:
             shares[e] = newest
     return {

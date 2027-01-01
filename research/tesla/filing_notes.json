@@ -14,8 +14,9 @@
           "quarter": "2026-09-30",
           "line": "operating",
           "usd": -475000000,
-          "what": "Revenue from emission credits that it took back, because credits it had delivered were returned. New US rules have cut what such credits are worth.",
-          "source": "https://www.sec.gov/Archives/edgar/data/1318605/000162828026066775/R9.htm"
+          "what": "Revenue from emission credits that it took back, because credits it had delivered were returned. US decisions have restricted some of these credit programs.",
+          "source": "https://www.sec.gov/Archives/edgar/data/1318605/000162828026066775/R9.htm",
+          "in_revenue": true
         },
         {
           "quarter": "2026-09-30",
@@ -36,7 +37,8 @@
           "line": "operating",
           "usd": -339000000,
           "what": "The part of the tariff refunds that it owes to its energy storage customers, taken off the revenue.",
-          "source": "https://www.sec.gov/Archives/edgar/data/1318605/000162828026066775/R19.htm"
+          "source": "https://www.sec.gov/Archives/edgar/data/1318605/000162828026066775/R19.htm",
+          "in_revenue": true
         },
         {
           "quarter": "2026-09-30",
@@ -58,10 +60,17 @@
           "usd": -238000000,
           "what": "Restructuring costs. There were none this year.",
           "source": "https://www.sec.gov/Archives/edgar/data/1318605/000162828026066738/exhibit9914.htm"
+        },
+        {
+          "quarter": "2025-09-30",
+          "line": "other",
+          "usd": 80000000,
+          "what": "A gain on the bitcoin it owns, not sold.",
+          "source": "https://www.sec.gov/Archives/edgar/data/1318605/000162828026066738/exhibit9914.htm"
         }
       ],
       "margin": {
-        "what": "It spent much more on artificial intelligence and other research, on pay in shares, also for the chief executive's 2025 award, and on sales and administration. Emission credits, the energy business and the average price of a car brought in less; services earned more.",
+        "what": "It spent much more on artificial intelligence and other research, on pay in shares, also for the chief executive's 2025 award, and on sales and administration. Energy and the average price of a car brought in less, and so did emission credits, after those it took back. Services earned more.",
         "source": "https://www.sec.gov/Archives/edgar/data/1318605/000162828026066738/exhibit9914.htm"
       },
       "growth": {
@@ -100,7 +109,7 @@
       "promises": {
         "total": null,
         "due": [],
-        "what": "The 10-K gives no amount: it says that Tesla generally has no binding orders beyond the short term. Signed but not begun at the end of 2025: US$849 million of leases. Its plans for factories aren't promises either; at the start of 2026 it expected to spend over US$20 billion in the year.",
+        "what": "The 10-K gives no amount: it says that Tesla generally has no binding orders beyond the short term. Signed but not begun at the end of 2025: US$849 million of leases. Its plans for factories and computers aren't promises, so they aren't in here.",
         "source": "https://www.sec.gov/Archives/edgar/data/1318605/000162828026003952/tsla-20251231.htm",
         "also": "https://www.sec.gov/Archives/edgar/data/1318605/000162828026003952/R19.htm"
       }

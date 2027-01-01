@@ -7,21 +7,21 @@
       "en": "Robotaxis without a driver become a real business",
       "zh": "无人驾驶出租车能做成真正的生意",
       "broken_if_en": "its results for the second quarter of 2027 still don't say how much robotaxis bring in",
-      "broken_if_zh": "到 2027 年第二季财报，还没公布无人出租车赚了多少"
+      "broken_if_zh": "到 2027 年第二季财报，还没公布无人出租车带来多少营收"
     },
     {
       "id": 2,
       "en": "Cars and batteries earn enough to pay for the big plans",
       "zh": "卖车和电池赚的钱，够支撑它的大计划",
       "broken_if_en": "over the last four quarters it spends over US$5 billion more than its business brings in (free cash flow below -US$5 billion)",
-      "broken_if_zh": "最近四季的自由现金流低于 −50 亿美元"
+      "broken_if_zh": "最近四季花的钱，比业务带进来的多 50 亿美元以上（自由现金流低于 −50 亿）"
     },
     {
       "id": 3,
       "en": "More and more owners pay for its driver-assistance software",
       "zh": "为辅助驾驶软件付费的车主越来越多",
-      "broken_if_en": "the number of paying customers grows less than 30% from a year earlier",
-      "broken_if_zh": "付费用户同比增长低于 30%"
+      "broken_if_en": "it adds fewer than 100,000 paying customers in a quarter",
+      "broken_if_zh": "单季新增付费用户不到 10 万"
     },
     {
       "id": 4,

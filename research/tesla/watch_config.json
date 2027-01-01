@@ -6,7 +6,7 @@
   "cdr_yahoo_symbol": "TSLA.TO",
   "cdr_exchange": "TSX",
   "cdr_name": "Tesla CDR (CAD Hedged), issued by CIBC",
-  "cdr_listed": "2021-08 on Cboe Canada (then the NEO Exchange); now on the TSX (Yahoo's TSLA.TO history starts 2021-08-11)",
+  "cdr_listed": "2021-08-11 on Cboe Canada (then the NEO Exchange); moved to the TSX in February 2025 (Yahoo's TSLA.TO history starts 2021-08-11)",
   "note": "The CDR tracks TSLA closely after a daily CAD hedge, so its moving-average picture mirrors TSLA's. To express a TSLA level in CDR terms, multiply it by (CDR price / TSLA price) taken at the same time. The CDR trades only during TSX hours (9:30-16:00 ET); on US holidays when the TSX is open it trades without a live TSLA price. The fiscal year is the calendar year. Tesla gives no revenue guidance, so the growth that the price needs is counted from the last four quarters. The share count on its reports' first page includes the 424 million shares of the chief executive's 2025 award, which he has to earn first, so the diluted average is used instead (share_count in fundamentals). The price rests mostly on businesses that bring in little so far, such as robotaxis and robots, so the price for its sales says less about Tesla than about most companies.",
   "news": {
     "company": "Tesla",

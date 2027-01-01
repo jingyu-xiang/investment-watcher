@@ -101,6 +101,26 @@ class Checks(unittest.TestCase):
         self.assertIsNotNone(together(("B", "540e6")))                          # at most +17.42%, against +17.41%
         self.assertIsNone(together(("B", "541e6")))                             # at most +17.38%: the quarter's limit is the lower one
 
+    def test_one_off_items_in_the_revenue(self):
+        q = quarters(revenue=[100e6, 1, 1, 1, 100e6], operating_income=[10e6, 1, 1, 1, 5e6])
+        item = {"quarter": "2026-09-30", "line": "operating", "usd": -5e6, "what": "x", "source": SOURCE, "in_revenue": True}
+        notes = {**growth(100e6, 100e6), "one_offs": [item]}
+        self.assertIn("There was no growth. One-off items took US$5M off it; without them: +5.0%.", qr.check_growth_source(q, ENDS, notes)["finding"])
+        self.assertIn("operating margin 9.5%, against 10.0%", " ".join(qr.check_profit_source(q, ENDS, notes)["details"]))        # 10 of 105, not of 100
+        self.assertIsNone(qr.growth_without_one_offs(1e6, 1e6, {"one_offs": [dict(item, in_revenue=False)]}, "2026-09-30"))
+        with self.assertRaisesRegex(ValueError, "in_revenue is for"):
+            qr.check_one_off(dict(item, line="other"), "x", "2026-09-30")
+
+    def test_the_diluted_count_is_for_the_stock_and_not_for_its_peers(self):
+        cfg = {"underlying": "X", "fundamentals": {"share_count": "diluted", "peers": ["P"]}}
+        own = {"shares": 11e6, "ttm_revenue": 1.0}
+        with mock.patch.object(qr.valuation, "fetch_price", return_value=(1.0, "d")), mock.patch.object(qr.valuation, "fetch_fundamentals") as got, \
+                mock.patch.object(qr.valuation, "company_figures", return_value=own), mock.patch.object(qr.valuation, "report", return_value="V"):
+            text = qr.valuation_section(cfg, {}, None)
+            self.assertEqual([c.args[2] for c in got.call_args_list], [True, False])
+            self.assertIn("counted with the diluted average, 11.0M shares", text)
+            self.assertNotIn("diluted", qr.valuation_section({"underlying": "X", "fundamentals": {}}, {}, None))
+
     def test_a_purchase_that_is_not_named_as_a_reason(self):
         q = quarters(revenue=[100e6, 1, 1, 1, 139e6])
         def notes(*acquired, reason=(False,)):
@@ -247,6 +267,7 @@ class Checks(unittest.TestCase):
         self.assertIn("US$800M of it was due in the year to 2026-12-31.", got["finding"])
         self.assertEqual(["| Year to | To be paid in it, as of 2025-12-31 |", "| 2026-12-31 | US$800M |"], [got["details"][0], got["details"][2]])
         silent = qr.check_promises(q, ENDS, promises(None))
+        self.assertTrue(silent["silent"])
         self.assertEqual((silent["status"], silent["finding"]), (qr.NOT_CHECKED, "The filing gives no total."))
         none = qr.check_promises(q, ENDS, promises(0))
         self.assertEqual((none["finding"], none["details"]), ("The filing names no such contracts of note.", [f"Parts. ([source]({SOURCE}))"]))
@@ -419,6 +440,9 @@ class Notes(unittest.TestCase):
         due = (("2026-12-31", 100e6), ("2027-12-31", 2.6e9), (None, 3.1e9))
         self.assertEqual(len(self.read(promises(5.8e9, *due))["promises"]["due"]), 3)
         self.assertEqual(self.read(promises(0))["promises"]["total"], 0)
+        self.assertIsNone(self.read(promises(None))["promises"]["total"])
+        with self.assertRaisesRegex(ValueError, "total is null only if"):
+            self.read(promises(None, *due))
         self.read(promises(5.7e9, *due))                                                                        # rounded in the filing
         for bad, said in ((promises(5800, *due), "total must be the full amount"), (promises(5.6e9, *due), "add up to total"), (promises(5.8e9, *due[::-1]), "due needs days"),
                           (promises(100e6, ("2026-09-30", 100e6)), "due needs days"), (promises(100e6, (None, 50e6), ("2026-12-31", 50e6)), "due needs days"), (promises(100e6, ("2026-12-31", 50e6), ("2026-12-31", 50e6)), "due needs days")):

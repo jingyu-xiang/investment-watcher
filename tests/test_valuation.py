@@ -54,6 +54,8 @@ class ReverseDCF(unittest.TestCase):
         q = {**self.sec(), "cover_shares": {"2026-09-30": 9.8}}
         got = dict(va.combine(q, {"quarterlyOrdinarySharesNumber": {"2026-09-30": 10}}, True)["shares"])
         self.assertEqual((got["2025-12-31"], got["2026-09-30"]), (11, 11))      # a 10-K has no fourth-quarter average
+        q = self.sec(diluted_shares=[11, None, 11, 11, 9])                      # a loss: the same as the plain average
+        self.assertEqual(dict(va.combine(q, {}, True)["shares"])["2026-09-30"], 11)
 
     def test_yahoo_debt_and_cash_win_only_for_the_same_quarter(self):
         yahoo = {"quarterlyTotalDebt": {"2026-09-30": 333}, "quarterlyCashCashEquivalentsAndShortTermInvestments": {"2026-06-30": 999}}

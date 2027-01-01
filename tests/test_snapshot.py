@@ -393,6 +393,26 @@ class Layout(Case):
         self.assertIn("> It may be cheap for a reason: the quarterly report says to look closer at customer concentration.", en)
         self.assertIn("2 of 2 checks need a closer look", en)
 
+    def test_a_price_that_needs_far_more_growth_than_there_is_says_so(self):
+        for change, said in (({"implied_growth": 0.36, "latest_growth": -0.002}, True), ({"implied_growth": 0.25, "latest_growth": 0.22}, False),
+                             ({"implied_growth": 0.25, "latest_growth": 0.1, "growth_without_one_offs": 0.2}, False), ({"implied_growth": 0.36, "latest_growth": 0.0, "band": "high"}, False)):
+            self.s.level = dict(copy.deepcopy(LEVEL), **change)
+            self.s.run()
+            en, zh = self.halves(self.s.write())
+            self.assertEqual(("only compares the price with its own past" in en, "这个结论只是和自己的过去比" in zh), (said, said), change)
+            if said:
+                self.assertIn("about 36% a year for 10 years; in the latest quarter the change was 0%", en)
+
+    def test_what_the_filing_does_not_say_is_not_called_unchecked(self):
+        self.s.level = dict(copy.deepcopy(LEVEL), latest_growth=0.0, growth_without_one_offs=0.027, own_growth={"any": False, "own": 0.0, "bought": 0, "open": False, "together": None},
+                            checks=[{"short": "promised payments", "status": "NOT CHECKED", "silent": True}, {"short": "customer concentration", "status": "NOT CHECKED"}])
+        self.s.run()
+        en, zh = self.halves(self.s.write())
+        self.assertIn("; not checked yet: customer concentration; the filing doesn't say: promised payments", en)
+        self.assertIn("；财报没有给出：答应要付的钱多不多", zh)
+        self.assertIn("| One quarter only. Without one-off items in the revenue: +3% |", en)
+        self.assertIn("| 只是一个季度；去掉营收里的一次性项目是 +3% |", zh)
+
     def test_a_low_verdict_without_a_fall_says_so(self):
         for change, expected in (({"price_1y": 0.13, "sales_1y": 0.667}, True), ({"price_1y": -0.01, "sales_1y": 0.667}, False),
                                  ({"price_1y": 0.13, "sales_1y": 0.1}, False), ({"price_1y": 0.13, "sales_1y": None}, False),

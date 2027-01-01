@@ -207,6 +207,15 @@ class Revenue(unittest.TestCase):
         self.assertEqual(stock({**gaap, **tagged({"WeightedAverageNumberOfSharesOutstandingBasic": [40e6] * 5})}).shares, 40e6)
         self.assertIsNone(self.total("2025-06-01", 1))
 
+    def test_the_diluted_average_of_a_loss_is_not_taken(self):
+        profit, loss = ({"start": s, "end": e, "filed": f, "form": "10-Q"} for s, e, f in (("2026-01-01", "2026-03-31", "2026-05-01"), ("2026-04-01", "2026-06-30", "2026-08-01")))
+        gaap = {"Revenues": {"units": {"USD": [{"start": "2025-07-01", "end": "2026-06-30", "val": 400e6, "filed": "2026-08-01", "form": "10-K"}]}},
+                "WeightedAverageNumberOfSharesOutstandingBasic": {"units": {"shares": [dict(profit, val=40e6), dict(loss, val=41e6)]}},
+                "WeightedAverageNumberOfDilutedSharesOutstanding": {"units": {"shares": [dict(profit, val=45e6), dict(loss, val=41e6)]}}}
+        bars = [{"d": f"2026-08-{d:02d}", "c": 10.0, "l": 9.0, "h": 11.0} for d in range(1, 29)]
+        stock = lambda diluted: cr.Stock(bars, [], {"facts": {"us-gaap": gaap}}, "2026-08-28", 10.0, False, diluted)  # noqa: E731
+        self.assertEqual((stock(True).shares, stock(False).shares), (45e6, 41e6))
+
 
 class CompanyChecks(unittest.TestCase):
     """Growth, shares and promised payments, worked out from tagged data and the copied notes."""
