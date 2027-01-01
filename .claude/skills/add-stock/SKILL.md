@@ -19,7 +19,7 @@ On Windows use `py -I`. Without a browser, WebFetch opens the filing's small pag
 
 The CDR's Yahoo symbol usually is `<TICKER>.TO`. Alphabet's is `GOOG.TO`: look at which class of share a CDR holds.
 
-**Tell the owner and wait** if it prints a PROBLEM or NEWER RESULTS (the figures would be a quarter old; the report usually follows within weeks), if there is no CDR (the owner prefers CAD-hedged shares), or if the watchlist would pass 6 stocks: every run, four a day, searches the news for each one, and the phone message has room for the ranks of about 4. Otherwise go on.
+**Tell the owner and wait** if it prints a PROBLEM or NEWER RESULTS (the figures would be a quarter old; the report usually follows within weeks), if there is no CDR (the owner prefers CAD-hedged shares), or if the watchlist would pass 6 stocks: every run, four a day, searches the news for each one, and with each stock the phone message has less room for news and conditions. Otherwise go on.
 
 ## 2. Settings
 

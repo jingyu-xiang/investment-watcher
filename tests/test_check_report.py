@@ -120,7 +120,7 @@ class Checker(unittest.TestCase):
         self.s.run(notes={"news": [dict(ts.NEWS, date="2026-12-17"), dict(today, date="2026-12-18"), today]})
         en, zh = self.s.write().split("\n---\n")
         message = self.s.call("--notify")
-        for text, ok in ((message, True), (message.replace("12-17", "12-16"), False), (message.replace("12-17 的消息：", "") + " ｜ AAA 换了总裁", False)):
+        for text, ok in ((message, True), (message.replace("12-17", "12-16"), False), (message.replace("12-17 的消息：", "").replace("\n\n", " ｜ AAA 换了总裁\n\n"), False)):
             cr.results.clear()
             cr.check_message(text, "AAA", en.strip(), zh.strip())
             self.assertEqual([r[1] for r in cr.results if r[0] == "WRONG"], [] if ok else ["message news"], text)      # one item is from today, and only one
@@ -135,7 +135,7 @@ class Checker(unittest.TestCase):
         message = self.s.call("--notify")
         for change, wrong in (((), []), (("正常", "偏低"), ["message verdict"]), (("（把握低）", " "), ["message verdict"]), (("和自己两年来比，相对营收：", ""), ["message measure"]),
                               (("56%", "57%"), ["message rank"]), (("日子贵", "日子便宜"), ["message rank"]), (("比 56% 的日子贵", "两年里最贵"), ["message rank"]), (("（把握低）", "（把握低，可能有原因）"), ["message verdict"]), (("+0.8%", "+0.9%"), ["message, change on the day"]),
-                              (("，比", "，结论从偏低变为正常，比"), ["message, change of verdict"]), (("比 56% 的日子贵", "比 56% 的日子贵 ｜ BBB 偏低 $1.00"), ["message order"]), (("$214.14", "$214.15"), ["message price"])):
+                              (("\n\n", "，结论从偏低变为正常\n\n"), ["message, change of verdict"]), (("\n\n", " ｜ BBB 偏低 $1.00\n\n"), ["message order"]), (("\nAAA 比 56% 的日子贵", ""), ["message rank"]), (("$214.14", "$214.15"), ["message price"])):
             cr.results.clear()
             cr.check_message(message.replace(*change) if change else message, "AAA", en.strip(), zh.strip())
             self.assertEqual([r[1] for r in cr.results if r[0] == "WRONG"], wrong, change)

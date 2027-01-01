@@ -117,7 +117,7 @@ def check(ticker: str, cdr: str | None) -> list[str]:
     else:
         out.append("No CDR given: the snapshots will show US$ prices only.")
     stocks = [s for s in json.loads((ROOT / "watchlist.json").read_text(encoding="utf-8"))["stocks"] if s.get("enabled", True)]
-    out.append(f"The watchlist has {len(stocks)} stock{'s' if len(stocks) != 1 else ''} now. The phone message has room for about 4 of them with their ranks; it drops the news first, then the ranks.")
+    out.append(f"The watchlist has {len(stocks)} stock{'s' if len(stocks) != 1 else ''} now. The phone message has 200 characters for all of them; it drops the news first. The ranks are in the e-mail.")
     return out + ([""] + [f"PROBLEM: {s}" for s in stop] if stop else ["", "Wait for the owner: see NEWER RESULTS." if any("NEWER RESULTS" in x for x in out) else "Nothing speaks against adding it."])
 
 

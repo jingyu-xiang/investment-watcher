@@ -810,7 +810,7 @@ def headline(d: dict, n: dict) -> str:
 
 
 def rank_zh(p: float | None) -> str:
-    """The rank for the phone message, whose first words (MEASURE) say what is compared with what."""
+    """The rank for the e-mail, below RANKS, which says what is compared with what."""
     if p is None:
         return ""
     if p in (0, 1):
@@ -879,9 +879,14 @@ SEP = " ｜ "
 MEASURE = "和自己两年来比，相对营收："      # without it, "cheaper than on 85% of days" passes for a low share price
 
 
-# What the phone message still has when it is too long, in the order in which it is tried: rank, conditions that were met
+# What the phone message still has when it is too long, in the order in which it is tried: conditions that were met
 # before, change on the day, price, new conditions. On a day when many new ones don't fit, the fall itself comes back.
-ROOM = ((1, 1, 1, 1, 1), (0, 1, 1, 1, 1), (0, 0, 1, 1, 1), (0, 0, 1, 0, 1), (0, 0, 0, 0, 1), (0, 0, 1, 1, 0), (0, 0, 1, 0, 0), (0, 0, 0, 0, 0))
+ROOM = ((1, 1, 1, 1), (0, 1, 1, 1), (0, 1, 0, 1), (0, 0, 0, 1), (0, 1, 1, 0), (0, 1, 0, 0), (0, 0, 0, 0))
+RANKS = "排名，和自己过去两年的每一天比："
+
+
+def in_order(messages: list[dict]) -> list[dict]:
+    return sorted(messages, key=lambda m: 0 if m.get("band") == "low" else 1 if m.get("band") else 2)
 
 
 def compose(messages: list[dict], limit: int = NOTIFY_MAX) -> str | None:
@@ -890,12 +895,12 @@ def compose(messages: list[dict], limit: int = NOTIFY_MAX) -> str | None:
     about them reads as a day on which none was met."""
     if not messages:
         return None
-    messages = sorted(messages, key=lambda m: 0 if m.get("band") == "low" else 1 if m.get("band") else 2)
+    messages = in_order(messages)
     measure = MEASURE if messages[0].get("band") else ""
     news = [n for m in messages for n in m.get("news", [])]
 
     def line(stories: int, room: tuple, hint: bool) -> str:
-        rank, before, chg, price, new = room
+        before, chg, price, new = room
         parts, left_out = [], False
         for m in messages:
             if m["kind"] == "problem":
@@ -904,8 +909,6 @@ def compose(messages: list[dict], limit: int = NOTIFY_MAX) -> str | None:
             head = " ".join(x for x in (m["ticker"], m["verdict"], m["price"] if price else "", m["chg"] if chg else "") if x)
             head = head.replace("） ", "）")
             tail = [m["moved"]] if m["moved"] else []
-            if rank and m["rank"]:
-                tail.append(m["rank"])
             for shown, words, names in ((new, "刚满足条件：", m["new"]), (before, "满足条件：", m["conditions"]), (before, "按现价收盘会满足：", m["would"])):
                 if names and shown:
                     tail.append(words + "、".join(names))
@@ -919,6 +922,14 @@ def compose(messages: list[dict], limit: int = NOTIFY_MAX) -> str | None:
         return measure + SEP.join(parts)
     tries = [line(n, room, hint) for room in ROOM for n in range(len(news), -1, -1) for hint in (True, False)]
     return next((t for t in tries if len(t) <= limit), tries[-1][:limit - 1] + "…")
+
+
+def notification(messages: list[dict]) -> str | None:
+    """The phone message, and after an empty line each stock's rank. The same text goes out as an e-mail: the phone cuts it after
+    about NOTIFY_MAX characters, which is before the ranks, and the e-mail shows all of it."""
+    text = compose(messages)
+    ranks = [f"{m['ticker']} {m['rank']}" for m in in_order(messages) if m.get("rank")]
+    return "\n".join([text, "", RANKS] + ranks) if text and ranks else text
 
 
 def collect(slugs: list[str], out_root: Path) -> list[dict]:
@@ -944,7 +955,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     what = ap.add_mutually_exclusive_group(required=True)
     what.add_argument("--write", metavar="SLUG", help="write one stock's snapshot")
-    what.add_argument("--notify", action="store_true", help="print the phone message for this run")
+    what.add_argument("--notify", action="store_true", help="print the phone message for this run, with the ranks for the e-mail below it")
     ap.add_argument("--out", default="/tmp/watch", help="the folder given to tools/run_watch.py")
     ap.add_argument("--notes", default=None, help="default: <out>/<slug>/notes.json")
     ap.add_argument("--research-dir", default="research")
@@ -956,7 +967,7 @@ def main() -> None:
     out_root = Path(a.out)
     if a.notify:
         slugs = enabled_stocks(json.loads(Path(a.watchlist).read_text(encoding="utf-8")))
-        print(compose(collect(slugs, out_root)) or "NOTHING TO SEND")
+        print(notification(collect(slugs, out_root)) or "NOTHING TO SEND")
         return
 
     slug = a.write

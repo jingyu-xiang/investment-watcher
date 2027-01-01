@@ -801,6 +801,7 @@ def check_links(text: str) -> None:
 
 
 def check_message(message: str, ticker: str, en: str, zh: str) -> None:
+    message, _, ranks = message.partition("\n\n")                                  # the phone's part, and the e-mail's ranks below it
     say("OK" if len(message) <= 200 else "WRONG", "message length", f"{len(message)} characters")
     measure = "和自己两年来比，相对营收："
     said, message = message.startswith(measure), message.removeprefix(measure)
@@ -827,7 +828,9 @@ def check_message(message: str, ticker: str, en: str, zh: str) -> None:
         say("OK" if all(moves) and moves[0][0] == moves[1][0] else "WRONG", "message, change of verdict", f"message {moves[0] and moves[0][0]}, snapshot {moves[1] and moves[1][0]}")
     lows = [bool(re.match(r"[A-Z.]+ 偏低", p)) for p in message.split(" ｜ ")]
     say("OK" if lows == sorted(lows, reverse=True) else "WRONG", "message order", "a low verdict comes first")
-    rank = re.search(r"比 (\d+)% 的日子(便宜|贵)|，两年里最(便宜|贵)", mine)
+    rank = re.search(rf"^{re.escape(ticker)} (?:比 (\d+)% 的日子(便宜|贵)|两年里最(便宜|贵))$", ranks, re.M)
+    if not rank and not words.startswith("数据不足"):
+        say("WRONG", "message rank", f"{ticker}'s rank isn't below the message")
     if rank:
         side = "cheaper" if "便宜" in rank[0] else "dearer"
         say("OK" if f"{side} than on {rank[1] or 100}% of days" in en else "WRONG", "message rank", rank[0])
