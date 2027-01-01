@@ -13,14 +13,23 @@ APP = (ROOT / "docs" / "app.js").read_text(encoding="utf-8")
 
 
 class WebsiteTest(unittest.TestCase):
+    def words(self, lang: str) -> str:
+        """The page's own words in one language."""
+        return re.search(rf"\n  {lang}: \{{\n(.*?)\n  \}},", APP, re.S)[1]
+
     def test_the_checks_have_the_snapshots_names(self):
-        block = re.search(r"const CHECKS = \{(.*?)\};", APP, re.S)[1]
+        block = re.search(r"checks: \{(.*?)\},", self.words("zh"), re.S)[1]
         self.assertEqual(dict(re.findall(r"'([^']+)': '([^']+)'", block)), snapshot.TEXT["zh"]["checks"])
 
-    def test_the_bands_have_the_snapshots_names(self):
-        block = re.search(r"const BAND = \{(.*?)\};", APP)[1]
-        self.assertEqual(dict(re.findall(r"(\w+): '([^']+)'", block)),
-                         {k: v for k, v in snapshot.TEXT["zh"]["band"].items() if k})
+    def test_the_verdicts_have_the_snapshots_names(self):
+        for lang in ("zh", "en"):
+            block = re.search(r"band: \{(.*?)\},", self.words(lang))[1]
+            self.assertEqual(dict(re.findall(r"(\w+): '([^']+)'", block)), {k: v for k, v in snapshot.TEXT[lang]["band"].items() if k})
+
+    def test_both_languages_have_the_same_words(self):
+        keys = [set(re.findall(r"(?:^ {4}|, )(\w+): (?=['{\[(\"]|\w+ =>)", self.words(lang), re.M)) for lang in ("zh", "en")]
+        self.assertEqual(*keys)
+        self.assertEqual(sorted(set(re.findall(r"\bT\.(\w+)", APP)) - keys[0]), [])
 
     def test_the_fields_it_reads_are_there(self):
         for s in json.loads((ROOT / "watchlist.json").read_text(encoding="utf-8"))["stocks"]:
