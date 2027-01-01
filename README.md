@@ -33,6 +33,14 @@ News never changes the verdict. The AI model supplies the news, and a script sup
 3. "Low confidence" is added when the 1, 2 and 3-year windows disagree. "Close to a limit" is added within 5 percentage points of a change.
 4. A low verdict gets a warning when revenue is shrinking or the quarterly report has a check marked LOOK CLOSER, because the price may be low for a reason.
 
+## The website
+
+**https://jingyu-xiang.github.io/investment-watcher/** shows the newest state of all stocks on one page: price, verdict, where each one stands against its own past two years, and the dates of the next 60 days. Each stock has a page with its latest snapshot and quarterly report. A switch changes everything between Chinese and English.
+
+It is a static page in [`docs/`](docs/) without a build step or a server, published for free by GitHub Pages. It has no data of its own: the browser reads the files under `research/` on `main`, when the page opens and every 5 minutes after that. So it is as new as the last run, about 10 minutes later at most, and not a live price. A price or verdict that is older than the others, because a download failed, is shown with its own time or left out. To try a change, run `python3 -m http.server` in the repo's folder and open `http://localhost:8000/docs/`: there it reads the files of your copy.
+
+To set it up once: repository Settings, Pages, "Deploy from a branch", `main`, `/docs`.
+
 ## Phone messages
 
 One per run on trading days, in Chinese, for all stocks together, with each stock's verdict, and as far as there is room its price and change on the day. Its first words say that the verdict compares the price for the company's sales with the stock's own past two years. A low verdict comes first. What is new since the last snapshot is named: a changed verdict, a watch condition that has just been met, and material news. News that isn't from the same day comes with its date. The same story isn't sent twice within 14 days. The message has at most 200 characters. What does not fit is only in the snapshots: news goes first, then conditions that were met before. It says so when conditions are left out.
@@ -46,6 +54,8 @@ Snapshots follow the price and the news. The quarterly report looks at the compa
 - Eight checks, each marked OK or LOOK CLOSER, with the numbers and why they matter: does the profit come from the main business (with the one-off items the filing names, this year and a year ago), did the growth come from the company itself or from acquisitions, does profit turn into cash, is there cash left after investment and stock pay, is the company waiting longer to be paid, does revenue depend on a few customers, are there many more shares than a year ago, and how much has the company promised to pay for things that haven't arrived yet
 - The last five quarters side by side
 - Valuation next to similar companies, and how fast revenue would have to grow for today's price to make sense
+
+Each report has a Chinese version next to it, `<quarter end>.zh.md`. [`tools/report_zh.py`](tools/report_zh.py) translates the fixed wording and the numbers, the AI model the rest, and the same script checks that the same figures and links are in both. It can't check the meaning of the words.
 
 LOOK CLOSER means a fixed rule was triggered, not that something is wrong. The rules are constants at the top of [`tools/quarterly_report.py`](tools/quarterly_report.py).
 
@@ -87,6 +97,7 @@ Used for the dip in the snapshots, and in research:
 | `ROUTINE_PROMPT.md` | The routine's step-by-step instructions |
 | `tools/` | Python tools, standard library only |
 | `tests/` | Unit tests |
+| `docs/` | The website |
 | `plans/` | Why the snapshots were redesigned in December 2026: the plan and its decisions, in Chinese, with what changed since |
 | `.github/workflows/` | The GitHub Action that adds stray runs to `main` |
 | `research/<stock>/watch_config.json` | Tickers, notes, the owner's conditions and news topics for one stock |
@@ -97,7 +108,7 @@ Used for the dip in the snapshots, and in research:
 | `research/<stock>/technicals/` | Latest data, the state that the next run compares with, and what was already sent |
 | `research/price-level/` | What the low, normal and high verdicts mean, and the test that shows they don't predict |
 | `research/<stock>/entry-levels/` | Dip-level research and backtest results |
-| `research/<stock>/quarterly/` | One report per quarterly filing |
+| `research/<stock>/quarterly/` | One report per quarterly filing, and its Chinese version |
 | `research/<stock>/filing_notes.json` | Customer shares, one-off items, parts of revenue and what came with acquisitions, the reason for new shares, promised payments and revenue guidance, copied from each filing, with links |
 | `research/<stock>/catalysts.md`, `valuation.md` | Events and the first valuation, from November 2026, no longer updated |
 
@@ -131,6 +142,7 @@ python3 -I tools/valuation.py --ticker BE --peers VRT,ETN,GEV
 python3 -I tools/next_session.py --ticker BE --price-cad 15.20 --intraday --config research/bloom-energy/watch_config.json
 python3 -I tools/quarterly_report.py --due
 python3 -I tools/quarterly_report.py --write bloom-energy --print
+python3 -I tools/report_zh.py --check-all
 python3 -I tools/sec_facts.py --ticker BE
 python3 -I tools/price_level.py --config research/bloom-energy/watch_config.json
 python3 -I tools/price_level_backtest.py

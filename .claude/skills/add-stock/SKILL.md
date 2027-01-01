@@ -79,7 +79,7 @@ What went wrong or nearly wrong with Alphabet, so look for it:
 - **Shares that the SEC's data doesn't count**: Symbotic has most of its shares in classes that aren't traded, `check` counted only class A, and its price-to-sales ratio came out at a quarter of the real one. Compare the share count with the cover of the filing when there are several classes.
 - **Shares**: below 5% more, leave `shares` out, but a running program to sell new shares is an open matter.
 
-Then `python3 -I tools/quarterly_report.py --write <slug>`. Done when no check says NOT CHECKED, or you can say why the filing doesn't have it, and every figure in the report matches the page it links to.
+Then `python3 -I tools/quarterly_report.py --write <slug>`, and its Chinese version for the website as in `ROUTINE_PROMPT.md` step 7 h. Done when no check says NOT CHECKED, or you can say why the filing doesn't have it, and every figure in the report matches the page it links to.
 
 ## 4. What the owner thinks, what is open, what is coming
 
