@@ -1,0 +1,82 @@
+{
+  "note": "Facts copied by hand from each quarterly filing, because the SEC's data service doesn't include them. tools/quarterly_report.py reads them. Amounts are in US$. ROUTINE_PROMPT.md, the quarterly report step, says where to find them.",
+  "quarters": {
+    "2026-09-30": {
+      "customers": {
+        "period": "Fiscal years 2023 to 2025 (from the 10-K; the 10-Q gives no figure)",
+        "kind": "customer",
+        "shares_pct": [],
+        "comment": "The 10-K names no such customer, but doesn't say outright that there is none; US accounting rules require it to disclose one. The 10-K for 2018 still said outright that there was none.",
+        "source": "https://www.sec.gov/Archives/edgar/data/1035267/000103526726000010/R21.htm"
+      },
+      "one_offs": [
+        {
+          "quarter": "2026-09-30",
+          "line": "operating",
+          "usd": -450000000,
+          "what": "The cost of settling the hospitals' class action over the repair and replacement of its instruments. It is booked but wasn't paid by the end of the quarter, so free cash flow doesn't show it yet, and a court still has to approve it. Two similar lawsuits by repair companies are open.",
+          "source": "https://www.sec.gov/Archives/edgar/data/1035267/000103526726000071/R13.htm"
+        },
+        {
+          "quarter": "2026-09-30",
+          "line": "operating",
+          "usd": 27800000,
+          "what": "Refunds of US tariffs it had paid earlier (US$25.7 million on products, US$2.1 million on service), which lowered its costs once.",
+          "source": "https://www.sec.gov/Archives/edgar/data/1035267/000103526726000067/q326ex-991earningsrelease.htm"
+        }
+      ],
+      "margin": {
+        "what": "The US$450 million settlement pulled it down; without it the margin rose. Gross profit rose to 68.4% of revenue from 66.4%, mainly because of the one-time tariff refunds and because fixed costs were spread over more sales.",
+        "source": "https://www.sec.gov/Archives/edgar/data/1035267/000103526726000071/isrg-20260930.htm"
+      },
+      "growth": {
+        "parts": [
+          {
+            "name": "Instruments and accessories (used up in each operation)",
+            "now": 1797400000,
+            "ago": 1518800000
+          },
+          {
+            "name": "Systems (robots sold or leased)",
+            "now": 769100000,
+            "ago": 590400000
+          },
+          {
+            "name": "Service",
+            "now": 482200000,
+            "ago": 395900000
+          }
+        ],
+        "acquired": [
+          {
+            "name": "the distributors ab medica, Abex and Excelencia Robótica (Italy, Spain, Portugal)",
+            "closed": "2026-03-01",
+            "usd": null,
+            "reason": false,
+            "small": true
+          }
+        ],
+        "what": "Hospitals did about 14% more da Vinci and 31% more Ion operations, and it placed 546 da Vinci robots after 427 a year ago. It paid US$533 million for the distributors, which sold its robots there before.",
+        "source": "https://www.sec.gov/Archives/edgar/data/1035267/000103526726000067/q326ex-991earningsrelease.htm",
+        "also": "https://www.sec.gov/Archives/edgar/data/1035267/000103526726000071/R12.htm"
+      },
+      "promises": {
+        "as_of": "2025-12-31",
+        "total": 2530000000,
+        "due": [
+          {
+            "by": "2026-12-31",
+            "usd": 2370000000
+          },
+          {
+            "by": null,
+            "usd": 160000000
+          }
+        ],
+        "what": "Open orders and contracts, for parts, buildings and licenses; about a third is for facilities. The figures are from the 10-K. \"Later\" is the rest. Most orders can be cancelled or changed before delivery. Not in the total: payments that depend on milestones.",
+        "source": "https://www.sec.gov/Archives/edgar/data/1035267/000103526726000010/isrg-20251231.htm",
+        "also": "https://www.sec.gov/Archives/edgar/data/1035267/000103526726000010/R16.htm"
+      }
+    }
+  }
+}

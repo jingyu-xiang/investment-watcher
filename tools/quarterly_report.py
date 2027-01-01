@@ -216,7 +216,8 @@ def own_growth(q: dict, ends: list[str], notes: dict | None) -> dict | None:
     if t and (not open_ or own < t["rate"]):
         t = None
     return {"now": now, "ago": ago, "growth": now / ago - 1, "bought": bought, "own": own, "any": bool(g["acquired"]), "open": open_, "together": t,
-            "minor": bool(g["acquired"]) and all(map(not_a_reason, g["acquired"]))}
+            "minor": bool(g["acquired"]) and all(map(not_a_reason, g["acquired"])),
+            "small": bool(g["acquired"]) and all(a.get("small") is True for a in g["acquired"])}
 
 
 def not_a_reason(a: dict) -> bool:
@@ -262,7 +263,9 @@ def check_growth_source(q: dict, ends: list[str], notes: dict | None) -> dict:
     if unknown:
         finding += f" The company also names {' and '.join(unknown)} as a reason, without saying how much revenue came with it."
     if minor:
-        finding += f" The company bought {' and '.join(minor)}. It doesn't name {'them' if len(minor) > 1 else 'it'} as a reason for the growth, and doesn't say how much revenue came with {'them' if len(minor) > 1 else 'it'}."
+        them = "them" if len(minor) > 1 else "it"
+        finding += f" The company bought {' and '.join(minor)}. It doesn't name {them} as a reason for the growth, and " + \
+            (f"calls the revenue that came with {them} not significant." if r["small"] else f"doesn't say how much revenue came with {them}.")
     if not g["acquired"]:
         finding += " The company names no acquisition behind it."
     t = r["together"]
@@ -441,16 +444,17 @@ def check_promises(q: dict, ends: list[str], notes: dict | None) -> dict:
     free = cash_in - capex if None not in (cash_in, capex) else None
     if not p["total"]:
         return check(name, OK, "The filing names no such contracts of note.", why, follow, [f"{p['what']} {link(p)}"])
-    finding = f"{usd(p['total'])} in signed contracts" + (f", against {usd(costs)} of costs in the last four quarters." if costs else ".")
+    old = p.get("as_of")                                    # a 10-Q may not repeat them: then they are the 10-K's
+    finding = f"{usd(p['total'])} in signed contracts" + (f" on {old}, the newest figure noted" if old else "") + (f", against {usd(costs)} of costs in the last four quarters." if costs else ".")
     dated = [d for d in p["due"] if d["by"]]
     if dated:
         most = max(dated, key=lambda d: d["usd"])
         only = len(dated) == 1 and len(p["due"]) > 1        # the years after it are given as one sum, and may hold more
-        finding += f" {usd(most['usd'])} of it falls in the year to {most['by']}." if only else f" The most in one year: {usd(most['usd'])}, in the year to {most['by']}."
+        finding += f" {usd(most['usd'])} of it {'was due' if old else 'falls'} in the year to {most['by']}." if only else f" The most in one year: {usd(most['usd'])}, in the year to {most['by']}."
     if free is not None and free < 0:
         finding += f" The company also burned cash in these four quarters: {usd(free)} of free cash flow."
-    rest = lambda d: d["by"] and (dt.date.fromisoformat(d["by"]) - dt.date.fromisoformat(ends[-1])).days < 300  # noqa: E731
-    details = ["| Year to | To be paid in it |", "|---|---|"] + [f"| {d['by'] or 'later'}{' (what is left of it)' if rest(d) else ''} | {usd(d['usd'])} |" for d in p["due"]] + [""] if p["due"] else []
+    rest = lambda d: d["by"] and (dt.date.fromisoformat(d["by"]) - dt.date.fromisoformat(old or ends[-1])).days < 300  # noqa: E731
+    details = [f"| Year to | To be paid in it{', as of ' + old if old else ''} |", "|---|---|"] + [f"| {d['by'] or 'later'}{' (what is left of it)' if rest(d) else ''} | {usd(d['usd'])} |" for d in p["due"]] + [""] if p["due"] else []
     details += [f"What for: {p['what']} {link(p)}"]
     large = bool(costs) and p["total"] >= PROMISED_YEARS * costs
     burning = bool(costs) and free is not None and free < 0 and p["total"] >= PROMISED_LOSING * costs
@@ -460,6 +464,11 @@ def check_promises(q: dict, ends: list[str], notes: dict | None) -> dict:
 def run_checks(q: dict, ends: list[str], notes: dict | None) -> list[dict]:
     return [check_profit_source(q, ends, notes), check_growth_source(q, ends, notes), check_cash_conversion(q, ends), check_cash_left(q, ends),
             check_waiting(q, ends), check_customers(notes), check_shares(q, ends, notes), check_promises(q, ends, notes)]
+
+
+def one_offs_in(notes: dict | None, quarter_end: str) -> float:
+    """What the one-off items of this quarter did to the profit before tax. Zero if nobody has looked, or there were none."""
+    return sum(i["usd"] for i in (notes or {}).get("one_offs") or [] if i["quarter"] == quarter_end and i["line"] != "tax")
 
 
 # --------------------------------------------------------------- notes
@@ -521,6 +530,8 @@ def check_parts(g: dict, where: str, quarter_end: str) -> None:
     for a in g["acquired"]:
         if not_a_reason(a) and a["usd"] is not None:
             raise ValueError(f"{where}, {a['name']}: reason is false only for a purchase that the company neither names as a reason nor gives an amount for")
+        if a.get("small") and not not_a_reason(a):
+            raise ValueError(f"{where}, {a['name']}: small is only for a purchase with \"reason\": false whose revenue the company calls not significant")
         if a["usd"] is None and "ago_usd" in a:
             raise ValueError(f"{where}, {a['name']}: ago_usd says nothing without usd. Leave it out")
         if a["usd"] is not None:
@@ -546,11 +557,13 @@ def check_parts(g: dict, where: str, quarter_end: str) -> None:
 
 def check_due(p: dict, where: str, quarter_end: str) -> None:
     full_amount(p["total"], f"{where}: total")
+    if p.get("as_of") and not 0 < (dt.date.fromisoformat(quarter_end) - dt.date.fromisoformat(p["as_of"])).days < 350:
+        raise ValueError(f"{where}: as_of is the day of older figures, less than a year before {quarter_end}. Leave it out if they are this quarter's")
     days = [d["by"] for d in p["due"] if d["by"] is not None]
     for d in p["due"]:
         full_amount(d["usd"], f"{where}: usd")
-    if days != sorted(set(days)) or any(dt.date.fromisoformat(d) <= dt.date.fromisoformat(quarter_end) for d in days) or None in [d["by"] for d in p["due"][:-1]]:
-        raise ValueError(f"{where}: due needs days after {quarter_end} in order, and only the last one may have by: null")
+    if days != sorted(set(days)) or any(dt.date.fromisoformat(d) <= dt.date.fromisoformat(p.get("as_of") or quarter_end) for d in days) or None in [d["by"] for d in p["due"][:-1]]:
+        raise ValueError(f"{where}: due needs days after {p.get('as_of') or quarter_end} in order, and only the last one may have by: null")
     if p["due"] and abs(sum(d["usd"] for d in p["due"]) - p["total"]) > 0.02 * p["total"]:
         raise ValueError(f"{where}: the amounts in due must add up to total")
 

@@ -1,0 +1,110 @@
+{
+  "note": "Things that have begun and have no outcome yet. The snapshots show them until they are settled; the routine checks them in the first run of each week. since is the day of the event that left it open, latest the day of the newest report on it, thesis the points of thesis.json it bears on. When there is an outcome, the entry gets \"ended\" and stays here. Never delete one.",
+  "checked": "2026-12-31",
+  "matters": [
+    {
+      "id": "hospital-class-action",
+      "since": "2026-10-20",
+      "latest": "2026-11-20",
+      "title_en": "Settlement with the hospitals",
+      "title_zh": "与医院的集体诉讼和解",
+      "en": "Hospitals say Intuitive illegally blocked repairs of its instruments by others. It denies wrongdoing but will pay US$450 million and ease its rules for five years. On November 20 they asked a court to approve this.",
+      "zh": "医院指控 Intuitive 非法阻止别人维修器械。Intuitive 同意付 4.5 亿美元，并放宽规定五年，但不承认违法。医院已在 11 月 20 日请法院初步批准和解。",
+      "means_en": "the cost is in the accounts already; cheaper repairs by others could lower its sales of new instruments",
+      "means_zh": "赔款已计入账目；别人能维修器械，它可能少卖新的",
+      "ends_en": "the court gives final approval or rejects the settlement",
+      "ends_zh": "法院最终批准或驳回和解",
+      "thesis": [
+        3
+      ],
+      "source": "OpenClassActions",
+      "url": "https://openclassactions.com/news/da-vinci-surgical-robot-antitrust-450-million-settlement.php",
+      "also": {
+        "source": "Intuitive 10-Q",
+        "url": "https://www.sec.gov/Archives/edgar/data/1035267/000103526726000071/R13.htm"
+      }
+    },
+    {
+      "id": "sis-lawsuit",
+      "since": "2026-08-13",
+      "latest": "2026-10-22",
+      "title_en": "Repair company SIS's lawsuit",
+      "title_zh": "维修公司 SIS 的诉讼",
+      "en": "The repair company SIS says Intuitive shuts out repairs of its instruments. An appeals court overturned Intuitive's win and in October refused to look again. The lower court must decide anew; nobody has won yet.",
+      "zh": "维修公司 SIS 指控 Intuitive 排挤第三方维修。上诉法院推翻了 Intuitive 原来的胜诉，10 月又拒绝再次复审。案件发回下级法院，输赢还没有定。",
+      "means_en": "if it is true, it could have to pay damages and let others repair its instruments, so it may sell fewer new ones",
+      "means_zh": "如果属实，可能要赔钱，还得允许别人维修器械，因此可能少卖新器械",
+      "ends_en": "the courts decide the case for good, or the two sides settle",
+      "ends_zh": "法院作出最终判决，或双方和解",
+      "thesis": [
+        3
+      ],
+      "source": "Law360",
+      "url": "https://www.law360.com/competition/articles/2541286/full-9th-circ-won-t-review-surgical-robot-antitrust-fight",
+      "also": {
+        "source": "Intuitive 10-Q",
+        "url": "https://www.sec.gov/Archives/edgar/data/1035267/000103526726000071/R13.htm"
+      }
+    },
+    {
+      "id": "restore-lawsuit",
+      "since": "2025-11-29",
+      "latest": "2026-10-21",
+      "title_en": "Repair company Restore's appeal",
+      "title_zh": "维修公司 Restore 的上诉",
+      "en": "The repair company Restore Robotics appealed after a court dismissed its case. It says Intuitive illegally blocks the repair of its newer instruments. The hearing is tentatively set for the week of January 18, 2027.",
+      "zh": "法院驳回了维修公司 Restore 的起诉，Restore 随后上诉，指控 Intuitive 非法阻止别人维修新款器械。开庭暂定在 2027 年 1 月 18 日那一周。",
+      "means_en": "if it is true, others could repair its newer instruments too, so it may sell fewer new ones",
+      "means_zh": "如果属实，别人也能维修新款器械，它可能少卖新器械",
+      "ends_en": "the appeals court rules",
+      "ends_zh": "上诉法院作出判决",
+      "thesis": [
+        3
+      ],
+      "source": "Intuitive 10-Q",
+      "url": "https://www.sec.gov/Archives/edgar/data/1035267/000103526726000071/R13.htm"
+    },
+    {
+      "id": "hugo-gynecology",
+      "since": "2026-06-03",
+      "latest": "2026-11-17",
+      "title_en": "Medtronic's Hugo for gynecology",
+      "title_zh": "对手 Hugo 申请用于妇科手术",
+      "en": "Medtronic asked the US regulator to allow its rival robot Hugo for gynecology. Hugo was cleared for urology in 2025 and for general surgery in November 2026; the latest announcement doesn't mention gynecology.",
+      "zh": "美敦力向美国监管机构申请，把对手机器人 Hugo 用于妇科手术。Hugo 在 2025 年获批泌尿科，2026 年 11 月获批普通外科；最新公告没有提到妇科。",
+      "means_en": "hospitals would have a rival for one more kind of operation",
+      "means_zh": "又多一类手术，医院可以选对手的机器人",
+      "ends_en": "the regulator clears or refuses the use in gynecology",
+      "ends_zh": "监管机构批准或拒绝妇科用途",
+      "thesis": [
+        1,
+        2
+      ],
+      "source": "Medtronic",
+      "url": "https://finance.yahoo.com/healthcare/articles/medtronic-announces-fda-clearance-general-110000749.html",
+      "also": {
+        "source": "Medtronic, application",
+        "url": "https://news.medtronic.com/2026-06-03-Medtronic-submits-510-k-filings-to-expand-Hugo-TM-robotic-assisted-surgery-system-into-general-and-gynecologic-specialties-in-the-United-States"
+      }
+    },
+    {
+      "id": "longer-use-instruments",
+      "since": "2026-10-20",
+      "latest": "2026-10-20",
+      "title_en": "Approval of longer-lasting instruments",
+      "title_zh": "更耐用器械的审批",
+      "en": "Intuitive plans instruments that can be reused more often; US clearance is in process. With price cuts in China since November, it expects 3% to 5% less instrument revenue per operation, in full by about the end of 2027.",
+      "zh": "Intuitive 要推出能用更多次的器械，美国还在审批。加上 11 月起在中国降价，公司预计每台手术的器械收入少约 3% 到 5%，约 2027 年底全部体现。",
+      "means_en": "less revenue per operation, which it hopes to make up with more operations",
+      "means_zh": "每台手术收入减少，公司希望靠更多手术补回来",
+      "ends_en": "the US regulator clears or refuses the instruments",
+      "ends_zh": "美国监管机构批准或拒绝",
+      "thesis": [
+        1,
+        3
+      ],
+      "source": "Yahoo Finance, call transcript",
+      "url": "https://finance.yahoo.com/markets/stocks/articles/intuitive-surgical-isrg-q3-2026-142854821.html"
+    }
+  ]
+}

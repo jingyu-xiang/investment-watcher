@@ -6,7 +6,7 @@
 This repo keeps an automated watch on a short list of US stocks and their Canadian versions, the CAD-hedged CDRs on the TSX.
 Four times each weekday, a scheduled Claude Code routine writes a snapshot for each stock and sends one phone message: is the price low, normal or high compared with its own past two years, and what is in the news.
 
-The stocks are listed in [`watchlist.json`](watchlist.json): now Bloom Energy (BE), Palo Alto Networks (PANW), Alphabet (GOOGL) and Broadcom (AVGO). Each one has its own folder under [`research/`](research/).
+The stocks are listed in [`watchlist.json`](watchlist.json): now Bloom Energy (BE), Palo Alto Networks (PANW), Alphabet (GOOGL), Broadcom (AVGO) and Intuitive Surgical (ISRG). Each one has its own folder under [`research/`](research/).
 
 ## What a snapshot contains
 
@@ -35,7 +35,9 @@ News never changes the verdict. The AI model supplies the news, and a script sup
 
 ## Phone messages
 
-One per run on trading days, in Chinese, for all stocks together, with each stock's verdict, and as far as there is room its price, change on the day and rank. Its first words say that verdict and rank compare the price for the company's sales with the stock's own past two years. A low verdict comes first. What is new since the last snapshot is named: a changed verdict, a watch condition that has just been met, and material news. News that isn't from the same day comes with its date. The same story isn't sent twice within 14 days. The message has at most 200 characters. What does not fit is only in the snapshots: news goes first, then the ranks, then conditions that were met before. It says so when conditions are left out.
+One per run on trading days, in Chinese, for all stocks together, with each stock's verdict, and as far as there is room its price and change on the day. Its first words say that the verdict compares the price for the company's sales with the stock's own past two years. A low verdict comes first. What is new since the last snapshot is named: a changed verdict, a watch condition that has just been met, and material news. News that isn't from the same day comes with its date. The same story isn't sent twice within 14 days. The message has at most 200 characters. What does not fit is only in the snapshots: news goes first, then conditions that were met before. It says so when conditions are left out.
+
+The same text goes out as an e-mail, if that is switched on for the routine. Below the phone message it has each stock's rank, such as "cheaper than on 85% of days". The phone cuts the text before it gets there.
 
 ## What a quarterly report contains
 

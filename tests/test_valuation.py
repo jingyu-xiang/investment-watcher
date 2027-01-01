@@ -44,6 +44,12 @@ class ReverseDCF(unittest.TestCase):
         self.assertAlmostEqual(c["ttm_op_margin"], 50 / 560)
         self.assertAlmostEqual(c["ttm_fcf_margin"], 40 / 560)
 
+    def test_the_first_page_of_the_report_beats_an_older_share_count(self):
+        yahoo = {"quarterlyOrdinarySharesNumber": {"2026-09-30": 10}}
+        for cover, used in ((9.8, 9.8), (5, 10)):       # half as many: a split, or a class of shares that is missing
+            q = {**self.sec(), "cover_shares": {"2026-09-30": cover}}
+            self.assertEqual(va.combine(q, yahoo)["shares"][-1], ("2026-09-30", used))
+
     def test_yahoo_debt_and_cash_win_only_for_the_same_quarter(self):
         yahoo = {"quarterlyTotalDebt": {"2026-09-30": 333}, "quarterlyCashCashEquivalentsAndShortTermInvestments": {"2026-06-30": 999}}
         c = va.company_figures("XYZ", va.combine(self.sec(), yahoo), 50.0, "2026-11-06")

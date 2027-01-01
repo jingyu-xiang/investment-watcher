@@ -563,7 +563,9 @@ def check_growth_shares_promises(en: str, folder: Path, facts: dict) -> None:
             right = t["year_end"][:7] in words and near(0, rate) and near(1, reported) and "in both years" in words and all(n in words for n in t["names"])
             want = f"{rate:+.1f}% with {t['names']} in both years, {reported:+.1f}% as reported"
         elif g["acquired"] and all(a.get("reason") is False for a in g["acquired"]):
-            right, want = "or name them as a reason" in words, "that the purchases aren't named as a reason"
+            small = all(a.get("small") for a in g["acquired"])
+            right = ("not significant" in words and "doesn't name them as a reason" in words) if small else "or name them as a reason" in words
+            want = "that the purchases aren't named as a reason" + (" and their revenue isn't significant" if small else "")
         elif not g["acquired"]:
             right, want = "names no purchase as a reason" in words or "No recently bought company in it" in words, "that no purchase is named as a reason"
         elif not bought or partly and math.ceil(exact) >= round(100 * (now / then - 1)):
@@ -799,6 +801,7 @@ def check_links(text: str) -> None:
 
 
 def check_message(message: str, ticker: str, en: str, zh: str) -> None:
+    message, _, ranks = message.partition("\n\n")                                  # the phone's part, and the e-mail's ranks below it
     say("OK" if len(message) <= 200 else "WRONG", "message length", f"{len(message)} characters")
     measure = "和自己两年来比，相对营收："
     said, message = message.startswith(measure), message.removeprefix(measure)
@@ -825,7 +828,9 @@ def check_message(message: str, ticker: str, en: str, zh: str) -> None:
         say("OK" if all(moves) and moves[0][0] == moves[1][0] else "WRONG", "message, change of verdict", f"message {moves[0] and moves[0][0]}, snapshot {moves[1] and moves[1][0]}")
     lows = [bool(re.match(r"[A-Z.]+ 偏低", p)) for p in message.split(" ｜ ")]
     say("OK" if lows == sorted(lows, reverse=True) else "WRONG", "message order", "a low verdict comes first")
-    rank = re.search(r"比 (\d+)% 的日子(便宜|贵)|，两年里最(便宜|贵)", mine)
+    rank = re.search(rf"^{re.escape(ticker)} (?:比 (\d+)% 的日子(便宜|贵)|两年里最(便宜|贵))$", ranks, re.M)
+    if not rank and not words.startswith("数据不足"):
+        say("WRONG", "message rank", f"{ticker}'s rank isn't below the message")
     if rank:
         side = "cheaper" if "便宜" in rank[0] else "dearer"
         say("OK" if f"{side} than on {rank[1] or 100}% of days" in en else "WRONG", "message rank", rank[0])

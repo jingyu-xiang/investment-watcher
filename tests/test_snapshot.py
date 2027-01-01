@@ -266,6 +266,7 @@ class Layout(Case):
         for given, en_text, zh_text in (
                 (None, "May include acquisitions: not looked into yet", "可能含收购来的，还没查"),
                 (dict(own(0.392, bought=0, open_=True), minor=True), "or name them as a reason", "带来多少营收没有说明，也没列为增长的原因"),
+                (dict(own(0.392, bought=0, open_=True), minor=True, small=True), "not significant, and doesn't name them as a reason", "公司说带来的营收不多，也没列为增长的原因"),
                 ({"missing": True}, "acquisitions can't be said: the new", "是不是含收购来的说不准"),
                 (own(0.392, bought=0, any_=False), "One quarter only. The company names no purchase as a reason", "只是一个季度；公司没有把收购列为增长的原因"),
                 (own(0.2498, open_=True, reported=[0.245]), "One quarter only, with acquisitions. With C and D in both years, the fiscal year to 2026-07 grew +17% (+24% as reported)",
@@ -371,6 +372,18 @@ class Layout(Case):
             self.assertEqual("可能有原因" in self.s.call("--notify"), expected is not None, change)
             if expected:
                 self.assertIn(expected, en)
+
+    def test_one_off_items_behind_the_profit_are_named(self):
+        look = [{"short": "where the profit comes from", "status": "LOOK CLOSER"}]
+        for once, en_text, zh_text in ((-422.2e6, "lowered the quarter's profit by US$422M before tax.", "税前利润少了 US$422M。"),
+                                       (1.5e9, "raised the quarter's profit by US$1.5B before tax.", "税前利润多了 US$1.5B。"), (0, None, None), (None, None, None)):
+            self.s.level = dict(copy.deepcopy(LEVEL), band="low", latest_growth=0.4, checks=look, one_offs=once)
+            self.s.run()
+            en, zh = self.halves(self.s.write())
+            self.assertEqual("one-off items" in en, bool(once), once)
+            if once:
+                self.assertIn(en_text, en)
+                self.assertIn(zh_text, zh)
 
     def test_a_check_that_only_last_year_triggered_is_no_reason_to_be_cheap(self):
         look = [{"short": "where the profit comes from", "status": "LOOK CLOSER", "year_ago_only": True}, {"short": "customer concentration", "status": "LOOK CLOSER"}]
@@ -570,7 +583,7 @@ class WhatIsNew(Case):
         return self.s.call("--notify")
 
     def test_every_run_writes_a_snapshot_and_sends_a_message(self):
-        same = "和自己两年来比，相对营收：AAA 正常（把握低）$214.14 +0.8%，比 56% 的日子贵"
+        same = "和自己两年来比，相对营收：AAA 正常（把握低）$214.14 +0.8%\n\n排名，和自己过去两年的每一天比：\nAAA 比 56% 的日子贵"
         self.assertEqual([self.message(t) for t in ("09:33", "12:33", "14:33", "15:33")], [same] * 4)
         self.assertEqual(self.s.snapshots(), [f"2026-12-30_{t}.md" for t in ("0933", "1233", "1433", "1533")])
 
@@ -588,7 +601,7 @@ class WhatIsNew(Case):
     def test_a_changed_verdict_is_named_once(self):
         self.assertNotIn("变为", self.message("09:33"))
         self.s.level["band"] = "high"
-        self.assertIn("$214.14 +0.8%，结论从正常变为偏高，比 ", self.message("12:33"))
+        self.assertIn("$214.14 +0.8%，结论从正常变为偏高\n", self.message("12:33"))
         self.assertNotIn("变为", self.message("14:33"))
         self.s.level.update(band=None, pct={"1y": None, "2y": None, "3y": None}, problem="short history", low_below=None, high_above=None)
         self.assertNotIn("变为", self.message("15:33"))                                                # no verdict is not a change of verdict
@@ -596,7 +609,7 @@ class WhatIsNew(Case):
     def test_a_story_is_sent_once_while_it_can_be_in_the_news(self):
         again = dict(NEWS, url="https://EXAMPLE.com/a/")
         later = lambda day, **kw: {"news": [dict(NEWS, date=day, **kw)]}  # noqa: E731
-        self.assertTrue(self.message(notes={"news": [NEWS]}).endswith(" ｜ 12-29 的消息：AAA 拿到大订单"))
+        self.assertTrue(self.message(notes={"news": [NEWS]}).split("\n")[0].endswith(" ｜ 12-29 的消息：AAA 拿到大订单"))
         self.s.run(when="2026-12-30T12:31-05:00", notes={"news": [again]})
         self.assertIn("A large order came in.", self.s.write())                 # still in the snapshot
         self.assertNotIn("大订单", self.s.call("--notify"))                      # but not in the message again
@@ -618,19 +631,19 @@ class Message(Case):
         self.s.write()
         beta.write()
         self.assertEqual(self.s.call("--notify"),
-                         "和自己两年来比，相对营收：AAA 正常（把握低）$214.14 +0.8%，比 56% 的日子贵 ｜ "
-                         "BBB 偏高 $500.11 +0.8%，两年里最贵，满足条件：单日跌 10% 以上（12-28 收盘） ｜ AAA 拿到大订单")
+                         "和自己两年来比，相对营收：AAA 正常（把握低）$214.14 +0.8% ｜ "
+                         "BBB 偏高 $500.11 +0.8%，满足条件：单日跌 10% 以上（12-28 收盘） ｜ AAA 拿到大订单\n\n排名，和自己过去两年的每一天比：\nAAA 比 56% 的日子贵\nBBB 两年里最贵")
 
     def test_a_stock_without_a_snapshot_is_named_unless_the_market_is_closed(self):
         beta = Stock(self.root, "beta", "BBB")
         self.s.write()
-        self.assertTrue(self.s.call("--notify").endswith(" ｜ BBB 这次的快照没写成"))
+        self.assertTrue(self.s.call("--notify").split("\n")[0].endswith(" ｜ BBB 这次的快照没写成"))
         beta.run(status="data failed")
-        self.assertTrue(self.s.call("--notify").endswith(" ｜ BBB 这次没取到股价，没有快照"))
+        self.assertTrue(self.s.call("--notify").split("\n")[0].endswith(" ｜ BBB 这次没取到股价，没有快照"))
         beta.run(status="data failed")
         path = beta.out / "run.json"
         path.write_text(json.dumps({**json.loads(path.read_text()), "missing_close": "2026-12-29"}))
-        self.assertTrue(self.s.call("--notify").endswith(" ｜ BBB 雅虎缺 12-29 的收盘价，这次没有快照"))
+        self.assertTrue(self.s.call("--notify").split("\n")[0].endswith(" ｜ BBB 雅虎缺 12-29 的收盘价，这次没有快照"))
         beta.run(status="market closed today")
         self.assertNotIn("BBB", self.s.call("--notify"))
         self.s.run(status="market closed today")
@@ -643,12 +656,12 @@ class Message(Case):
                       for i in range(n)]
             line = sn.compose(stocks)
             self.assertLessEqual(len(line), sn.NOTIFY_MAX)
-            kept.append(tuple(x in line for x in ("新闻新闻", "的日子", "满足条件：", "$214.14", "+0.8%", "正常")))
+            kept.append(tuple(x in line for x in ("新闻新闻", "满足条件：", "$214.14", "+0.8%", "正常")))
             self.assertTrue(("满足条件：" in line) != ("还有条件满足，见快照" in line))            # never in silence
-        self.assertEqual(kept[0], (True,) * 6)
-        self.assertEqual(kept[-1], (False,) * 5 + (True,))
+        self.assertEqual(kept[0], (True,) * 5)
+        self.assertEqual(kept[-1], (False,) * 4 + (True,))
         for shorter, longer in zip(kept[1:], kept):                 # what is gone stays gone as stocks are added
-            self.assertTrue(all(a <= b for a, b in zip(shorter[1:], longer[1:])))     # but the news can come back once the ranks are gone
+            self.assertTrue(all(a <= b for a, b in zip(shorter[1:], longer[1:])))     # but the news can come back once the old conditions are gone
         for row in kept:                                            # and it goes in this order
             self.assertEqual(list(row[1:]), sorted(row[1:]))
 
@@ -668,10 +681,17 @@ class Message(Case):
         line = sn.compose([dict(self.ONE, ticker=f"AA{i}", chg="-10.3%", new=new) for i in range(4)])
         self.assertEqual((line.count("$214.14 -10.3%"), line.count("刚满足"), line.endswith("还有条件满足，见快照")), (4, 0, True))
 
-    def test_news_comes_back_when_the_ranks_make_room_for_it(self):
-        stocks = [dict(self.ONE, ticker=f"AA{i}", moved="结论从正常变为偏低", news=["新闻" * 8]) for i in range(4)]
-        line = sn.compose(stocks)
-        self.assertEqual(("的日子" in line, line.count("新闻新闻新闻") > 0), (False, True))
+    def test_the_ranks_come_after_the_phone_message_whatever_its_length(self):
+        stocks = [dict(self.ONE, ticker=f"AA{i}", band="low" if i == 7 else "normal", news=["新闻" * 20]) for i in range(8)]
+        text = sn.notification(stocks + [{"kind": "problem", "ticker": "AAP", "text": "这次的快照没写成"}])
+        phone, _, *ranks = text.split("\n")
+        self.assertLessEqual(len(phone), sn.NOTIFY_MAX)
+        self.assertNotIn("的日子", phone)
+        self.assertEqual(ranks, [sn.RANKS, "AA7 比 56% 的日子贵"] + [f"AA{i} 比 56% 的日子贵" for i in range(7)])
+        self.assertNotIn("\n", sn.notification([dict(self.ONE, rank="")]))      # no verdict, no rank
+        self.assertIsNone(sn.notification([]))
+
+    def test_left_out_news_is_counted(self):
         self.assertIn("另有 2 条新闻，见快照", sn.compose([dict(self.ONE, news=["新闻" * 40, "新闻" * 40, "短"])]))
 
     def test_a_low_verdict_comes_first_and_a_stock_without_one_last(self):
