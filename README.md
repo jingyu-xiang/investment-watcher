@@ -37,7 +37,7 @@ News never changes the verdict. The AI model supplies the news, and a script sup
 
 **https://jingyu-xiang.github.io/investment-watcher/** shows the newest state of all stocks on one page: price, verdict, where each one stands against its own past two years, and the dates of the next 60 days. Each stock has a page with its latest snapshot and quarterly report. A switch changes everything between Chinese and English.
 
-It is a static page in [`docs/`](docs/) without a build step or a server, published for free by GitHub Pages. It has no data of its own: the browser reads the files under `research/` on `main`, when the page opens and every 5 minutes after that. So it is as new as the last run, up to 5 minutes later, and not a live price. To try a change, run `python3 -m http.server` in the repo's folder and open `http://localhost:8000/docs/`: there it reads the files of your copy.
+It is a static page in [`docs/`](docs/) without a build step or a server, published for free by GitHub Pages. It has no data of its own: the browser reads the files under `research/` on `main`, when the page opens and every 5 minutes after that. So it is as new as the last run, about 10 minutes later at most, and not a live price. A price or verdict that is older than the others, because a download failed, is shown with its own time or left out. To try a change, run `python3 -m http.server` in the repo's folder and open `http://localhost:8000/docs/`: there it reads the files of your copy.
 
 To set it up once: repository Settings, Pages, "Deploy from a branch", `main`, `/docs`.
 
@@ -55,7 +55,7 @@ Snapshots follow the price and the news. The quarterly report looks at the compa
 - The last five quarters side by side
 - Valuation next to similar companies, and how fast revenue would have to grow for today's price to make sense
 
-Each report has a Chinese version next to it, `<quarter end>.zh.md`. [`tools/report_zh.py`](tools/report_zh.py) translates the fixed wording and the numbers, the AI model the rest, and the same script checks that the figures and links are those of the English report.
+Each report has a Chinese version next to it, `<quarter end>.zh.md`. [`tools/report_zh.py`](tools/report_zh.py) translates the fixed wording and the numbers, the AI model the rest, and the same script checks that the same figures and links are in both. It can't check the meaning of the words.
 
 LOOK CLOSER means a fixed rule was triggered, not that something is wrong. The rules are constants at the top of [`tools/quarterly_report.py`](tools/quarterly_report.py).
 

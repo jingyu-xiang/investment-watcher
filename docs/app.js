@@ -1,6 +1,8 @@
 // The page has no data of its own. It reads what the routine writes to research/ on the main branch, each time it is opened
 // and every 5 minutes after that, so a new snapshot shows up without publishing the page again.
 import { el, markdown } from './markdown.js';
+import * as rules from './rules.js';
+import { WORDS } from './words.js';
 
 const REPO = 'jingyu-xiang/investment-watcher';
 const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
@@ -9,61 +11,6 @@ const BLOB = `https://github.com/${REPO}/blob/main/`;
 const TREE = `https://github.com/${REPO}/tree/main/`;
 const REFRESH = 5 * 60 * 1000;
 
-// Everything the page itself says. The names of the verdicts and the checks are those of tools/snapshot.py; tests/test_website.py
-// compares them.
-const WORDS = {
-  zh: {
-    title: '观察名单', other: 'English', switchTo: '切换到英文',
-    band: { low: '偏低', normal: '正常', high: '偏高' },
-    checks: {
-      'where the profit comes from': '利润是不是主业赚的',
-      'where the growth comes from': '增长有多少是收购来的',
-      'cash behind the profit': '利润有没有变成现金',
-      'cash left over': '投资和股权激励之后还剩多少现金',
-      'unpaid sales': '客户还没付的钱',
-      'customer concentration': '客户集中度',
-      'new shares': '股数增加了多少',
-      'promised payments': '答应要付的钱多不多',
-    },
-    status: { OK: '正常', 'LOOK CLOSER': '要细看', 'NOT CHECKED': '还没检查' },
-    cheapest: '两年里最便宜', dearest: '两年里最贵', dearer: n => `比 ${n}% 的日子贵`, cheaper: n => `比 ${n}% 的日子便宜`,
-    lowConfidence: '把握低', nearEdge: '接近分界', comma: '，', and: '、',
-    day: (m, d) => d ? `${m} 月 ${d} 日` : `${m} 月`, close: d => `${d}收盘`, live: (d, time) => `${d} ${time} 盘中`,
-    prices: when => `股价：${when}。`, lastRun: (d, time) => `最近一次快照：${d} ${time}（多伦多时间）。`, schedule: '交易日 9:30、12:30、14:30、15:30 各更新一次。',
-    heads: ['股票', '股价', '近一年'], scale: ['便宜', '和自己过去两年比', '贵'], ranked: said => `和自己过去两年比，${said}`,
-    unread: '这只没有读到，稍后会再试', noPrice: '没有股价', noVerdict: '数据不足，无法判断', noSnapshotYet: '还没有快照，下一个交易日才有结论',
-    conditions: '你的条件', met: (n, all) => `满足 ${n} / ${all}`,
-    coming: '接下来 60 天', market: '大盘', open: '未确认', source: '来源',
-    year: '近一年收盘价', highest: '最高', lowest: '最低', keys: (lo, hi) => `近一年收盘价，最低 ${lo}，最高 ${hi}。用左右方向键看每一天`,
-    back: '← 观察名单', content: '内容', snapshot: '快照', report: '财报分析',
-    noSnapshot: '还没有快照。加入名单后的第一个交易日会写第一份。财报分析已经可以看了。', snapshotUnread: '这份快照没有读到，几分钟后再试。',
-    snapshotSource: '这份快照的原文（中英文）', olderSnapshots: '以前的快照', noReport: '还没有财报分析。', onlyEnglish: '这份分析的中文版还没有写好，下面是英文原文。', reportSource: '这份分析在 GitHub 上的原文',
-    loading: '正在读取最新数据…', failed: '没有读到数据，可能是网络或 GitHub 暂时有问题。', again: '再试一次',
-    advice: '这是信息，不是投资建议。结论只和这只股票自己的过去两年比，不预测涨跌。新闻由 AI 整理，可能有错，请以原文为准。',
-    from: '股价来自雅虎财经，公司数据来自美国证监会（SEC）。', github: '数据和代码在 GitHub',
-  },
-  en: {
-    title: 'Watchlist', other: '中文', switchTo: 'Switch to Chinese',
-    band: { low: 'low', normal: 'normal', high: 'high' },
-    checks: {},
-    status: { OK: 'OK', 'LOOK CLOSER': 'Look closer', 'NOT CHECKED': 'Not checked' },
-    cheapest: 'cheapest in two years', dearest: 'most expensive in two years', dearer: n => `more expensive than on ${n}% of days`, cheaper: n => `cheaper than on ${n}% of days`,
-    lowConfidence: 'low confidence', nearEdge: 'close to a limit', comma: ', ', and: ', ',
-    day: (m, d) => ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1] + (d ? ` ${d}` : ''), close: d => `${d} close`, live: (d, time) => `${d} ${time}, market open`,
-    prices: when => `Prices: ${when}. `, lastRun: (d, time) => `Last snapshot: ${d} ${time}, Toronto time. `, schedule: 'Updated on trading days at 9:30, 12:30, 14:30 and 15:30.',
-    heads: ['Stock', 'Price', 'Past year'], scale: ['Cheap', 'Against its own past two years', 'Expensive'], ranked: said => `Against its own past two years: ${said}`,
-    unread: "Couldn't be loaded; will try again", noPrice: 'No price', noVerdict: 'Not enough data for a verdict', noSnapshotYet: 'No snapshot yet; the verdict comes on the next trading day',
-    conditions: 'Your conditions', met: (n, all) => `${n} of ${all} met`,
-    coming: 'The next 60 days', market: 'Market', open: 'not confirmed', source: 'source',
-    year: 'Closing price, past year', highest: 'High', lowest: 'Low', keys: (lo, hi) => `Closing price over the past year, lowest ${lo}, highest ${hi}. Use the left and right arrow keys to read each day`,
-    back: '← Watchlist', content: 'Content', snapshot: 'Snapshot', report: 'Quarterly report',
-    noSnapshot: 'No snapshot yet. The first one comes on the first trading day after the stock was added. The quarterly report is ready.', snapshotUnread: "This snapshot couldn't be loaded. Try again in a few minutes.",
-    snapshotSource: 'This snapshot on GitHub, in both languages', olderSnapshots: 'Older snapshots', noReport: 'No quarterly report yet.', onlyEnglish: '', reportSource: 'This report on GitHub',
-    loading: 'Loading the latest data…', failed: "The data couldn't be loaded. The network or GitHub may have a problem.", again: 'Try again',
-    advice: "Information, not investment advice. The verdict compares a stock only with its own past two years and doesn't predict its price. An AI model collects the news and can be wrong: check the source.",
-    from: 'Prices come from Yahoo Finance, company figures from the SEC.', github: 'Data and code on GitHub',
-  },
-};
 const saved = () => { try { return localStorage.getItem('language'); } catch { return null; } }; // blocked storage: Chinese
 let lang = saved() === 'en' ? 'en' : 'zh';
 let T = WORDS[lang];
@@ -90,9 +37,11 @@ async function loadStock(slug) {
     `technicals/${safe}_technicals_latest.json`, `technicals/${safe}_price_level_latest.json`,
     'technicals/conditions_state.json', 'technicals/snapshot_state.json', 'dates.json', 'filing_notes.json',
   ].map(f => read(dir + f)));
+  // Only the snapshot says that a low price may have a reason.
+  const low = level?.band === 'low' && state?.latest ? await read(`${dir}snapshots/${state.latest.file}`, 'text') : null;
   return {
-    slug, dir, name: config.name, ticker: config.underlying, tech, level, conditions,
-    snapshot: state?.latest ?? null, dates: dates?.dates ?? [],
+    slug, dir, name: config.name, ticker: config.underlying, tech, level, conditions: rules.conditionsNow(conditions, tech),
+    cheapForAReason: low?.includes('\n> 便宜可能有原因') ?? false, snapshot: state?.latest ?? null, dates: dates?.dates ?? [],
     quarters: Object.keys(filings?.quarters ?? {}).sort().reverse(),
   };
 }
@@ -108,24 +57,24 @@ const usd = v => 'US$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, m
 const day = iso => { const [, m, d] = iso.split('-'); return T.day(+m, d && +d); };
 const torontoToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto' }).format(new Date());
 
-/** Same rounding as day_share() in tools/price_level.py, and in Chinese the same words as rank_zh() in tools/snapshot.py. */
-function rank(p) {
-  if (p === 0) return T.cheapest;
-  if (p === 1) return T.dearest;
-  const share = v => Math.min(99, Math.max(1, Math.round(100 * v)));
-  return p >= 0.5 ? T.dearer(share(p)) : T.cheaper(share(1 - p));
-}
+const rank = p => rules.rank(p, T);
 
 function change(pct) {
-  const shown = Math.abs(pct).toFixed(1);
-  const way = shown === '0.0' ? 'flat' : pct > 0 ? 'up' : 'down';
-  return el('span', { class: `change ${way}` }, { up: '▲ +', down: '▼ -', flat: '' }[way] + shown + '%');
+  const { way, text } = rules.change(pct);
+  return el('span', { class: `change ${way}` }, text);
 }
 
 const priceTime = t => t.last_bar_is_partial ? T.live(day(t.last_bar_date), t.generated_at.slice(11, 16)) : T.close(day(t.last_bar_date));
 
-function marks(level) {
-  return [level.low_confidence && T.lowConfidence, level.near_edge && T.nearEdge].filter(Boolean).join(T.comma);
+/** The verdict, its rank and what weakens it, or why there is none. With lastRun, its time is only given if it is from a run before that. */
+function verdict(s, lastRun) {
+  const { level, tech } = s, age = rules.verdictAge(level, tech);
+  if (!age) return el('span', { class: 'none' }, level ? T.noVerdict : T.noSnapshotYet);
+  const when = day(level.date);
+  if (age === 'old') return el('span', { class: 'none' }, T.oldVerdict(when));
+  const marks = [level.low_confidence && T.lowConfidence, s.cheapForAReason && T.cheapMark, level.near_edge && T.nearEdge,
+    age === 'earlier' && rules.fromAnEarlierRun(level, lastRun) && T.computed(level.partial ? `${when} ${level.generated_at.slice(11, 16)}` : T.close(when))].filter(Boolean).join(T.comma);
+  return el('span', { class: 'said' }, el('strong', { class: `band ${level.band}` }, T.band[level.band]), el('span', {}, rank(level.pct['2y'])), marks && el('small', {}, marks));
 }
 
 // ---------------------------------------------------------------- pictures
@@ -198,48 +147,37 @@ function chart(bars) {
 
 // ---------------------------------------------------------------- the list
 
-function row(s) {
+function row(s, top, lastRun) {
   if (s.error) return el('li', {}, el('div', { class: 'row' }, el('span', { class: 'who' }, el('strong', {}, s.slug)), el('span', { class: 'none' }, T.unread)));
   const { tech, level, conditions } = s;
-  const ranked = level?.band && level.pct['2y'] != null;
+  const fits = ['same', 'earlier'].includes(rules.verdictAge(level, tech));
   return el('li', {}, el('a', { class: 'row', href: `#/${s.slug}` },
     el('span', { class: 'who' }, el('strong', {}, s.ticker), el('small', {}, s.name)),
-    tech ? el('span', { class: 'price' }, el('strong', {}, usd(tech.live_price)), change(tech.last.chg_pct)) : el('span', { class: 'price' }, T.noPrice),
-    tech ? spark(tech.chart) : el('span'),
-    ranked
-      ? el('span', { class: 'rank' }, el('span', { class: 'said' }, el('strong', { class: `band ${level.band}` }, T.band[level.band]), el('span', {}, rank(level.pct['2y'])), marks(level) && el('small', {}, marks(level))), rail(level))
-      : el('span', { class: 'none' }, level ? T.noVerdict : T.noSnapshotYet),
-    el('span', { class: 'met' }, conditions ? [el('small', {}, T.conditions), T.met(conditions.met_count, conditions.total)] : '')));
+    tech ? el('span', { class: 'price' }, el('strong', {}, usd(tech.live_price)), change(tech.last.chg_pct), rules.behind(tech, top) && el('small', { class: 'late' }, priceTime(tech))) : el('span', { class: 'price' }, T.noPrice),
+    tech ? spark(rules.pastYear(tech.chart)) : el('span'),
+    fits ? el('span', { class: 'rank' }, verdict(s, lastRun), rail(level)) : verdict(s),
+    el('span', { class: 'met' }, conditions ? [el('small', {}, T.conditions), T.met(conditions.met_count, conditions.total)] : level ? [el('small', {}, T.conditions), T.noConditions] : '')));
 }
 
-/** The dates of all stocks in one list; the Fed's is in every stock's file but appears once. */
 function coming(all) {
-  const today = torontoToday(), limit = new Date(Date.parse(today) + 60 * 864e5).toISOString().slice(0, 10);
-  const found = new Map();
-  for (const s of all) for (const d of s.dates ?? []) {
-    if (d.date < today.slice(0, d.date.length) || d.date > limit) continue;
-    const key = d.date + d.zh, seen = found.get(key);
-    if (seen) seen.tickers.push(s.ticker); else found.set(key, { ...d, tickers: [s.ticker] });
-  }
-  const list = [...found.values()].sort((a, b) => a.date.padEnd(10, '~') < b.date.padEnd(10, '~') ? -1 : 1);
+  const list = rules.coming(all, torontoToday());
   if (!list.length) return null;
-  const count = all.filter(s => !s.error).length;
   return el('section', { class: 'coming' }, el('h2', {}, T.coming), el('ol', {}, list.map(d => el('li', {},
     el('time', { datetime: d.date }, day(d.date)),
-    el('span', { class: 'tick' }, d.tickers.length > 1 && d.tickers.length >= count - 1 ? T.market : d.tickers.join(T.and)),
+    el('span', { class: 'tick' }, d.market ? T.market : d.tickers.join(T.and)),
     el('span', {}, d[lang], !d.confirmed && el('small', {}, T.open), ' ', /^https?:\/\//.test(d.source) && el('a', { href: d.source, target: '_blank', rel: 'noopener noreferrer' }, T.source))))));
 }
 
 function overview(all) {
   const runs = all.map(s => s.snapshot?.run).filter(Boolean).sort();
-  const techs = all.map(s => s.tech).filter(Boolean).sort((a, b) => a.generated_at < b.generated_at ? -1 : 1);
+  const techs = all.map(s => s.tech).filter(Boolean), top = techs.length ? rules.newest(techs) : null;
   const last = runs.at(-1);
   document.title = T.title;
   return [
     el('header', { class: 'top' }, el('h1', {}, T.title), el('p', {},
-      techs.length ? T.prices(priceTime(techs.at(-1))) : '', last ? T.lastRun(day(last.slice(0, 10)), last.slice(11, 16)) : '', T.schedule)),
+      top ? T.prices(priceTime(top)) : '', last ? T.lastRun(day(last.slice(0, 10)), last.slice(11, 16)) : '', T.schedule), el('p', {}, T.measure)),
     el('div', { class: 'heads', 'aria-hidden': 'true' }, T.heads.map(h => el('span', {}, h)), el('span', { class: 'scale' }, T.scale.map(h => el('span', {}, h))), el('span')),
-    el('ul', { class: 'list' }, all.map(row)),
+    el('ul', { class: 'list' }, all.map(s => row(s, top, last))),
     coming(all),
   ];
 }
@@ -293,7 +231,7 @@ const body = text => text.trim().replace(/^# .*\n/, '');
 const source = (path, text) => el('a', { href: (path.endsWith('.md') ? BLOB : TREE) + path, target: '_blank', rel: 'noopener noreferrer' }, text);
 
 async function detail(s, tab) {
-  const { tech, level } = s;
+  const { tech } = s;
   document.title = `${s.ticker} · ${T.title}`;
   const content = await (tab === 'report' ? reportView(s) : snapshotView(s));
   const link = (key, text, href) => el('a', { href, 'aria-current': tab === key ? 'page' : null }, text);
@@ -301,10 +239,10 @@ async function detail(s, tab) {
     el('nav', { class: 'back' }, el('a', { href: '#/' }, T.back)),
     el('header', { class: 'stock' },
       el('div', {}, el('h1', {}, s.ticker, el('small', {}, s.name)),
-        level?.band && el('p', { class: 'said' }, el('strong', { class: `band ${level.band}` }, T.band[level.band]), level.pct['2y'] != null && el('span', {}, rank(level.pct['2y'])), marks(level) && el('small', {}, marks(level)))),
+        el('p', {}, verdict(s))),
       tech && el('div', { class: 'price' }, el('strong', {}, usd(tech.live_price)), change(tech.last.chg_pct), el('small', {}, priceTime(tech)))),
-    tech && chart(tech.chart),
-    el('nav', { class: 'tabs', 'aria-label': T.content }, link('snapshot', s.snapshot ? `${T.snapshot} ${s.snapshot.date.slice(5)} ${s.snapshot.time}` : T.snapshot, `#/${s.slug}`), link('report', T.report, `#/${s.slug}/report`)),
+    tech && chart(rules.pastYear(tech.chart)),
+    el('nav', { class: 'tabs', 'aria-label': T.content }, link('snapshot', s.snapshot ? `${T.snapshot} ${s.snapshot.date.slice(5)} ${s.snapshot.time ?? T.atClose}` : T.snapshot, `#/${s.slug}`), link('report', T.report, `#/${s.slug}/report`)),
     el('article', {}, content),
   ];
 }

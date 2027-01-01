@@ -3,7 +3,8 @@
 
 Most of a report is fixed wording and numbers, and this script translates those. What is particular to a company, such as what
 a one-off item was, it leaves for a person or the AI model to translate. Then it checks the result line by line: the script's
-part must be unchanged, and the translated part must have the same figures and links as the English.
+part must be unchanged, and the translated part must have the same figures and links as the English. It can't tell whether the
+words say the same: a rise that became a fall, or the years changed round. Only reading it again does.
 
   python3 -I tools/report_zh.py --draft tesla    writes the draft; each piece to translate is marked 【译：the English text】
   python3 -I tools/report_zh.py --check tesla    says what is still missing or doesn't match
@@ -89,7 +90,7 @@ CELLS = {
     "Stock pay": "股权激励", "Item": "项目", "Value": "数值", "Shares": "股数", "Market value": "总市值", "Debt / cash and short-term investments": "债务 / 现金和短期投资",
     "Enterprise value (EV)": "企业价值（EV，市值加债务减现金）", "Revenue, last 4 quarters": "近四季营收", "Operating margin, last 4 quarters": "近四季营业利润率", "Free cash flow, last 4 quarters": "近四季自由现金流",
     "Company": "公司", "EV": "企业价值（EV）", "EV / last-4-quarter revenue": "EV ÷ 近四季营收", "Latest quarter revenue growth": "最近一季营收同比", "Latest quarter": "最近一季截至",
-    "Discount rate": "折现率", "later": "更晚", "out of range": "超出范围", "n/a": "无", "Product": "产品", "Products": "产品", "Service": "服务", "Services": "服务", "Subscription": "订阅",
+    "Discount rate": "折现率（你要求的每年回报）", "later": "更晚", "out of range": "超出范围", "n/a": "没有数据", "Product": "产品", "Products": "产品", "Service": "服务", "Services": "服务", "Subscription": "订阅",
 }
 USD = r"-?US\$[\d,.]+[BM]?"
 PCT = r"[+-]?[\d,.]+%"
@@ -122,7 +123,7 @@ def shares(text: str) -> str:
 def change(text: str) -> str:
     words = {"from a loss to a profit": "由亏转盈", "from a profit to a loss": "由盈转亏", "a loss in both": "两次都亏损"}
     times = re.fullmatch(r"(\d+) times as much", text)
-    return f"是它的 {times[1]} 倍" if times else words.get(text, text)
+    return f"现在是一年前的 {times[1]} 倍" if times else words.get(text, text)
 
 
 def names(text: str) -> str:
@@ -195,8 +196,8 @@ SENTENCES = [rule(*r) for r in [
     ("The profit includes {u} from outside the main business, before tax, such as interest and gains on shares it owns.", "利润里有 {}来自主业以外（税前），比如利息和持股的增值。"),
     ("The profit includes {u} of tax credits.", "利润里有 {}是退税或抵税。"),
     ("Such amounts often aren't cash.", "这些钱往往不是现金。"),
-    ("The main business earned {u} before tax, so a price-to-earnings ratio based on this profit makes the stock look cheaper than its business is.", "主业税前赚了 {}，所以用这个利润算市盈率，股票会显得比实际便宜。"),
-    ("The main business lost {u} before tax, so a price-to-earnings ratio based on this profit makes the stock look cheaper than its business is.", "主业税前亏了 {}，所以用这个利润算市盈率，股票会显得比实际便宜。"),
+    ("The main business earned {u} before tax, so a price-to-earnings ratio based on this profit makes the stock look cheaper than its business is.", "主业税前只赚了 {}，所以如果用上面的总利润来算市盈率（股价 ÷ 每股利润），股票会显得比实际便宜。"),
+    ("The main business lost {u} before tax, so a price-to-earnings ratio based on this profit makes the stock look cheaper than its business is.", "主业税前其实亏了 {}，所以如果用上面的总利润来算市盈率（股价 ÷ 每股利润），股票会显得比实际便宜。"),
     ("The SEC data has no profit or cash flow for one of the last four quarters.", "SEC 的数据缺近四季中某一季的利润或现金流。"),
     ("Last four quarters: {u} from operations, minus {u} invested, minus {u} of stock pay, leaves {u}.", "近四季：经营带来 {}，减去投资 {}，再减去股权激励 {}，剩下 {}。"),
     ("Free cash flow, before stock pay, was negative in {q} ({a}).", "{}的自由现金流（还没减股权激励）是负的（{}）。"),
@@ -236,12 +237,12 @@ WHOLE = [rule(*r) for r in [
      "起点：公司给 {0} 年营收预期的中间值（{1}）。自由现金流占营收的比例用 {3} 年从现在的 {2} 变到表里的水平；算 {4} 年，之后每年增长 {5}。"),
     ("- {n} revenue guidance: {u} to {u} {l}.", "- 公司对 {} 年的营收预期：{}到 {}{}。"),
     ("The market value is counted with the diluted average, {s} shares: the count on the report's first page has shares that nobody has earned yet.",
-     "总市值按摊薄后的平均股数算，{}股：报告首页的股数里，有一些还没有人真正拿到。"),
+     "总市值按平均股数算，并把以后可能增加的股票也算上，是 {}股：报告首页的股数里，有一些还没有人真正拿到。"),
     ("- Fiscal {n} revenue guidance: {u} to {u} {l}.", "- 公司对 {} 财年的营收预期：{}到 {}{}。"),
 ]]
 CELL_RULES = [rule(*r) for r in [
-    ("Quarter to {d}", "截至 {} 的一季"), ("FCF margin {p}", "自由现金流率 {}"), ("{p} a year (year-{n} revenue {u})", "每年 {}（第 {} 年营收 {}）"), ("{u} ({p} of revenue)", "{}（占营收 {}）"),
-    ("{u} / {u}", "{} / {}"), ("{u} (latest quarter {u}, {p} y/y)", "{}（最近一季 {}，同比 {}）"), ("{s} ({s} diluted, latest quarter average)", "{}股（最近一季摊薄后平均 {}股）"), ("{s}", "{}股"),
+    ("Quarter to {d}", "截至 {} 的一季"), ("FCF margin {p}", "自由现金流占营收 {}"), ("{p} a year (year-{n} revenue {u})", "每年 {}（第 {} 年营收 {}）"), ("{u} ({p} of revenue)", "{}（占营收 {}）"),
+    ("{u} / {u}", "{} / {}"), ("{u} (latest quarter {u}, {p} y/y)", "{}（最近一季 {}，同比 {}）"), ("{s} ({s} diluted, latest quarter average)", "{}股（把以后可能增加的股票也算上，最近一季平均 {}股）"), ("{s}", "{}股"),
     ("{d} (what is left of it)", "{}（这一年剩下的部分）"), ("{n}x", "{} 倍"), ("Year to", "截至"), ("Fiscal year to", "财年截至"), ("n/a / {u}", "没有数据 / {}"), ("To be paid in it", "这一年要付"), ("To be paid in it, as of {d}", "这一年要付（{} 的数字）"),
 ]]
 DCF_START = ("How to read the reverse DCF: it doesn't say what the stock is worth. It shows how fast revenue would have to grow, every year, for today's price to make sense. "
@@ -316,7 +317,7 @@ def pieces(line: str) -> list[str]:
         return ["### " + CHECKS[line[4:]]]
     m = re.fullmatch(rf"From the \[(10-[QK]\S*) filed ({DAY})\]\(({URL})\)\. Information about the company, not a recommendation\.", line)
     if m:
-        return [f"根据 {m[2]} 提交的 [{m[1]} 报告]({m[3]})。这是公司的信息，不是投资建议。"]
+        return [f"根据 {m[2]} 提交的 [{m[1]} {"年报" if m[1].startswith("10-K") else "季报"}]({m[3]})。这是公司的信息，不是投资建议。"]
     m = re.fullmatch(r"\*\*(\d+) of (\d+) checks need a closer look(?:: (.+?))?\.\*\*(?: Not checked: (.+)\.)?", line)
     if m:
         listed = ["、".join(SHORT[x] for x in g.split(", ")) if g else "" for g in (m[3], m[4])]
@@ -347,13 +348,17 @@ def figures(text: str) -> dict[str, set]:
     text = re.sub(URL, "", text)
     # "US$43 and US$29 billion": the unit belongs to both
     text = re.sub(r"([\d.,]*\d)( and | to | or |-)((?:US\$)?[\d.,]*\d) (trillion|billion|million)\b", r"\1 \4\2\3 \4", text)
-    found = {"links": links, "percentages": set(), "numbers": set()}
+    found = {"links": links, "percentages": set(), "numbers": set(), "order": [], "small": set()}
     for m in re.finditer(r"(\d[\d,]*(?:\.\d+)?)(%| ?(?:trillion|billion|million|thousand|[BM]\b|万亿|亿|万|千))?", text):
         v, unit = Decimal(m[1].replace(",", "")), (m[2] or "").strip()
         if unit == "%":
             found["percentages"].add(v.normalize())
+            found["order"].append(v.normalize())
         elif (v := v * UNITS[unit]) > 12 or v != int(v):
             found["numbers"].add(v.normalize())
+            found["order"].append(v.normalize())
+        elif not re.match(r"-[KQ]\b", text[m.end():]):
+            found["small"].add(v)
     return found
 
 
@@ -375,8 +380,16 @@ def problems(english: str, chinese: str) -> list[str]:
             out.append(f"line {n}: there is still English in it: {b[:80]}")
         for free, text in zip([p for p in parts if isinstance(p, Free)], m.groups()):
             have, want = figures(text), figures(free)
-            out += [f"line {n}: {k} differ. English {_show(want[k])}, Chinese {_show(have[k])}" for k in want if have[k] != want[k]]
+            out += [f"line {n}: {k} differ. English {_show(want[k])}, Chinese {_show(have[k])}" for k in ("links", "percentages", "numbers") if have[k] != want[k]]
+            if want["small"] - have["small"]:
+                out.append(f"line {n}: missing in Chinese: {_show(want['small'] - have['small'])}")
     return out
+
+
+def reread(english: str, chinese: str) -> list[str]:
+    """Lines whose figures come in another order than in English. That can be good Chinese, or two figures changed places."""
+    return [f"line {n}: {b}" for n, (a, b) in enumerate(zip(english.split("\n"), chinese.split("\n")), 1)
+            if any(isinstance(p, Free) for p in pieces(a)) and figures(a)["order"] != figures(b)["order"]]
 
 
 def _show(values) -> str:
@@ -426,6 +439,8 @@ def main() -> None:
         found = problems(en.read_text(encoding="utf-8"), zh.read_text(encoding="utf-8")) if zh.exists() else ["there is no Chinese version"]
         bad += len(found)
         print(f"{'OK' if not found else 'WRONG'} {zh.as_posix()}" + "".join(f"\n  {p}" for p in found))
+        if not found:
+            print("".join(f"  READ AGAIN, the figures are in another order than in English: {x}\n" for x in reread(en.read_text(encoding="utf-8"), zh.read_text(encoding="utf-8"))), end="")
     if bad:
         raise SystemExit(1)
 

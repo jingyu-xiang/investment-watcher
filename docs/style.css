@@ -34,7 +34,8 @@ footer p { margin: 0 0 4px; }
 
 /* the list */
 .top h1 { font-size: 30px; margin: 0 0 4px; }
-.top p { margin: 0 0 28px; color: var(--soft); font-size: 14px; }
+.top p { margin: 0 0 6px; color: var(--soft); font-size: 14px; max-width: 62em; }
+.top { margin-bottom: 28px; }
 .heads, .row { display: grid; grid-template-columns: 150px 130px 120px minmax(240px, 1fr) 100px; gap: 24px; align-items: center; padding: 0 20px; }
 .heads { font-size: 13px; color: var(--soft); padding-bottom: 8px; }
 .scale { display: flex; justify-content: space-between; }
@@ -47,6 +48,7 @@ a.row:focus-visible { outline-offset: -3px; }
 .who strong { font-size: 18px; line-height: 1.3; }
 .price strong { font-size: 17px; }
 .change { font-size: 14px; white-space: nowrap; }
+.late { color: var(--high-ink); }
 .up { color: var(--up); } .down { color: var(--down); } .flat { color: var(--soft); }
 .spark { width: 120px; height: 36px; overflow: visible; }
 .spark path, .plot path { fill: none; stroke: var(--soft); stroke-width: 1.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
@@ -77,7 +79,7 @@ a.row:focus-visible { outline-offset: -3px; }
 .stock { margin-top: 4px; display: flex; justify-content: space-between; align-items: flex-start; gap: 16px 32px; flex-wrap: wrap; }
 .stock h1 { font-size: 30px; margin: 0; }
 .stock h1 small { font-size: 17px; margin-left: 12px; }
-.stock .said { margin: 4px 0 0; }
+.stock h1 + p { margin: 4px 0 0; }
 .stock .price { text-align: right; }
 .stock .price strong { font-size: 26px; line-height: 1.5; margin-right: 10px; }
 .stock .price small { display: block; }
@@ -122,7 +124,7 @@ table.wide td { white-space: nowrap; }
   main { padding-top: 24px; }
   #language { top: 20px; right: 16px; }
   main, footer { padding-left: 16px; padding-right: 16px; }
-  .heads { display: none; }
+  .heads { display: block; } .heads > :not(.scale) { display: none; }
   .row { grid-template-columns: 1fr auto; gap: 10px 16px; padding: 16px; }
   .row .price { text-align: right; }
   .row .spark { display: none; }
@@ -139,5 +141,6 @@ table.wide td { white-space: nowrap; }
   table.narrow tr + tr { border-top: 0; }
   table.narrow td { border: 0; padding: 2px 0; }
   table.narrow td:empty { display: none; }
+  table.compare td:not(:first-child)::before { content: attr(data-label) "  "; color: var(--soft); font-size: 13px; }
   .chart { padding: 14px; } .plot { height: 170px; }
 }

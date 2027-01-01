@@ -32,7 +32,7 @@ function table(rows, link) {
   const wide = head.length > 3;
   const body = rows.slice(2).map(r => el('tr', {}, cells(r).map((c, i) => el('td', { 'data-label': head[i] }, inline(c, link)))));
   return el('div', wide ? { class: 'scroll', tabindex: 0, role: 'region', 'aria-label': head.join('、') } : {},
-    el('table', { class: wide ? 'wide' : 'narrow' }, el('thead', {}, el('tr', {}, head.map(h => el('th', { scope: 'col' }, inline(h, link))))), el('tbody', {}, body)));
+    el('table', { class: wide ? 'wide' : head.length === 3 && !head[0] ? 'narrow compare' : 'narrow' }, el('thead', {}, el('tr', {}, head.map(h => el('th', { scope: 'col' }, inline(h, link))))), el('tbody', {}, body)));
 }
 
 /** `link` turns an address in the text into the one to use, or null for plain text. */

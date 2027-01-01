@@ -23,7 +23,8 @@ class NumbersTest(unittest.TestCase):
     def test_the_same_figures_in_both_languages(self):
         for en, text in (("It paid US$29.5 billion, 245% more", "它花了 295 亿美元，多 245%"), ("up to US$43 and US$29 billion", "上限是 430 亿和 290 亿美元"),
                          ("112 million shares in February 2026", "2026 年 2 月 1.12 亿股"), ("486,532 cars", "486,532 辆车")):
-            self.assertEqual(zh.figures(en), zh.figures(text))
+            for key in ("links", "percentages", "numbers"):
+                self.assertEqual(zh.figures(en)[key], zh.figures(text)[key])
         self.assertNotEqual(zh.figures("US$29.5 billion"), zh.figures("29.5 亿美元"))
         self.assertNotEqual(zh.figures("fell 14%"), zh.figures("下降 1.4%"))
 
@@ -68,6 +69,13 @@ class CheckTest(unittest.TestCase):
         self.assertIn("still English", self.said(f"买什么：Chips for the cars 74 亿美元，到 2031 年。（[来源]({URL})）"))
         self.assertIn("script's part was changed", self.said("买什么：芯片，74 亿美元，大多到 2031 年。（[来源](https://example.com)）"))
         self.assertIn("lines, but the English", self.said("买什么：\n\n芯片"))
+
+    def test_small_numbers_and_the_order(self):
+        en = f"What for: 2 plants, US$36 million now and US$11 million later. ([source]({URL}))"
+        good, swapped, three = (f"买什么：{x}（[来源]({URL})）" for x in ("2 座工厂，现在 3,600 万美元，以后 1,100 万美元。", "2 座工厂，现在 1,100 万美元，以后 3,600 万美元。", "3 座工厂，现在 3,600 万美元，以后 1,100 万美元。"))
+        self.assertEqual((zh.problems(en, good), zh.reread(en, good)), ([], []))
+        self.assertEqual(len(zh.reread(en, swapped)), 1)
+        self.assertIn("missing in Chinese: 2", zh.problems(en, three)[0])
 
     def test_a_draft_does_not_replace_a_translation(self):
         with tempfile.TemporaryDirectory() as tmp:
