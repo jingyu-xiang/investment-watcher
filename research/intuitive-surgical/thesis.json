@@ -1,0 +1,27 @@
+{
+  "note": "Why the owner is interested in this stock, and what would prove each reason wrong. The snapshots show these points next to the news. Only the owner changes this file. Set status to \"final\" to drop the word \"draft\" from the snapshots.",
+  "status": "draft",
+  "points": [
+    {
+      "id": 1,
+      "en": "Hospitals do more and more operations with its robots",
+      "zh": "医院用它的机器人做的手术越来越多",
+      "broken_if_en": "da Vinci operations worldwide grow less than 12% from a year earlier",
+      "broken_if_zh": "全球达芬奇手术量同比增长低于 12%"
+    },
+    {
+      "id": 2,
+      "en": "New rivals such as Medtronic's Hugo don't take its US hospitals away",
+      "zh": "美敦力 Hugo 等新对手抢不走它的美国医院",
+      "broken_if_en": "da Vinci operations in the US grow less than 8% from a year earlier",
+      "broken_if_zh": "美国达芬奇手术量同比增长低于 8%"
+    },
+    {
+      "id": 3,
+      "en": "Cheaper instruments bring enough extra operations to make up for the lower price",
+      "zh": "器械降价后，多做的手术能补回少收的钱",
+      "broken_if_en": "revenue from instruments and accessories grows less than 10% from a year earlier",
+      "broken_if_zh": "器械和配件的营收同比增长低于 10%"
+    }
+  ]
+}

@@ -4,6 +4,7 @@
     {"slug": "bloom-energy", "enabled": true},
     {"slug": "palo-alto-networks", "enabled": true},
     {"slug": "alphabet", "enabled": true},
-    {"slug": "broadcom", "enabled": true}
+    {"slug": "broadcom", "enabled": true},
+    {"slug": "intuitive-surgical", "enabled": true}
   ]
 }

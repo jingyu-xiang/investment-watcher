@@ -1,0 +1,88 @@
+{
+  "name": "Intuitive Surgical",
+  "underlying": "ISRG",
+  "benchmarks": "SPY,QQQ",
+  "cdr_ticker": "ISRG",
+  "cdr_yahoo_symbol": "ISRG.TO",
+  "cdr_exchange": "TSX",
+  "cdr_name": "Intuitive Surgical CDR (CAD Hedged), issued by CIBC",
+  "cdr_listed": "2024-09-18 on Cboe Canada; moved to the TSX in December 2025 (Yahoo's ISRG.TO history starts 2025-12-22)",
+  "note": "The CDR tracks ISRG closely after a daily CAD hedge, so its moving-average picture mirrors ISRG's. To express an ISRG level in CDR terms, multiply it by (CDR price / ISRG price) taken at the same time. The CDR trades only during TSX hours (9:30-16:00 ET); on US holidays when the TSX is open it trades without a live ISRG price. The fiscal year is the calendar year. The company gives no revenue guidance, only the growth of da Vinci procedures, the gross margin and the growth of costs, so the growth that the price needs is counted from the last four quarters.",
+  "news": {
+    "company": "Intuitive Surgical (da Vinci and Ion robots)",
+    "example_searches": [
+      "Intuitive Surgical news <today's date>",
+      "da Vinci OR Hugo OR Ottava surgical robot FDA <month year>",
+      "why Intuitive Surgical stock moved <yesterday's and today's dates>"
+    ],
+    "material": [
+      "earnings, preliminary results, or a change in the expected growth of da Vinci procedures",
+      "approvals of Medtronic's Hugo, Johnson & Johnson's Ottava or another rival robot, and large hospital groups that choose one",
+      "approvals, recalls and safety warnings for da Vinci, Ion or their instruments",
+      "price cuts on instruments or robots, and tenders and price rules in China",
+      "court decisions and settlements about the repair of its instruments (the hospitals' class action, SIS, Restore Robotics)",
+      "tariffs on medical devices, robots, or goods from Mexico and Germany",
+      "changes in what Medicare or insurers pay hospitals, or in the number of operations, for example because of weight-loss drugs",
+      "buybacks and purchases of companies",
+      "executive changes",
+      "big moves in medical technology stocks that clearly moved ISRG"
+    ]
+  },
+  "fundamentals": {
+    "peers": [
+      "MDT",
+      "JNJ",
+      "SYK"
+    ],
+    "fcf_margins": [
+      0.2,
+      0.25,
+      0.3
+    ],
+    "discount_rates": [
+      0.08,
+      0.1,
+      0.12
+    ]
+  },
+  "conditions_note": "Drafted on 2026-12-31 after the owner's conditions for BE and PANW; the owner can change them. Only the one-day drop differs: 4%, because it has come about 7 times a year on ISRG since 2020, about as often as 10% on BE and 5% on PANW (see research/intuitive-surgical/entry-levels/README.md). To change the dip size, change only the number in \"k\" below. Report whether each is met; never turn them into a buy/sell recommendation. Evaluated by tools/conditions.py.",
+  "conditions": [
+    {
+      "id": "isrg_rsi_below_30",
+      "label": "ISRG RSI(14) below 30",
+      "short": "RSI<30",
+      "short_zh": "RSI 低于 30",
+      "type": "rsi_below",
+      "ticker": "ISRG",
+      "value": 30
+    },
+    {
+      "id": "isrg_drop_4pct",
+      "label": "ISRG one-day drop of 4% or more",
+      "short": "4% drop day",
+      "short_zh": "单日跌 4% 以上",
+      "type": "day_change_at_or_below",
+      "ticker": "ISRG",
+      "value": -4
+    },
+    {
+      "id": "isrg_cross_above_5d",
+      "label": "ISRG closes back above its 5-day average",
+      "short": "back above 5d avg",
+      "short_zh": "重新站上 5 日均线",
+      "type": "close_crosses_above_sma",
+      "ticker": "ISRG",
+      "sma": 5
+    },
+    {
+      "id": "isrg_dip_k_sigma",
+      "label": "ISRG trades {k} typical daily moves (1-sigma) below the previous close",
+      "short": "{k}-sigma dip",
+      "short_zh": "比前一天收盘低 {k} 个日常波动",
+      "type": "dip_below_prev_close",
+      "ticker": "ISRG",
+      "k": 1.5,
+      "cdr_ticker": "ISRG.TO"
+    }
+  ]
+}

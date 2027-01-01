@@ -1,0 +1,14 @@
+ISRG dip levels - anchored on last completed session: 2026-12-31 close US$430.44
+Typical daily move (1 sigma, last 252 sessions): 2.3% | CDR ISRG.TO C$22.10, ratio 0.05134 C$ per US$ of ISRG
+Chance figures = share of past sessions (2001-06-18 to 2026-12-31) when a level that deep was reached within N sessions; model = random-walk cross-check.
+
+  level         ISRG US$   CDR C$  below | reached within 10 / 20 / 60 sessions | model 20d | next session | if missed: price 20 sessions later (median)
+  0.5 sigma       425.50    21.85   1.1% |           80% / 85% / 90% |      91% |          46% |    +9.0%
+  1 sigma         420.56    21.59   2.3% |           63% / 72% / 82% |      82% |          19% |    +7.8%
+  1.5 sigma       415.62    21.34   3.4% |           49% / 61% / 74% |      73% |           9% |    +7.0%  <- your condition
+  2 sigma         410.69    21.09   4.6% |           37% / 50% / 67% |      65% |           4% |    +6.3%
+  3 sigma         400.81    20.58   6.9% |           21% / 35% / 54% |      49% |           1% |    +5.1%
+
+  Your dip rule (k=1.5) re-sets every session from the previous close, so it is met more often than a fixed level: on 9% of past sessions (about 2 a month), and at least once within 10 / 20 / 60 sessions in 48% / 66% / 91% of cases.
+
+Base rate (20-session window, unfilled orders bought at the market at the end): versus buying at the reference close, waiting for these levels was cheaper in 47-85% of cases, but cost +0.5% to +1.7% on average, because the missed rallies were bigger than the dips. This is information, not a recommendation.

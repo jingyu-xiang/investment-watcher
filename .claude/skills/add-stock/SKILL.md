@@ -70,6 +70,8 @@ What went wrong or nearly wrong with Alphabet, so look for it:
 - **What money is for**: a filing can name different purposes for different share sales. Quote the purpose of the one you write about.
 - **Several share classes**: the SEC's data may lack the count of all shares together for older years. `check` says so if the price-to-sales history has gaps, and `check_report.py` recomputes it: a WRONG rank means one of the two misses a report.
 - **Guarantees and loans to customers** (Broadcom) aren't in the table of commitments but in the text after it. For each, note the cap, what is in force now, when the peak comes, and what else the customer may draw: all of the paragraph, not only its first figure. They are an open matter, and a limit in the thesis has to allow for the peak that the filing expects already.
+- **Without a browser** (Intuitive Surgical): WebFetch stops before the discussion of results, in the 10-K and in the 10-Q. WebSearch limited to sec.gov, with the words of the sentence you need, quotes from it. What it doesn't quote stays NOT CHECKED. Dates in the files are Toronto's: a cloud session's clock is hours ahead in the evening.
+- **Shares that the SEC's data doesn't count**: Symbotic has most of its shares in classes that aren't traded, `check` counted only class A, and its price-to-sales ratio came out at a quarter of the real one. Compare the share count with the cover of the filing when there are several classes.
 - **Shares**: below 5% more, leave `shares` out, but a running program to sell new shares is an open matter.
 
 Then `python3 -I tools/quarterly_report.py --write <slug>`. Done when no check says NOT CHECKED, or you can say why the filing doesn't have it, and every figure in the report matches the page it links to.

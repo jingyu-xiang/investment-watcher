@@ -6,7 +6,7 @@
 This repo keeps an automated watch on a short list of US stocks and their Canadian versions, the CAD-hedged CDRs on the TSX.
 Four times each weekday, a scheduled Claude Code routine writes a snapshot for each stock and sends one phone message: is the price low, normal or high compared with its own past two years, and what is in the news.
 
-The stocks are listed in [`watchlist.json`](watchlist.json): now Bloom Energy (BE), Palo Alto Networks (PANW), Alphabet (GOOGL) and Broadcom (AVGO). Each one has its own folder under [`research/`](research/).
+The stocks are listed in [`watchlist.json`](watchlist.json): now Bloom Energy (BE), Palo Alto Networks (PANW), Alphabet (GOOGL), Broadcom (AVGO) and Intuitive Surgical (ISRG). Each one has its own folder under [`research/`](research/).
 
 ## What a snapshot contains
 

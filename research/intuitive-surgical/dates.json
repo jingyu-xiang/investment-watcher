@@ -1,0 +1,41 @@
+{
+  "note": "Upcoming dates shown in the snapshots, updated by the routine in the first run of each week. date is YYYY-MM-DD, or YYYY-MM when only the month is known. Every date needs the address of the page it came from.",
+  "checked": "2026-12-31",
+  "dates": [
+    {
+      "date": "2027-01",
+      "confirmed": false,
+      "en": "Q4 2026 results (the last one: January 22, 2026)",
+      "zh": "2026 年第 4 季财报（上一次是 2026 年 1 月 22 日）",
+      "source": "https://www.sec.gov/Archives/edgar/data/1035267/000103526726000006/q425ex-991earningsrelease.htm"
+    },
+    {
+      "date": "2027-01",
+      "confirmed": false,
+      "en": "Appeals court hears Restore Robotics' case (planned for the week of January 18)",
+      "zh": "上诉法院开庭审理 Restore 案（暂定 1 月 18 日那一周）",
+      "source": "https://www.sec.gov/Archives/edgar/data/1035267/000103526726000071/R13.htm"
+    },
+    {
+      "date": "2027-01-27",
+      "confirmed": true,
+      "en": "Fed interest-rate decision",
+      "zh": "美联储利率决定",
+      "source": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+    },
+    {
+      "date": "2027-03-17",
+      "confirmed": false,
+      "en": "Fed interest-rate decision",
+      "zh": "美联储利率决定",
+      "source": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+    },
+    {
+      "date": "2027-04",
+      "confirmed": false,
+      "en": "Shareholder meeting (the last one: April 30, 2026)",
+      "zh": "股东大会（上一次是 2026 年 4 月 30 日）",
+      "source": "https://www.sec.gov/Archives/edgar/data/1035267/000103526726000035/isrg-20260430.htm"
+    }
+  ]
+}
