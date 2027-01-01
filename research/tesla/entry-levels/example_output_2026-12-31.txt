@@ -1,0 +1,14 @@
+TSLA dip levels - anchored on last completed session: 2026-12-31 close US$389.99
+Typical daily move (1 sigma, last 252 sessions): 3.0% | CDR TSLA.TO C$33.57, ratio 0.08608 C$ per US$ of TSLA
+Chance figures = share of past sessions (2011-06-28 to 2026-12-31) when a level that deep was reached within N sessions; model = random-walk cross-check.
+
+  level         TSLA US$   CDR C$  below | reached within 10 / 20 / 60 sessions | model 20d | next session | if missed: price 20 sessions later (median)
+  0.5 sigma       384.07    33.06   1.5% |           80% / 85% / 90% |      91% |          47% |   +18.5%
+  1 sigma         378.15    32.55   3.0% |           66% / 74% / 83% |      82% |          21% |   +15.6%
+  1.5 sigma       372.23    32.04   4.6% |           54% / 64% / 77% |      73% |          10% |   +13.5%  <- your condition
+  2 sigma         366.31    31.53   6.1% |           42% / 54% / 70% |      64% |           4% |   +11.4%
+  3 sigma         354.48    30.51   9.1% |           27% / 40% / 60% |      48% |           1% |    +8.9%
+
+  Your dip rule (k=1.5) re-sets every session from the previous close, so it is met more often than a fixed level: on 10% of past sessions (about 2 a month), and at least once within 10 / 20 / 60 sessions in 55% / 76% / 95% of cases.
+
+Base rate (20-session window, unfilled orders bought at the market at the end): versus buying at the reference close, waiting for these levels was cheaper in 52-85% of cases, but cost +1.5% to +3.5% on average, because the missed rallies were bigger than the dips. This is information, not a recommendation.

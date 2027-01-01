@@ -39,6 +39,7 @@ from pathlib import Path
 BROWSER = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 SCRIPT = "investment-watcher/1.0 (personal research script)"
 REVENUE = ("Revenues", "RevenueFromContractWithCustomerExcludingAssessedTax", "RevenueFromContractWithCustomerIncludingAssessedTax", "SalesRevenueNet")     # total revenue first
+DILUTED = ("WeightedAverageNumberOfDilutedSharesOutstanding", "WeightedAverageNumberOfShareOutstandingBasicAndDiluted")
 SHARES = ("WeightedAverageNumberOfSharesOutstandingBasic", "WeightedAverageNumberOfShareOutstandingBasicAndDiluted")
 CASH_FLOW = ("NetCashProvidedByUsedInOperatingActivities",)
 CAPEX = ("PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets")
@@ -157,8 +158,8 @@ def one_quarter(rows: list[dict], end: str) -> float | None:
     return pick(whole) - pick(rest) if whole and rest else None
 
 
-def average_shares(rows: list[dict], end: str, filed_by: str) -> tuple[float, str] | None:
-    known = [x for x in rows if x["f"] <= filed_by and 0 <= (day(end) - day(x["e"])).days <= 200 and x["v"]]
+def average_shares(rows: list[dict], end: str, filed_by: str, oldest: int = 200) -> tuple[float, str] | None:
+    known = [x for x in rows if x["f"] <= filed_by and 0 <= (day(end) - day(x["e"])).days <= oldest and x["v"]]
     use = [x for x in known if 75 <= x["n"] <= 105] or [x for x in known if 75 <= x["n"] <= 380]
     if not use:
         return None
@@ -171,7 +172,7 @@ def average_shares(rows: list[dict], end: str, filed_by: str) -> tuple[float, st
 class Stock:
     """One stock as it looked at the moment of the snapshot."""
 
-    def __init__(self, bars, splits, facts, today: str, price: float, is_open: bool):
+    def __init__(self, bars, splits, facts, today: str, price: float, is_open: bool, diluted: bool = False):
         self.before = [b for b in bars if b["d"] < today]
         self.bar = next((b for b in bars if b["d"] == today), None)
         self.price, self.today, self.open = price, today, is_open
@@ -179,17 +180,22 @@ class Stock:
         self.done = self.before if is_open or not self.bar else self.before + [self.bar]    # completed sessions
         self.closes = [b["c"] for b in self.before] + [price]
         revenue = periods(facts, REVENUE)
-        shares = periods(facts, SHARES, "shares")
+        shares = periods(facts, DILUTED if diluted else SHARES, "shares")
         cover = {x["filed"]: x["val"] for x in facts["facts"].get("dei", {}).get("EntityCommonStockSharesOutstanding", {})
                  .get("units", {}).get("shares", [])}
-        sheet = facts["facts"]["us-gaap"].get("CommonStockSharesOutstanding", {}).get("units", {}).get("shares", [])
+        cover = {} if diluted else cover                                     # the settings say that it has shares nobody has earned
+        if diluted:         # in a loss the diluted average is the plain one: take the last quarter that had a profit, for up to 400 days
+            plain = {(x["s"], x["e"], x["v"]) for x in periods(facts, SHARES[:1], "shares")}
+            profit = [x for x in shares if (x["s"], x["e"], x["v"]) not in plain]
+        sheet = [] if diluted else facts["facts"]["us-gaap"].get("CommonStockSharesOutstanding", {}).get("units", {}).get("shares", [])
         # Two sources for the share count: the reports' covers (missing with two share classes) and the averages. Where
         # they are far apart, one of them is wrong or the company issued many shares.
         self.odd_shares, self.covers = [], 0
         known: list[tuple[str, str, float, float]] = []        # (filed, quarter end, sales per share, shares)
         for filed in sorted({x["f"] for x in revenue}):
             total = four_quarters(revenue, filed)
-            count = average_shares(shares, total[0], filed) if total else None
+            count = average_shares(profit, total[0], filed, 400) if total and diluted else None
+            count = count or (average_shares(shares, total[0], filed) if total else None)
             if total and not count and not cover.get(filed):         # neither an average nor a cover: the balance sheet
                 held = [x for x in sheet if x["filed"] <= filed and 0 <= (day(total[0]) - day(x["end"])).days <= 200]
                 count = max(((x["end"], x["filed"], x["val"]) for x in held), default=None)
@@ -424,6 +430,15 @@ def check_numbers(en: str, folder: Path, cfg: dict, s: Stock, cdr_bars: list[dic
             if "if it stays" in r[1]:
                 compare("growth at today's margin", number(r[1], r"about (-?\d+)% a year if"), None if same is None else 100 * same, 1.1, "%")
         compare("growth in the price", number(r[0], r"about (-?\d+)%"), None if fits is None else 100 * fits, 1.1, "%")
+        told = re.search(r"^> The verdict only compares .*? about (-?\d+)% a year .*? the change was ([+-]?\d+)%", en, re.M)
+        if fits is not None and now and then:
+            latest = now / then - 1
+            once = [i for i in quarters.get(s.quarter, {}).get("one_offs") or [] if i.get("in_revenue")]
+            other = (now - sum(i["usd"] for i in once if i["quarter"] == s.quarter)) / (then - sum(i["usd"] for i in once if i["quarter"] != s.quarter)) - 1
+            gap = fits - max(latest, other)
+            should = band(s.rank(len(s.ps) - 1, 504)) in ("low", "normal") and gap >= 0.10
+            right = bool(told) == should and (not told or abs(int(told[1]) - 100 * fits) <= 1.1 and abs(int(told[2]) - 100 * latest) <= 0.51)
+            say("OK" if right or bool(told) != should and abs(gap - 0.10) < 0.012 else "WRONG", "growth far above the company's own", f"report {'says so' if told else 'is silent'}, recomputed {100 * gap:+.0f} points")
 
     r = row("1-year price range")
     if r:
@@ -503,7 +518,7 @@ def check_profit_source(en: str, folder: Path, facts: dict) -> None:
         expected |= odd_rate and abs(x["tax"] - 0.21 * before_tax) >= floor
         expected |= any(i["line"] == "operating" and i["quarter"] == e and abs(i["usd"]) >= floor for i in noted)
         detail.append(f"{e}: operating {x['operating'] / 1e6:,.0f}M, elsewhere {elsewhere / 1e6:,.0f}M, tax {x['tax'] / 1e6:,.0f}M, profit {x['net'] / 1e6:,.0f}M")
-    shown = "where the profit comes from" in printed[2].split("; not checked")[0]
+    shown = "where the profit comes from" in re.split("; not checked|; the filing doesn't say", printed[2])[0]
     say("OK" if shown == expected else "WRONG", "where the profit comes from",
         f"report {'asks' if shown else 'does not ask'} to look closer, recomputed {'yes' if expected else 'no'} ({'; '.join(detail)})")
 
@@ -517,7 +532,7 @@ def check_growth_shares_promises(en: str, folder: Path, facts: dict) -> None:
         return
     if " of 8 checks" not in printed[2]:
         return say("NOT CHECKED", "growth, shares and promised payments", "the snapshot, or the company data it had to fall back on, is from before these checks")
-    end, listed = printed[1], printed[2].split("; not checked")[0]
+    end, listed = printed[1], re.split("; not checked|; the filing doesn't say", printed[2])[0]
     path = folder / "filing_notes.json"
     entries = json.loads(path.read_text(encoding="utf-8"))["quarters"] if path.exists() else {}
     noted = entries.get(end, {})
@@ -542,6 +557,11 @@ def check_growth_shares_promises(en: str, folder: Path, facts: dict) -> None:
         bought, unknown = sum((a["usd"] or 0) - a.get("ago_usd", 0) for a in g["acquired"]), [a["name"] for a in g["acquired"] if a["usd"] is None and a.get("reason") is not False]
         verdict("where the growth comes from", bool(unknown) or bought > 0 and bought >= 0.25 * (now - then), f"{bought / 1e6:,.0f}M of {(now - then) / 1e6:,.0f}M added was bought, not given: {unknown or 'none'}")
         words = (re.search(r"\| How fast does revenue grow\? \|[^|]*\| (.*?) \|", en) or ["", "nothing"])[1]
+        words, _, rest = words.partition(". Without one-off items in the revenue: ")
+        here, there = (sum(i["usd"] for i in noted.get("one_offs") or [] if i.get("in_revenue") and (i["quarter"] == end) == this) for this in (True, False))
+        if here or there or rest:
+            plain = 100 * ((now - here) / (then - there) - 1)
+            say("OK" if re.match(r"[+-]?\d+%", rest) and abs(int(rest[:rest.index("%")]) - plain) <= 0.51 else "WRONG", "growth without one-off items", f"report \"{rest}\", recomputed {plain:+.1f}%")
         exact, figures = 100 * ((now - bought) / then - 1), [int(x) for x in re.findall(r"([+-]?\d+)%", words)]
         partly, t = any(a["usd"] is None or a.get("at_least") for a in g["acquired"]), g.get("together")
         near = lambda i, v, up=0.51, down=0.51: len(figures) > i and -down <= figures[i] - v <= up  # noqa: E731
@@ -567,7 +587,7 @@ def check_growth_shares_promises(en: str, folder: Path, facts: dict) -> None:
             right = ("not significant" in words and "doesn't name them as a reason" in words) if small else "or name them as a reason" in words
             want = "that the purchases aren't named as a reason" + (" and their revenue isn't significant" if small else "")
         elif not g["acquired"]:
-            right, want = "names no purchase as a reason" in words or "No recently bought company in it" in words, "that no purchase is named as a reason"
+            right, want = round(100 * (now / then - 1)) <= 0 and words == "One quarter only" or "names no purchase as a reason" in words or "No recently bought company in it" in words, "that no purchase is named as a reason"
         elif not bought or partly and math.ceil(exact) >= round(100 * (now / then - 1)):
             right, want = "doesn't say how much" in words, "that the amount isn't given"
         elif not partly:
@@ -606,7 +626,7 @@ def check_growth_shares_promises(en: str, folder: Path, facts: dict) -> None:
     verdict("new shares", a / b >= 1.05 if a and b else None, f"{a / 1e6:,.1f}M against {b / 1e6:,.1f}M, {100 * (a / b - 1):+.1f}%" if a and b else "")
 
     p = noted.get("promises")
-    if p:
+    if p and p["total"] is not None:
         filed_by = (day(end) + dt.timedelta(days=100)).isoformat()                  # full year + this year so far - last year so far
         year = {k: four_quarters([x for x in rows if x["e"] <= end], filed_by) for k, rows in flows.items()}
         total = {k: v[1] if v and v[0] == end else None for k, v in year.items()}
@@ -870,7 +890,7 @@ def check(path: Path, message: str | None) -> None:
         facts = pool.submit(get, f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json", SCRIPT)
         filings = pool.submit(get, f"https://data.sec.gov/submissions/CIK{cik:010d}.json", SCRIPT)
         links = pool.submit(check_links, text)
-        s = Stock(*own.result(), facts.result(), today, price, is_open)
+        s = Stock(*own.result(), facts.result(), today, price, is_open, cfg.get("fundamentals", {}).get("share_count") == "diluted")
         days = {b: f.result()[0] for b, f in market.items()}
         check_numbers(en, folder, cfg, s, other.result()[0] if other else None, facts.result(), days)
         check_profit_source(en, folder, facts.result())

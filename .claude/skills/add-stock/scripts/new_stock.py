@@ -95,6 +95,10 @@ def check(ticker: str, cdr: str | None) -> list[str]:
         r = price_level.build(ticker, bars, price_level.splits_from(payload), {"filings": price_level.filings_from(facts)})
         out.append(f"Verdict: {r['band'] or 'none, ' + r['problem']}; price-to-sales {'n/a' if r['ps'] is None else format(r['ps'], '.1f')}, dearer than on "
                    + " / ".join("n/a" if v is None else f"{100 * v:.0f}%" for v in r["pct"].values()) + " of days in 1 / 2 / 3 years")
+        now = {k: next((q[k][e] for e in ends[:-3:-1] if q[k].get(e)), None) for k in ("cover_shares", "diluted_shares")}       # a 10-K has no fourth-quarter average
+        if now["cover_shares"] and now["diluted_shares"] and now["cover_shares"] > 1.05 * now["diluted_shares"]:
+            out.append(f"  SHARES: the report's first page counts {now['cover_shares'] / 1e6:,.0f}M, the diluted average is {now['diluted_shares'] / 1e6:,.0f}M. Find out which shares are on the first "
+                       "page only. If nobody has earned them yet, set \"share_count\": \"diluted\" in fundamentals; if the company has just sold or issued them, don't.")
         filled = sum(v is not None for v in price_level.ps_series(bars[-756:], price_level.filings_from(facts), price_level.splits_from(payload)))
         if filled < min(756, len(bars)):
             out.append(f"  Note: only {filled} of the last {min(756, len(bars))} days have a price-to-sales value. The comparison with 3 years, or even 2, rests on fewer days than it says.")

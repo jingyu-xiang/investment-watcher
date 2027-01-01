@@ -61,6 +61,7 @@ from quarterly_report import LOOK, NOT_CHECKED, SHORT  # noqa: E402
 from run_watch import enabled_stocks, snapshot_path  # noqa: E402
 from snapshot_facts import read_json, safe, to_et  # noqa: E402
 
+STRETCH = 0.10        # the yearly growth in the price is this far above the latest quarter's: said below the title
 NOTIFY_MAX = 200       # characters in the phone message
 PUSH_ZH_MAX = 40
 TEXT_MAX = 300
@@ -106,6 +107,8 @@ TEXT = {
         "q_own": "How fast does revenue grow?", "own": "{} in the latest quarter, on a year earlier", "own_none": "One quarter only. The company names no purchase as a reason",
         "own_missing": "One quarter only. Whether it includes acquisitions can't be said: the new company figures couldn't be downloaded",
         "own_minor": "One quarter only. It bought companies in that time. It doesn't say how much revenue came with them, or name them as a reason for the growth",
+        "own_flat": "One quarter only", "own_without": ". Without one-off items in the revenue: {}",
+        "stretch": "> The verdict only compares the price with its own past. To justify the price, revenue would have to grow about {g}% a year for {n} years; in the latest quarter the change was {x}.",
         "own_small": "One quarter only. It bought companies in that time. It calls the revenue that came with them not significant, and doesn't name them as a reason for the growth",
         "own_unchecked": "One quarter only. May include acquisitions: not looked into yet", "own_unknown": "One quarter only. Includes acquisitions; the company doesn't say how much",
         "own_most": "One quarter only. Includes acquisitions: at most {} without them, the real figure is lower",
@@ -132,7 +135,7 @@ TEXT = {
         "report_old": "**Latest quarterly report (to {end}):** the newest company figures couldn't be downloaded, so see the report itself for its checks{link}",
         "report": "**Latest quarterly report (to {end}):** {n} of {total} checks need a closer look{names}{link}",
         "report_clear": "**Latest quarterly report (to {end}):** none of the {total} checks needs a closer look{names}{link}", "report_link": " ([report]({}))",
-        "report_unchecked": "; not checked yet: {}", "report_missing": "**Latest quarterly report:** the company's figures couldn't be downloaded in this run",
+        "report_unchecked": "; not checked yet: {}", "report_silent": "; the filing doesn't say: {}", "report_missing": "**Latest quarterly report:** the company's figures couldn't be downloaded in this run",
         "thesis": "**Investment thesis{draft}**", "draft": " (draft)", "point": "{id}. {text}: {state}", "unchanged": "not touched by the news above",
         "unsearched": "can't tell, the news search didn't work",
         "point_supports": "**supported** by the news of {date}, {why}", "point_against": "**weakened** by the news of {date}, {why} (wrong if {broken})",
@@ -174,6 +177,8 @@ TEXT = {
         "q_own": "营收实际长多快？", "own": "最近一季同比 {}", "own_none": "只是一个季度；公司没有把收购列为增长的原因",
         "own_missing": "只是一个季度；是不是含收购来的说不准，这次没下载到新的公司数据",
         "own_minor": "只是一个季度；这期间收购了公司，带来多少营收没有说明，也没列为增长的原因",
+        "own_flat": "只是一个季度", "own_without": "；去掉营收里的一次性项目是 {}",
+        "stretch": "> 这个结论只是和自己的过去比。要配得上现在的价格，营收得连续 {n} 年每年涨约 {g}%，最近一季是 {x}。",
         "own_small": "只是一个季度；这期间收购了公司，公司说带来的营收不多，也没列为增长的原因",
         "own_unchecked": "只是一个季度；可能含收购来的，还没查", "own_unknown": "只是一个季度；含收购来的，公司没说有多少",
         "own_most": "只是一个季度，含收购来的；不算的话最多 {}，实际更低",
@@ -199,7 +204,7 @@ TEXT = {
         "report_old": "**最近的季度报告（截至 {end}）：** 这次没下载到新的公司数据，检查结果请直接看报告{link}",
         "report": "**最近的季度报告（截至 {end}）：** {total} 项检查里有 {n} 项要细看{names}{link}",
         "report_clear": "**最近的季度报告（截至 {end}）：** {total} 项检查都没有触发提醒{names}{link}", "report_link": "（[报告]({})）",
-        "report_unchecked": "；还没检查：{}", "report_missing": "**最近的季度报告：** 这次没有下载到公司的数据",
+        "report_unchecked": "；还没检查：{}", "report_silent": "；财报没有给出：{}", "report_missing": "**最近的季度报告：** 这次没有下载到公司的数据",
         "thesis": "**投资论点{draft}**", "draft": "（草稿）", "point": "{id}. {text}：{state}", "unchanged": "上面的新闻没有涉及",
         "unsearched": "新闻没查到，无法判断",
         "point_supports": "**得到支持**（{date} 的新闻），{why}", "point_against": "**受到冲击**（{date} 的新闻），{why}（推翻条件：{broken}）",
@@ -514,6 +519,15 @@ def risen_less(d: dict, T: dict) -> str | None:
     return T["risen_less"].format(signed(price), signed(sales)) if price is not None and sales is not None and 0 <= price < sales else None
 
 
+def stretch(d: dict, T: dict) -> str | None:
+    """"Normal" passes for a fair price. When the price needs far more growth than there is, that stands right below the verdict."""
+    level = d["level"]
+    if not level or level["band"] not in ("low", "normal") or level.get("implied_growth") is None or level.get("latest_growth") is None:
+        return None
+    best = max(level["latest_growth"], level.get("growth_without_one_offs") or level["latest_growth"])
+    return T["stretch"].format(g=round(100 * level["implied_growth"]), n=YEARS, x=signed(level["latest_growth"])) if level["implied_growth"] - best >= STRETCH else None
+
+
 def condition_names(d: dict, ids: list[str], lang: str, dated: bool = False) -> list[str]:
     """Short names; dated adds the session that met the condition, which for most is the one before today's."""
     out = []
@@ -588,7 +602,7 @@ def own_growth_text(growth: float, own: dict | None, T: dict) -> str:
     if own.get("minor"):
         return T["own_small" if own.get("small") else "own_minor"]
     if not own["any"]:
-        return T["own_none"]
+        return T["own_none" if round(100 * growth) > 0 else "own_flat"]
     t = own["together"]
     if t and t["reported"] is not None:
         return T["own_together"].format(names=T["and"].join(t["names"]), month=t["year_end"][:7], reported=signed(t["reported"]), rate=signed(t["rate"]))
@@ -636,7 +650,7 @@ def data_rows(d: dict, before: dict | None, lang: str) -> list[tuple[str, str, s
                                            else T["growth_same"].format(m0=f"{100 * m0:.0f}", g=f"{100 * same:.0f}"))
         rows.append((T["q_growth"], T["na"] if g is None else T["growth"].format(g=f"{100 * g:.0f}", n=YEARS), means))
         if level.get("latest_growth") is not None:
-            rows.append((T["q_own"], T["own"].format(signed(level["latest_growth"])), own_growth_text(level["latest_growth"], level.get("own_growth"), T)))
+            rows.append((T["q_own"], T["own"].format(signed(level["latest_growth"])), own_growth_text(level["latest_growth"], level.get("own_growth"), T) + (T["own_without"].format(signed(level["growth_without_one_offs"])) if level.get("growth_without_one_offs") is not None else "")))
         r = level["range_52w"]
         rows.append((T["q_range"], T["na"] if r["pos"] is None else f"{100 * r['pos']:.0f}%",
                      T["range_means"].format(low=usd(r["low"]), high=usd(r["high"]))))
@@ -723,6 +737,8 @@ def render(d: dict, notes: dict, dates: tuple[list[dict], str | None], matters: 
         out += ["", T["why"].format(why)]
     if risen_less(d, T):
         out += ["", risen_less(d, T)]
+    if stretch(d, T):
+        out += ["", stretch(d, T)]
     if reasons:
         out += ["", T["cheap"].format(T["cheap_join"].join(reasons))]
 
@@ -746,8 +762,10 @@ def render(d: dict, notes: dict, dates: tuple[list[dict], str | None], matters: 
         out += ["", T["report_old"].format(end=level["quarter_end"], link=T["report_link"].format(d["report"]) if d["report"] else "")]
     elif level and level.get("checks"):
         closer, unchecked = (check_names(level, s, T) for s in (LOOK, NOT_CHECKED))
+        silent = check_names({"checks": [c for c in level["checks"] if c.get("silent")]}, NOT_CHECKED, T)
+        unchecked = [n for n in unchecked if n not in silent]
         names = (T["names"].format(T["join"].join(closer)) if closer else "") + \
-            (T["report_unchecked"].format(T["join"].join(unchecked)) if unchecked else "")
+            (T["report_unchecked"].format(T["join"].join(unchecked)) if unchecked else "") + (T["report_silent"].format(T["join"].join(silent)) if silent else "")
         out += ["", T["report" if closer else "report_clear"].format(end=level["quarter_end"], n=len(closer), total=len(level["checks"]), names=names,
                                        link=T["report_link"].format(d["report"]) if d["report"] else "")]
     elif not level or level["problem"] == "no company data":

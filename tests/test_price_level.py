@@ -162,6 +162,23 @@ class Filings(unittest.TestCase):
         self.assertEqual([(f["shares"], f["shares_filed"]) for f in got], [(120, "2026-02-20"), (100, "2025-11-01")])
         self.assertEqual([f["shares"] for f in self.read(covers=[("2026-02-20", 120, "10-K")])], [120])
 
+    def test_the_diluted_average_when_the_settings_ask_for_it(self):
+        gaap = {"Revenues": {"units": {"USD": self.YEAR}}, "WeightedAverageNumberOfSharesOutstandingBasic": {"units": {"shares": [self.Q3]}},
+                "WeightedAverageNumberOfDilutedSharesOutstanding": {"units": {"shares": [dict(self.Q3, val=109)]}}}
+        facts = {"facts": {"us-gaap": gaap, "dei": {"EntityCommonStockSharesOutstanding": {"units": {"shares": [{"filed": "2026-02-20", "val": 125, "form": "10-K"}]}}}}}
+        self.assertEqual([f["shares"] for f in pl.filings_from(facts)], [125, 100])
+        self.assertEqual([f["shares"] for f in pl.filings_from(facts, True)], [109, 109])      # no jump on the day of an award
+        plain = dict(row("2026-01-01", "2026-03-31", 101, "2026-05-01"))
+        gaap["WeightedAverageNumberOfSharesOutstandingBasic"]["units"]["shares"].append(plain)
+        gaap["WeightedAverageNumberOfDilutedSharesOutstanding"]["units"]["shares"].append(dict(plain))     # a loss: no options in it
+        self.assertEqual([f["shares"] for f in pl.filings_from(facts, True)], [109, 109])
+        gaap["WeightedAverageNumberOfDilutedSharesOutstanding"]["units"]["shares"] = [dict(plain)]           # never a profit: better than nothing
+        self.assertEqual([f["shares"] for f in pl.filings_from(facts, True)], [101])
+        gaap["WeightedAverageNumberOfDilutedSharesOutstanding"]["units"]["shares"] = []
+        gaap["CommonStockSharesOutstanding"] = {"units": {"shares": [{"end": "2025-12-31", "val": 125, "filed": "2026-02-20", "form": "10-K"}]}}
+        self.assertEqual(pl.filings_from(facts, True), [])                       # not the balance sheet: it has the unearned shares
+        self.assertEqual((pl.diluted_count({"fundamentals": {"share_count": "diluted"}}), pl.diluted_count({})), (True, False))
+
     def test_the_balance_sheet_is_the_last_resort(self):
         held = [{"end": "2025-12-31", "val": 80, "filed": "2026-02-20", "form": "10-K"}, {"end": "2025-12-31", "val": 81, "filed": "2026-06-01", "form": "10-K"},
                 {"end": "2025-12-31", "val": 83, "filed": "2026-05-01", "form": "10-Q"}, {"end": "2026-03-31", "val": 82, "filed": "2026-04-30", "form": "10-Q"}]
@@ -253,6 +270,14 @@ class Growth(unittest.TestCase):
         self.assertFalse(part([])["any"])                                       # nothing was bought
         self.assertIsNone(part(None))                                           # nobody has looked: the snapshot says so
         self.assertIn("own_growth", pl.COMPANY_KEYS)                            # kept for a run without the SEC
+
+    def test_the_settings_choose_the_share_count_for_the_rank_and_for_the_value(self):
+        q = {"revenue": {"2025-09-30": 100e6, "2025-12-31": 1.0, "2026-03-31": 1.0, "2026-06-30": 1.0, "2026-09-30": 139e6}}
+        for settings, asked in (({"share_count": "diluted"}, True), ({}, False)):
+            with mock.patch.object(pl.sec_facts, "quarterly", return_value=q), mock.patch.object(pl, "filings_from", return_value=[]) as filings, \
+                    mock.patch.object(pl.quarterly_report, "run_checks", return_value=[]), mock.patch.object(pl.valuation, "fetch_fundamentals", side_effect=OSError("off")) as value:
+                pl.company_part({"underlying": "X", "fundamentals": settings}, Path("none.json"), 1.0, "2026-12-29", {})
+            self.assertEqual((filings.call_args.args[1], value.call_args.args[2]), (asked, asked))
 
     def company(self, q, acquired):
         with tempfile.TemporaryDirectory() as d, mock.patch.object(pl.sec_facts, "quarterly", return_value=q), mock.patch.object(pl, "filings_from", return_value=[]), \

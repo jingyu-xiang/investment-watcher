@@ -5,6 +5,7 @@
     {"slug": "palo-alto-networks", "enabled": true},
     {"slug": "alphabet", "enabled": true},
     {"slug": "broadcom", "enabled": true},
-    {"slug": "intuitive-surgical", "enabled": true}
+    {"slug": "intuitive-surgical", "enabled": true},
+    {"slug": "tesla", "enabled": true}
   ]
 }

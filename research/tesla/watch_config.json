@@ -1,0 +1,89 @@
+{
+  "name": "Tesla",
+  "underlying": "TSLA",
+  "benchmarks": "SPY,QQQ",
+  "cdr_ticker": "TSLA",
+  "cdr_yahoo_symbol": "TSLA.TO",
+  "cdr_exchange": "TSX",
+  "cdr_name": "Tesla CDR (CAD Hedged), issued by CIBC",
+  "cdr_listed": "2021-08-11 on Cboe Canada (then the NEO Exchange); moved to the TSX in February 2025 (Yahoo's TSLA.TO history starts 2021-08-11)",
+  "note": "The CDR tracks TSLA closely after a daily CAD hedge, so its moving-average picture mirrors TSLA's. To express a TSLA level in CDR terms, multiply it by (CDR price / TSLA price) taken at the same time. The CDR trades only during TSX hours (9:30-16:00 ET); on US holidays when the TSX is open it trades without a live TSLA price. The fiscal year is the calendar year. Tesla gives no revenue guidance, so the growth that the price needs is counted from the last four quarters. The share count on its reports' first page includes the 424 million shares of the chief executive's 2025 award, which he has to earn first, so the diluted average is used instead (share_count in fundamentals). The price rests mostly on businesses that bring in little so far, such as robotaxis and robots, so the price for its sales says less about Tesla than about most companies.",
+  "news": {
+    "company": "Tesla",
+    "example_searches": [
+      "Tesla news <today's date>",
+      "Tesla robotaxi OR Cybercab OR Optimus OR FSD <month year>",
+      "why Tesla stock moved <yesterday's and today's dates>"
+    ],
+    "material": [
+      "earnings, deliveries and energy storage figures, or a change in planned spending",
+      "robotaxis: new cities without a safety driver, the number of cars, what they earn, permits and accidents",
+      "decisions of regulators (NHTSA, California, Europe, China) on its self-driving software, and recalls",
+      "the start of production or of sales to others of Cybercab and Optimus, and delays",
+      "large price cuts, and changes in demand in the US, Europe and China",
+      "large contracts for batteries and storage",
+      "share sales, large loans, and investments in or deals with other companies of Elon Musk, such as SpaceX",
+      "court decisions and votes on the chief executive's pay, and executive changes",
+      "tariffs, tax credits and emission rules that change its sales or costs",
+      "big moves in large technology stocks that clearly moved Tesla"
+    ]
+  },
+  "fundamentals": {
+    "peers": [
+      "GM",
+      "F",
+      "RIVN"
+    ],
+    "fcf_margins": [
+      0.04,
+      0.08,
+      0.12
+    ],
+    "discount_rates": [
+      0.08,
+      0.1,
+      0.12
+    ],
+    "share_count": "diluted"
+  },
+  "conditions_note": "Drafted on 2027-01-01 after the owner's conditions for BE and PANW; the owner can change them. Only the one-day drop differs: 8%, because it has come about 6 times a year on TSLA since 2020, about as often as 10% on BE and 5% on PANW (see research/tesla/entry-levels/README.md). To change the dip size, change only the number in \"k\" below. Report whether each is met; never turn them into a buy/sell recommendation. Evaluated by tools/conditions.py.",
+  "conditions": [
+    {
+      "id": "tsla_rsi_below_30",
+      "label": "TSLA RSI(14) below 30",
+      "short": "RSI<30",
+      "short_zh": "RSI 低于 30",
+      "type": "rsi_below",
+      "ticker": "TSLA",
+      "value": 30
+    },
+    {
+      "id": "tsla_drop_8pct",
+      "label": "TSLA one-day drop of 8% or more",
+      "short": "8% drop day",
+      "short_zh": "单日跌 8% 以上",
+      "type": "day_change_at_or_below",
+      "ticker": "TSLA",
+      "value": -8
+    },
+    {
+      "id": "tsla_cross_above_5d",
+      "label": "TSLA closes back above its 5-day average",
+      "short": "back above 5d avg",
+      "short_zh": "重新站上 5 日均线",
+      "type": "close_crosses_above_sma",
+      "ticker": "TSLA",
+      "sma": 5
+    },
+    {
+      "id": "tsla_dip_k_sigma",
+      "label": "TSLA trades {k} typical daily moves (1-sigma) below the previous close",
+      "short": "{k}-sigma dip",
+      "short_zh": "比前一天收盘低 {k} 个日常波动",
+      "type": "dip_below_prev_close",
+      "ticker": "TSLA",
+      "k": 1.5,
+      "cdr_ticker": "TSLA.TO"
+    }
+  ]
+}

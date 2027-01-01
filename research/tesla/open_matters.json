@@ -1,0 +1,105 @@
+{
+  "note": "Things that have begun and have no outcome yet. The snapshots show them until they are settled; the routine checks them in the first run of each week. since is the day of the event that left it open, latest the day of the newest report on it, thesis the points of thesis.json it bears on. When there is an outcome, the entry gets \"ended\" and stays here. Never delete one.",
+  "checked": "2027-01-01",
+  "matters": [
+    {
+      "id": "door-handle-probe",
+      "since": "2025-09-14",
+      "latest": "2026-12-30",
+      "title_en": "US probe of its electric door handles",
+      "title_zh": "电动车门把手调查",
+      "en": "The US safety regulator examines if people can be trapped when the small battery that powers the door handles fails. On December 28 it moved a step closer to a recall. The probe covers about 3.7 million cars.",
+      "zh": "车门把手靠一个小电池供电。美国监管机构在查：电池没电时，人会不会被困在车里。12 月 28 日调查升级，离召回近了一步。调查范围约 370 万辆车。",
+      "means_en": "a recall would cost money; how much depends on whether new parts are needed",
+      "means_zh": "召回要花钱，花多少要看需不需要换零件",
+      "ends_en": "the regulator orders a recall or closes the probe",
+      "ends_zh": "监管机构要求召回，或结束调查",
+      "thesis": [
+        2
+      ],
+      "source": "Yahoo Finance",
+      "url": "https://finance.yahoo.com/markets/stocks/articles/bad-timing-tesla-door-handle-233628607.html"
+    },
+    {
+      "id": "fsd-visibility-probe",
+      "since": "2026-03-18",
+      "latest": "2026-12-13",
+      "title_en": "US probe of its driving software in poor visibility",
+      "title_zh": "辅助驾驶低能见度调查",
+      "en": "The US safety regulator examines if Tesla's driving software notices in time that fog or glare blinds its cameras, after nine crashes, one of them fatal. It covers 3.2 million cars. It hasn't found a defect so far.",
+      "zh": "起雾或强光挡住摄像头时，特斯拉的辅助驾驶能不能及时发现？美国监管机构在查。起因是九起事故，其中一起有人死亡。调查范围是 320 万辆车，目前还没认定有缺陷。",
+      "means_en": "it could have to recall the software, and that could slow its plans for robotaxis",
+      "means_zh": "可能要召回软件，也可能拖慢无人出租车的计划",
+      "ends_en": "the regulator orders a recall or closes the probe",
+      "ends_zh": "监管机构要求召回，或结束调查",
+      "thesis": [
+        1,
+        3
+      ],
+      "source": "Tesla Newswire",
+      "url": "https://teslanewswire.com/articles/nhtsa-ea26-002-tesla-fsd-reduced-visibility-engineering-analysis-open-dec-2026"
+    },
+    {
+      "id": "cybercab-audit",
+      "since": "2026-09-03",
+      "latest": "2026-11-05",
+      "title_en": "US check whether the Cybercab is legal",
+      "title_zh": "无人出租车 Cybercab 是否合规",
+      "en": "Tesla's robotaxi Cybercab has no steering wheel or pedals, but a US rule asks for a foot brake. The regulator wants proof, under oath, that it is legal. Tesla answered on October 30 and asked to keep the answer secret.",
+      "zh": "特斯拉的无人出租车 Cybercab 没有方向盘和踏板，但美国规定刹车要用脚踩。监管机构要求它宣誓证明合规。特斯拉 10 月 30 日已答复，并要求保密。",
+      "means_en": "it could have to change the car, take it off the road or build only a limited number",
+      "means_zh": "可能要改车、停运，或者只能少量生产",
+      "ends_en": "the regulator accepts Tesla's proof or takes action",
+      "ends_zh": "监管机构认可，或采取措施",
+      "thesis": [
+        1
+      ],
+      "source": "Electrek",
+      "url": "https://electrek.co/2026/11/05/tesla-cybercab-nhtsa-sworn-answers-confidential/",
+      "also": {
+        "source": "Yahoo Finance",
+        "url": "https://finance.yahoo.com/technology/articles/nhtsa-just-ordered-tesla-prove-142424194.html"
+      }
+    },
+    {
+      "id": "california-driverless-permit",
+      "since": "2026-12-16",
+      "latest": "2026-12-16",
+      "title_en": "Driverless permit in California",
+      "title_zh": "加州无人驾驶许可",
+      "en": "Tesla applied to test cars in California without a person at the wheel, and the state is reviewing it. That is the first step: to carry paying passengers it would need two more permits.",
+      "zh": "特斯拉申请在加州做车上没有安全员的测试，州政府正在审查。这只是第一步，要载客收费，还得再拿两个许可。",
+      "means_en": "without it, its robotaxis can't drive alone in the US state with the most people",
+      "means_zh": "拿不到，无人出租车就进不了美国人口最多的州",
+      "ends_en": "California grants or refuses this first permit",
+      "ends_zh": "加州批准或拒绝这第一个许可",
+      "thesis": [
+        1
+      ],
+      "source": "Yahoo Finance",
+      "url": "https://finance.yahoo.com/technology/ai/articles/tesla-kicks-off-regulatory-push-223049179.html"
+    },
+    {
+      "id": "eu-driver-assistance",
+      "since": "2026-12-15",
+      "latest": "2026-12-15",
+      "title_en": "Driving software for the whole EU",
+      "title_zh": "辅助驾驶进入全欧盟",
+      "en": "EU countries voted to allow Tesla's driver-assistance software everywhere in the EU. About a dozen allow it already; the others wait for the formal decision, expected in January. The driver still has to watch the road.",
+      "zh": "欧盟成员国投票同意，让特斯拉的辅助驾驶在全欧盟使用。已有十来个国家可以用，其他国家要等正式决定，预计在 1 月。司机仍要看路。",
+      "means_en": "it could sell the software to many more owners in Europe",
+      "means_zh": "可以把软件卖给更多欧洲车主",
+      "ends_en": "the decision is published, or stopped",
+      "ends_zh": "决定正式公布，或被叫停",
+      "thesis": [
+        3
+      ],
+      "source": "Electrek",
+      "url": "https://electrek.co/2026/12/15/tesla-assisted-driving-fsd-eu-approval-vote/",
+      "also": {
+        "source": "RDW",
+        "url": "https://www.rdw.nl/en/news/2026/rdw-explanation-of-european-type-approval-for-tesla-assisted-driving"
+      }
+    }
+  ]
+}
